@@ -1171,10 +1171,13 @@ function renderSouvenirs() {
     if (!el)
         return;
     el.innerHTML = SOUVENIRS.map(s => `
-    <article class="card">
+    <article class="card" style="padding:0;overflow:hidden">
+      ${typeof SOUVENIR_IMAGES !== 'undefined' && SOUVENIR_IMAGES[s.name] ? `<img src="${SOUVENIR_IMAGES[s.name]}" alt="${s.name}" style="width:100%;height:150px;object-fit:cover" loading="lazy" onerror="this.remove()">` : ''}
+      <div style="padding:16px">
       <div class="row"><h3 style="flex:1">${s.name}</h3><button class="icon-btn" data-fav-souvenir="${s.name}" aria-label="찜하기" style="font-size:20px;color:${favSouvenirs.includes(s.name) ? '#f472b6' : 'var(--muted)'}">${favSouvenirs.includes(s.name) ? '♥' : '♡'}</button></div>
       <p>${s.desc}</p>
       <div class="tags"><span class="tag">${s.price}</span><span class="tag">${s.where}</span></div>
+      </div>
     </article>`).join('');
     const fav = document.getElementById('souvenirFav');
     if (fav)
@@ -1366,4 +1369,22 @@ function initSouvenirMap() {
 }
 document.querySelector('[data-tab="souvenir"]')?.addEventListener('click', () => {
     setTimeout(() => { initSouvenirMap(); souvenirMap?.invalidateSize(); }, 50);
+});
+const SOUVENIR_IMAGES = {
+    '멘타이코 (명란젓)': 'https://img.furusato-tax.jp/cdn-cgi/image/width=520,height=323/img/x/product/details/20200722/sd2_545a96fc69443631f7f6144e0fe1abb3c3d52e27.jpg',
+    '하카타 토리몬': 'https://prtimes.jp/i/31382/678/resize/d31382-678-665834-3.jpg',
+    '멘베이': 'https://www.fukutaro-shop.com/Contents/Feature/menbei_top001.jpg',
+    '이치란 라멘 밀키트': 'https://cdn.tsplus.asahi.co.jp/wp-content/uploads/2025/12/%E4%B8%80%E8%98%AD.jpg',
+    '하카타 라멘 세트': 'https://shop.r10s.jp/f402061-tagawashi/cabinet/product/t024/af013_03.jpg',
+    '유자 코스쇼': 'https://image.minne.com/minne/mobile_app_product/600x600cq85/951e665abd08876dd5b29ca4d240e2ac22fdd463.jpeg/productimages/98166485/w1600xh1600/d457194a0ff7477303fe23eb9566f628dcb50884.jpeg?1597566103',
+    '아마오우 딸기 과자': 'https://cdn.macaro-ni.jp/image/summary/137/137704/v39U2t3g0FDawFJsoA1DTcmGAbjGYuPnaWmQlFem.jpg',
+    '돈키호테 간식 모음': 'https://www.japankuru.com/gld-kanri/data/uploads/2026/01/Tokyo_Yeasu_CC33-800x533.jpg',
+    '멘타이 마요네즈': 'https://img.alicdn.com/i3/2218789468139/O1CN01HZaiHK29zijeIpoRD_!!2218789468139.jpg',
+};
+document.getElementById('shareSouvenirBtn')?.addEventListener('click', () => {
+    if (!favSouvenirs.length) {
+        toast('찜한 기념품이 없어요.');
+        return;
+    }
+    copyShare(shareLink({ favSouvenirs: encodeURIComponent(favSouvenirs.join('|')) }));
 });
