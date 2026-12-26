@@ -984,13 +984,8 @@ async function loadHotels() {
         return;
     el.innerHTML = '<div style="color:var(--muted);font-size:13px">주변 호텔 불러오는 중…</div>';
     const center = lodging || { lat: 33.590, lng: 130.420 };
-    const query = `[out:json][timeout:20];node["tourism"="hotel"](around:2000,${center.lat},${center.lng});out body 60;`;
     try {
-        const r = await fetch('https://overpass-api.de/api/interpreter', {
-            method: 'POST',
-            body: 'data=' + encodeURIComponent(query),
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        });
+        const r = await fetch(`${RATINGS_WORKER}?type=overpass&kind=hotel&lat=${center.lat}&lng=${center.lng}`);
         const d = await r.json();
         const hotels = (d.elements || [])
             .filter((e) => e.tags?.name)
@@ -1235,3 +1230,20 @@ async function loadLiveRatings() {
     }
 }
 loadLiveRatings();
+// ---- 열차 운행 정보 (Worker) ----
+async function loadTrainStatus() {
+    const el = document.getElementById('trainStatus');
+    if (!el || !RATINGS_WORKER)
+        return;
+    try {
+        const r = await fetch(`${RATINGS_WORKER}?type=train`);
+        const d = await r.json();
+        el.innerHTML = d.delayed
+            ? '<div class="info-card" style="border-color:#f59e0b">⚠ JR 큐슈 일부 노선에 지연·운휴 정보가 있어요. <a class="map" href="https://www.jrkyushu.co.jp/trains/info/fukuoka.html" target="_blank" rel="noopener">공식 운행 정보 ↗</a></div>'
+            : '<div class="info-card" style="border-color:#34d399">✓ JR 큐슈 운행 정보에 큰 지연 공지가 없어요.</div>';
+    }
+    catch {
+        el.innerHTML = '';
+    }
+}
+loadTrainStatus();
