@@ -72,6 +72,7 @@ const DAY_COLORS = ['#6366f1', '#38bdf8', '#34d399', '#fbbf24'];
 let jpyRate = 0;
 interface Lodging { name: string; lat: number; lng: number }
 let lodging: Lodging | null = null;
+let favRestaurants: string[] = [];
 let foodMap: any = null;
 let foodMarkers: any[] = [];
 let transportMap: any = null;
@@ -244,6 +245,7 @@ document.getElementById('search')!.addEventListener('input', (e: Event) => {
 });
 
 lodging = cacheGet<Lodging>('lodging');
+favRestaurants = cacheGet<string[]>('favRestaurants') || [];
 loadPlan();
 renderFilters();
 renderCatalog();
@@ -851,7 +853,7 @@ if (lodging) {
 }
 
 // ---- 식당 찜하기 ----
-let favRestaurants: string[] = cacheGet<string[]>('favRestaurants') || [];
+
 function renderFavList(): void {
   const el = document.getElementById('favList');
   if (!el) return;

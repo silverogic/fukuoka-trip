@@ -52,6 +52,7 @@ const FOOD_TIPS = {
 const DAY_COLORS = ['#6366f1', '#38bdf8', '#34d399', '#fbbf24'];
 let jpyRate = 0;
 let lodging = null;
+let favRestaurants = [];
 let foodMap = null;
 let foodMarkers = [];
 let transportMap = null;
@@ -256,6 +257,7 @@ document.getElementById('search').addEventListener('input', (e) => {
     renderMarkers();
 });
 lodging = cacheGet('lodging');
+favRestaurants = cacheGet('favRestaurants') || [];
 loadPlan();
 renderFilters();
 renderCatalog();
@@ -904,7 +906,6 @@ if (lodging) {
         el.innerHTML = `저장됨: <b style="color:var(--text)">${lodging.name}</b> — 맛집·장소 카드에 거리가 표시돼요.`;
 }
 // ---- 식당 찜하기 ----
-let favRestaurants = cacheGet('favRestaurants') || [];
 function renderFavList() {
     const el = document.getElementById('favList');
     if (!el)
