@@ -11,7 +11,7 @@
 
 ## 개발
 
-TypeScript로 작성되어 있습니다. 소스는 `src/main.ts`, 빌드 결과는 `docs/`에 생성됩니다.
+TypeScript로 작성되어 있습니다. 정적 데이터(장소·식당·기념품 등)는 `src/data.ts`, 로직은 `src/main.ts`에 있고 빌드 결과는 `docs/`에 생성됩니다. 배포 버전을 올릴 때는 `docs/index.html`의 `main.js`와 importmap `data.js` 쿼리를 같이 올려주세요.
 
 ```bash
 npm install
