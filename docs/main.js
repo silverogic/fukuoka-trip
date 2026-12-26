@@ -408,6 +408,9 @@ function initTabs() {
         const ev = document.getElementById('tab-events');
         if (ev)
             ev.hidden = tab !== 'events';
+        const bg = document.getElementById('tab-budget');
+        if (bg)
+            bg.hidden = tab !== 'budget';
         if (tab === 'souvenir')
             setTimeout(() => { initSouvenirMap(); souvenirMap?.invalidateSize(); }, 60);
         buttons.forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
@@ -1477,3 +1480,34 @@ async function loadLiveEvents() {
     catch { /* 정적 목록 유지 */ }
 }
 loadLiveEvents();
+let budgetItems = cacheGet('budgetItems') || [];
+function renderBudget() {
+    const list = document.getElementById('budgetList');
+    const total = document.getElementById('budgetTotal');
+    if (!list || !total)
+        return;
+    list.innerHTML = budgetItems.length
+        ? budgetItems.map((b, i) => `<div class="row" style="padding:6px 0"><span style="flex:1">${b.name}</span><span>¥${b.amount.toLocaleString()}</span><button class="icon-btn" data-budget-del="${i}" aria-label="삭제">✕</button></div>`).join('')
+        : '<div style="color:var(--muted)">아직 항목이 없어요. 지출을 추가해보세요.</div>';
+    const sum = budgetItems.reduce((a, b) => a + b.amount, 0);
+    total.innerHTML = `합계 ¥${sum.toLocaleString()}${jpyRate ? ` · 약 ${(sum * jpyRate).toLocaleString(undefined, { maximumFractionDigits: 0 })}원` : ''}`;
+    list.querySelectorAll('[data-budget-del]').forEach(btn => btn.onclick = () => {
+        budgetItems.splice(Number(btn.dataset.budgetDel), 1);
+        cacheSet('budgetItems', budgetItems, 90 * 24 * 60 * 60 * 1000);
+        renderBudget();
+    });
+}
+document.getElementById('budgetAddBtn')?.addEventListener('click', () => {
+    const name = document.getElementById('budgetName').value.trim();
+    const amount = Number(document.getElementById('budgetAmount').value);
+    if (!name || !amount) {
+        toast('항목과 금액을 입력해주세요.');
+        return;
+    }
+    budgetItems.push({ name, amount });
+    cacheSet('budgetItems', budgetItems, 90 * 24 * 60 * 60 * 1000);
+    document.getElementById('budgetName').value = '';
+    document.getElementById('budgetAmount').value = '';
+    renderBudget();
+});
+renderBudget();

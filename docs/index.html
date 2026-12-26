@@ -127,6 +127,7 @@
   
   <button class="chip" data-tab="souvenir" style="font-size:15px;padding:10px 22px">기념품</button>
   <button class="chip" data-tab="events" style="font-size:15px;padding:10px 22px">행사</button>
+  <button class="chip" data-tab="budget" style="font-size:15px;padding:10px 22px">예산</button>
   <button class="chip" data-tab="etc" style="font-size:15px;padding:10px 22px">기타</button>
 </nav>
 
@@ -257,6 +258,21 @@
   <div id="eventsList" class="grid" style="margin-top:14px"></div>
 </section>
 </div>
+
+<div id="tab-budget" hidden>
+<section class="info">
+  <h2>여행 예산</h2>
+  <div class="info-card">
+    <div class="row" style="flex-wrap:wrap">
+      <input id="budgetName" type="text" placeholder="항목 (예: 라멘)" style="flex:1;min-width:140px;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0d1626;color:var(--text)">
+      <input id="budgetAmount" type="number" placeholder="엔 (¥)" style="width:130px;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0d1626;color:var(--text)">
+      <button class="add" id="budgetAddBtn" style="flex:0 0 auto;padding:9px 16px">추가</button>
+    </div>
+    <div id="budgetList" style="margin-top:12px"></div>
+    <div id="budgetTotal" style="margin-top:12px;font-weight:700"></div>
+  </div>
+</section>
+</div>
 <div id="tab-etc" hidden>
 <section class="info" style="padding-top:18px">
   <div class="info-grid" id="realtime">
@@ -283,7 +299,7 @@
 </div>
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
-<script type="module" src="./main.js?v=20261226-71"></script>
+<script type="module" src="./main.js?v=20261226-72"></script>
 <div id="toast" role="status"></div>
 </body>
 </html>
