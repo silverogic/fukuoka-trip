@@ -339,3 +339,39 @@ function initTabs(): void {
   show(cacheGet<string>('tab') || 'places');
 }
 initTabs();
+
+// ---- 편의점 레이어 (OpenStreetMap Overpass) ----
+let convMarkers: any[] = [];
+async function loadConvenience(): Promise<void> {
+  if (!map) return;
+  convMarkers.forEach(m => m.remove());
+  convMarkers = [];
+  const center = map.getCenter();
+  const query = `[out:json][timeout:15];node["shop"="convenience"](around:3000,${center.lat},${center.lng});out body 200;`;
+  try {
+    const r = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      body: 'data=' + encodeURIComponent(query),
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    });
+    const d = await r.json();
+    const icon = L.divIcon({ className: '', html: '<div style="background:#34d399;color:#06281c;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;border:2px solid #fff">편</div>', iconSize: [22, 22] });
+    convMarkers = (d.elements || []).map((el: any) =>
+      L.marker([el.lat, el.lon], { icon }).addTo(map)
+        .bindPopup(`<b>${el.tags?.name || '편의점'}</b>${el.tags?.['opening_hours'] ? '<br>' + el.tags['opening_hours'] : ''}`)
+    );
+    toast(`편의점 ${convMarkers.length}곳을 표시했어요.`);
+  } catch {
+    toast('편의점 정보를 불러오지 못했어요.');
+  }
+}
+document.getElementById('convToggle')?.addEventListener('change', (e: Event) => {
+  const on = (e.target as HTMLInputElement).checked;
+  cacheSet('conv', on, 30 * 24 * 60 * 60 * 1000);
+  if (on) loadConvenience();
+  else { convMarkers.forEach(m => m.remove()); convMarkers = []; }
+});
+if (cacheGet<boolean>('conv')) {
+  const toggle = document.getElementById('convToggle') as HTMLInputElement | null;
+  if (toggle) { toggle.checked = true; setTimeout(loadConvenience, 800); }
+}

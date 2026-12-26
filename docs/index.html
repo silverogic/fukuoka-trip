@@ -74,6 +74,7 @@
 <main>
   <div>
     <input id="search" type="search" placeholder="장소 검색 (예: 라멘, 다자이후, 시모노세키)" style="width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:15px;margin-bottom:12px">
+    <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;font-size:14px;cursor:pointer"><input type="checkbox" id="convToggle"> 지도에 편의점 표시</label>
     <div id="map" style="height:380px;border-radius:14px;border:1px solid var(--line);margin-bottom:14px;z-index:0"></div>
     <div class="filters" id="filters"></div>
     <div class="grid" id="catalog"></div>
@@ -140,7 +141,7 @@
 </div>
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
-<script type="module" src="./main.js?v=20261226-5"></script>
+<script type="module" src="./main.js?v=20261226-6"></script>
 <div id="toast" role="status"></div>
 </body>
 </html>
