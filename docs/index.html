@@ -65,20 +65,12 @@
   <h1>후쿠오카 여행 조합기</h1>
   <p>장소를 골라 날짜에 넣으면 일정이 완성돼요. 소요 시간·예산·동선 권역을 함께 계산해줘요.</p>
 </header>
+<nav style="position:sticky;top:64px;z-index:9;background:rgba(11,18,32,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 18px;display:flex;gap:8px;justify-content:center">
+  <button class="chip on" data-tab="places" style="font-size:15px;padding:10px 22px">장소 · 일정</button>
+  <button class="chip" data-tab="transport" style="font-size:15px;padding:10px 22px">교통 · 실시간</button>
+</nav>
 
-<section class="info" style="padding-top:18px">
-  <div class="info-grid" id="realtime">
-    <div class="info-card"><h3>실시간 날씨</h3><div id="weather">불러오는 중…</div></div>
-    <div class="info-card"><h3>실시간 환율</h3><div id="fx">불러오는 중…</div></div>
-    <div class="info-card"><h3>운행 정보 (공식)</h3>
-      <a class="map" target="_blank" rel="noreferrer" href="https://www.jrkyushu.co.jp/trains/info/">JR 큐슈 운행정보 ↗</a><br>
-      <a class="map" target="_blank" rel="noreferrer" href="https://www.nishitetsu.jp/train/status/">니시테츠 전철 운행정보 ↗</a><br>
-      <a class="map" target="_blank" rel="noreferrer" href="https://subway.city.fukuoka.lg.jp/">후쿠오카 지하철 ↗</a><br>
-      <a class="map" target="_blank" rel="noreferrer" href="https://www.pukwan.co.kr/">부관훼리 부산↔시모노세키 ↗</a>
-    </div>
-  </div>
-</section>
-
+<div id="tab-places">
 <main>
   <div>
     <input id="search" type="search" placeholder="장소 검색 (예: 라멘, 다자이후, 시모노세키)" style="width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:15px;margin-bottom:12px">
@@ -98,6 +90,21 @@
     </div>
   </aside>
 </main>
+</div>
+<div id="tab-transport" hidden>
+<section class="info" style="padding-top:18px">
+  <div class="info-grid" id="realtime">
+    <div class="info-card"><h3>실시간 날씨</h3><div id="weather">불러오는 중…</div></div>
+    <div class="info-card"><h3>실시간 환율</h3><div id="fx">불러오는 중…</div></div>
+    <div class="info-card"><h3>운행 정보 (공식)</h3>
+      <a class="map" target="_blank" rel="noreferrer" href="https://www.jrkyushu.co.jp/trains/info/">JR 큐슈 운행정보 ↗</a><br>
+      <a class="map" target="_blank" rel="noreferrer" href="https://www.nishitetsu.jp/train/status/">니시테츠 전철 운행정보 ↗</a><br>
+      <a class="map" target="_blank" rel="noreferrer" href="https://subway.city.fukuoka.lg.jp/">후쿠오카 지하철 ↗</a><br>
+      <a class="map" target="_blank" rel="noreferrer" href="https://www.pukwan.co.kr/">부관훼리 부산↔시모노세키 ↗</a>
+    </div>
+  </div>
+</section>
+
 
 
 <section class="info">
@@ -130,9 +137,10 @@
   </div>
 </section>
 
+</div>
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
-<script type="module" src="./main.js?v=20261226-4"></script>
+<script type="module" src="./main.js?v=20261226-5"></script>
 <div id="toast" role="status"></div>
 </body>
 </html>
