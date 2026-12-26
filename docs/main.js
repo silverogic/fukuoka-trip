@@ -934,3 +934,39 @@ function toggleFav(name) {
     renderFavList();
 }
 renderFavList();
+// ---- 호텔 목록 (OpenStreetMap Overpass, 실제 위치 기반) ----
+async function loadHotels() {
+    const el = document.getElementById('hotelList');
+    if (!el)
+        return;
+    el.innerHTML = '<div style="color:var(--muted);font-size:13px">주변 호텔 불러오는 중…</div>';
+    const center = lodging || { lat: 33.590, lng: 130.420 };
+    const query = `[out:json][timeout:20];node["tourism"="hotel"](around:2000,${center.lat},${center.lng});out body 60;`;
+    try {
+        const r = await fetch('https://overpass-api.de/api/interpreter', {
+            method: 'POST',
+            body: 'data=' + encodeURIComponent(query),
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        });
+        const d = await r.json();
+        const hotels = (d.elements || [])
+            .filter((e) => e.tags?.name)
+            .map((e) => ({ name: e.tags.name, lat: e.lat, lng: e.lon, stars: e.tags.stars || '' }))
+            .slice(0, 30);
+        el.innerHTML = `<div style="font-size:13px;color:var(--muted);margin-bottom:8px">주변 호텔 ${hotels.length}곳 — 누르면 숙소로 저장돼요</div>` +
+            '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
+            hotels.map((h) => `<button class="chip hotel-chip" data-hotel="${h.name}" data-lat="${h.lat}" data-lng="${h.lng}">${h.name}${h.stars ? ' ★' + h.stars : ''}</button>`).join('') +
+            '</div>';
+        el.onclick = (e) => {
+            const btn = e.target.closest('[data-hotel]');
+            if (!btn)
+                return;
+            setLodging({ name: btn.dataset.hotel, lat: Number(btn.dataset.lat), lng: Number(btn.dataset.lng) });
+            loadHotels();
+        };
+    }
+    catch {
+        el.innerHTML = '<div style="color:var(--muted);font-size:13px">호텔 목록을 불러오지 못했어요.</div>';
+    }
+}
+loadHotels();
