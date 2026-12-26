@@ -1247,3 +1247,78 @@ async function loadTrainStatus() {
     }
 }
 loadTrainStatus();
+// ---- 공유 링크 (숙소·찜 합치기) ----
+function shareLink(params) {
+    const u = new URL(location.href);
+    u.search = '';
+    Object.entries(params).forEach(([k, v]) => u.searchParams.set(k, v));
+    return u.toString();
+}
+async function copyShare(text) {
+    try {
+        await navigator.clipboard.writeText(text);
+        toast('공유 링크를 복사했어요.');
+    }
+    catch {
+        prompt('공유 링크를 복사하세요', text);
+    }
+}
+function importFromUrl() {
+    const p = new URLSearchParams(location.search);
+    let changed = false;
+    const lodge = p.get('lodging');
+    if (lodge) {
+        try {
+            const [name, lat, lng] = JSON.parse(decodeURIComponent(lodge));
+            if (name && lat && lng) {
+                setLodging({ name, lat: Number(lat), lng: Number(lng) });
+                changed = true;
+            }
+        }
+        catch { /* 무시 */ }
+    }
+    const fav = p.get('fav');
+    if (fav) {
+        const names = decodeURIComponent(fav).split('|').filter(Boolean);
+        const before = favRestaurants.length;
+        favRestaurants = [...new Set([...favRestaurants, ...names])];
+        if (favRestaurants.length !== before) {
+            cacheSet('favRestaurants', favRestaurants, 90 * 24 * 60 * 60 * 1000);
+            renderFood();
+            renderFavList();
+            renderFoodMarkers();
+            changed = true;
+        }
+    }
+    const favP = p.get('favPlaces');
+    if (favP) {
+        const ids = decodeURIComponent(favP).split('|').filter(Boolean);
+        favPlaces = [...new Set([...favPlaces, ...ids])];
+        cacheSet('favPlaces', favPlaces, 90 * 24 * 60 * 60 * 1000);
+        renderCatalog();
+        renderMarkers();
+        changed = true;
+    }
+    if (changed) {
+        toast('공유받은 숙소·찜을 내 목록에 합쳤어요.');
+        history.replaceState(null, '', location.pathname);
+    }
+}
+importFromUrl();
+document.getElementById('shareLodgingBtn')?.addEventListener('click', () => {
+    if (!lodging) {
+        toast('먼저 숙소를 저장해주세요.');
+        return;
+    }
+    copyShare(shareLink({ lodging: encodeURIComponent(JSON.stringify([lodging.name, lodging.lat, lodging.lng])) }));
+});
+document.getElementById('shareFavBtn')?.addEventListener('click', () => {
+    if (!favRestaurants.length && !favPlaces.length) {
+        toast('찜한 항목이 없어요.');
+        return;
+    }
+    copyShare(shareLink({
+        fav: encodeURIComponent(favRestaurants.join('|')),
+        favPlaces: encodeURIComponent(favPlaces.join('|')),
+    }));
+});
