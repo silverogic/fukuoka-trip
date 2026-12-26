@@ -298,12 +298,12 @@ function initTransport(): void {
       <a class="map" target="_blank" rel="noreferrer" href="${gUrl}">Google 지도에서 실시간 경로·시간표 보기 ↗</a>
       ${modeSel.value === 'transit' ? ` · <a class="map" target="_blank" rel="noreferrer" href="${yUrl}">Yahoo! 노선정보에서 환승 검색 ↗</a>` : ''}`;
   }
-  document.getElementById('routeBtn')!.addEventListener('click', search);
+  document.getElementById('routeBtn')!.addEventListener('click', () => { search(); drawTransportRoute(); });
   document.getElementById('swapBtn')!.addEventListener('click', () => {
     [fromSel.value, toSel.value] = [toSel.value, fromSel.value];
     search();
   });
-  [fromSel, toSel, modeSel].forEach(el => el.addEventListener('change', search));
+  [fromSel, toSel, modeSel].forEach(el => el.addEventListener('change', () => { search(); drawTransportRoute(); }));
   search();
 }
 // ---- 주요 노선 안내 (요금·환승) ----
@@ -364,6 +364,7 @@ function initTabs(): void {
     cacheSet('tab', tab, 30 * 24 * 60 * 60 * 1000);
     if (tab === 'places' && map) setTimeout(() => map.invalidateSize(), 50);
     if (tab === 'food') setTimeout(() => { initFoodMap(); foodMap?.invalidateSize(); }, 50);
+    if (tab === 'transport') setTimeout(() => { initTransportMap(); transportMap?.invalidateSize(); drawTransportRoute(); }, 50);
     window.scrollTo({ top: 0 });
   }
   buttons.forEach(b => b.addEventListener('click', () => show(b.dataset.tab!)));
@@ -611,4 +612,41 @@ function renderFoodMarkers(): void {
     .filter(r => FOOD_COORDS[r.name])
     .map(r => L.marker(FOOD_COORDS[r.name]).addTo(foodMap)
       .bindPopup(`<b>${r.name}</b><br>${r.genre} · ${r.area} · ${r.price}<br>${r.hours}`));
+}
+
+// ---- 교통 지도 ----
+let transportMap: any = null;
+let transportLine: any = null;
+let transportMarkers: any[] = [];
+function initTransportMap(): void {
+  if (typeof L === 'undefined' || transportMap) return;
+  const el = document.getElementById('transportMap');
+  if (!el) return;
+  transportMap = L.map('transportMap').setView([33.75, 130.65], 8);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors', maxZoom: 18,
+  }).addTo(transportMap);
+  STATIONS.forEach(st => {
+    L.marker([st.lat, st.lng], { icon: L.divIcon({ className: '', html: '<div style="background:#38bdf8;color:#04263b;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;border:2px solid #fff">역</div>', iconSize: [22, 22] }) })
+      .addTo(transportMap).bindPopup(`<b>${st.name}</b>`);
+  });
+  drawTransportRoute();
+}
+function drawTransportRoute(): void {
+  if (!transportMap) return;
+  const fromSel = document.getElementById('fromSel') as HTMLSelectElement | null;
+  const toSel = document.getElementById('toSel') as HTMLSelectElement | null;
+  if (!fromSel || !toSel) return;
+  const spots: Spot[] = [...STATIONS, ...PLACES.map(p => ({ name: p.name, lat: p.lat, lng: p.lng, query: p.query }))];
+  const from = spots[Number(fromSel.value)];
+  const to = spots[Number(toSel.value)];
+  if (!from || !to) return;
+  if (transportLine) transportLine.remove();
+  transportMarkers.forEach(m => m.remove());
+  transportMarkers = [
+    L.marker([from.lat, from.lng]).addTo(transportMap).bindPopup(`출발: <b>${from.name}</b>`),
+    L.marker([to.lat, to.lng]).addTo(transportMap).bindPopup(`도착: <b>${to.name}</b>`),
+  ];
+  transportLine = L.polyline([[from.lat, from.lng], [to.lat, to.lng]], { color: '#6366f1', weight: 4, dashArray: '6 6' }).addTo(transportMap);
+  transportMap.fitBounds(transportLine.getBounds(), { padding: [40, 40] });
 }
