@@ -120,7 +120,7 @@ function renderCatalog(){
     
     .map(p => `
     <article class="card" data-place-card="${p.id}">
-      <h3>${p.name}</h3>
+      <div class="row"><h3 style="flex:1">${p.name}</h3><button class="icon-btn" data-fav-place="${p.id}" aria-label="찜하기" style="font-size:20px;color:${typeof favPlaces !== 'undefined' && favPlaces.includes(p.id) ? '#f472b6' : 'var(--muted)'}">${typeof favPlaces !== 'undefined' && favPlaces.includes(p.id) ? '♥' : '♡'}</button></div>
       <div class="meta">
         <span class="tag">${p.cat}</span><span class="tag">${p.area}</span>
         <span class="tag">약 ${fmtTime(p.mins)}</span>
@@ -234,7 +234,9 @@ function renderMarkers(){
   markers.forEach(m => m.remove());
   markerById = {};
   markers = visiblePlaces().filter(p => p.lat).map(p => {
-    const m = L.marker([p.lat, p.lng]).addTo(map)
+    const isFavP = typeof favPlaces !== 'undefined' && favPlaces.includes(p.id);
+    const favIcon = isFavP ? L.divIcon({ className: '', html: '<div style="background:#ec4899;color:#fff;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:15px;border:2px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.5)">♥</div>', iconSize: [30, 30] }) : undefined;
+    const m = L.marker([p.lat, p.lng], favIcon ? { icon: favIcon } : {}).addTo(map)
       .bindPopup(`<b>${p.name}</b><br>${p.area} · 약 ${fmtTime(p.mins)}<br><button onclick="addFromMap('${p.id}')" style="margin-top:6px;padding:6px 10px;border:0;border-radius:6px;background:#6366f1;color:#fff;cursor:pointer">1일차에 추가</button>`);
     markerById[p.id] = m;
     return m;
@@ -1014,3 +1016,30 @@ function convLogoIcon(label: string): any {
     : '<div style="background:#34d399;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;color:#06281c;font-weight:800;font-size:11px;border:2px solid #fff">편</div>';
   return L.divIcon({ className: '', html, iconSize: [32, 32], iconAnchor: [16, 16] });
 }
+
+// ---- 장소 찜하기 ----
+let favPlaces: string[] = cacheGet<string[]>('favPlaces') || [];
+function toggleFavPlace(id: string): void {
+  if (favPlaces.includes(id)) favPlaces = favPlaces.filter(x => x !== id);
+  else { favPlaces.push(id); const p = PLACES.find(x => x.id === id); toast(`${p?.name || '장소'} 찜했어요.`); }
+  cacheSet('favPlaces', favPlaces, 90 * 24 * 60 * 60 * 1000);
+  renderCatalog();
+  renderMarkers();
+}
+document.getElementById('catalog')?.addEventListener('click', (e: Event) => {
+  const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-fav-place]');
+  if (btn) toggleFavPlace(btn.dataset.favPlace!);
+});
+
+// ---- UX: 탭 상태 기억 + 맨 위로 ----
+const savedTab = cacheGet<string>('activeTab');
+if (savedTab) document.querySelector<HTMLElement>(`[data-tab="${savedTab}"]`)?.click();
+document.querySelectorAll<HTMLElement>('#mainNav .chip').forEach(c => {
+  c.addEventListener('click', () => cacheSet('activeTab', c.dataset.tab || 'places', 90 * 24 * 60 * 60 * 1000));
+});
+const topBtn = document.createElement('button');
+topBtn.textContent = '↑ 맨 위';
+topBtn.style.cssText = 'position:fixed;right:18px;bottom:92px;z-index:60;padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(15,23,42,.92);color:var(--text);cursor:pointer;display:none';
+topBtn.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+document.body.appendChild(topBtn);
+window.addEventListener('scroll', () => { topBtn.style.display = window.scrollY > 600 ? 'block' : 'none'; });
