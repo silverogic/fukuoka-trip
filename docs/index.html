@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>후쿠오카 여행 조합기 — 장소 고르고 일정 짜기</title>
+<meta name="description" content="후쿠오카 관광지·맛집·카페·근교 정보를 골라 나만의 일정을 조합하는 공용 여행 플래너">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root{--bg:#0b1220;--card:#111a2e;--line:#22304d;--text:#e8eef8;--muted:#93a4bd;--accent:#6366f1;--accent2:#38bdf8;--good:#34d399;--warn:#fbbf24}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--bg);color:var(--text)}
+  header{position:sticky;top:0;z-index:10;background:rgba(11,18,32,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:14px 18px}
+  header h1{margin:0;font-size:20px} header p{margin:4px 0 0;color:var(--muted);font-size:13px}
+  main{max-width:1200px;margin:0 auto;padding:18px;display:grid;grid-template-columns:1fr 360px;gap:18px}
+  @media(max-width:900px){main{grid-template-columns:1fr}}
+  .filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+  .chip{border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:999px;padding:7px 13px;font-size:13px;cursor:pointer}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:7px}
+  .card h3{margin:0;font-size:16px}
+  .meta{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px}
+  .tag{border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+  .desc{font-size:13px;color:#c4d0e4;line-height:1.5;flex:1}
+  .row{display:flex;gap:8px;align-items:center}
+  select,button{font:inherit}
+  select{background:#0d1626;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px}
+  .add{flex:1;background:var(--accent);color:#fff;border:0;border-radius:8px;padding:8px;font-weight:700;cursor:pointer}
+  .add.added{background:#1e293b;color:var(--good)}
+  .map{color:var(--accent2);font-size:12px;text-decoration:none}
+  aside{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;height:fit-content;position:sticky;top:86px}
+  @media(max-width:900px){aside{position:static}}
+  aside h2{margin:0 0 6px;font-size:17px}
+  .day{border-top:1px solid var(--line);padding:10px 0}
+  .day h4{margin:0 0 8px;font-size:14px;color:var(--accent2)}
+  .plan-item{display:flex;gap:6px;align-items:center;background:#0d1626;border:1px solid var(--line);border-radius:9px;padding:7px 9px;margin-bottom:6px;font-size:13px}
+  .plan-item span{flex:1}
+  .icon-btn{background:none;border:0;color:var(--muted);cursor:pointer;font-size:14px;padding:2px 4px}
+  .empty{color:var(--muted);font-size:12px}
+  .summary{font-size:13px;color:#c4d0e4;line-height:1.7;border-top:1px solid var(--line);padding-top:10px}
+  .actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .actions button{flex:1;border:1px solid var(--line);background:#0d1626;color:var(--text);border-radius:8px;padding:9px;cursor:pointer;font-size:13px}
+  .actions button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+  section.info{max-width:1200px;margin:0 auto;padding:0 18px 28px}
+  .info-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+  .info-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;font-size:13px;line-height:1.7;color:#c4d0e4}
+  .info-card h3{margin:0 0 8px;color:var(--text);font-size:15px}
+  footer{color:var(--muted);font-size:12px;text-align:center;padding:22px}
+  @media print{header,.filters,.actions,.add,select{display:none} main{grid-template-columns:1fr} aside{position:static}}
+</style>
+</head>
+<body>
+<header>
+  <h1>후쿠오카 여행 조합기</h1>
+  <p>장소를 골라 날짜에 넣으면 일정이 완성돼요. 소요 시간·예산·동선 권역을 함께 계산해줘요.</p>
+</header>
+
+<section class="info" style="padding-top:18px">
+  <div class="info-grid" id="realtime">
+    <div class="info-card"><h3>실시간 날씨</h3><div id="weather">불러오는 중…</div></div>
+    <div class="info-card"><h3>실시간 환율</h3><div id="fx">불러오는 중…</div></div>
+    <div class="info-card"><h3>운행 정보 (공식)</h3>
+      <a class="map" target="_blank" rel="noreferrer" href="https://www.jrkyushu.co.jp/trains/info/">JR 큐슈 운행정보 ↗</a><br>
+      <a class="map" target="_blank" rel="noreferrer" href="https://www.nishitetsu.jp/train/status/">니시테츠 전철 운행정보 ↗</a><br>
+      <a class="map" target="_blank" rel="noreferrer" href="https://subway.city.fukuoka.lg.jp/">후쿠오카 지하철 ↗</a><br>
+      <a class="map" target="_blank" rel="noreferrer" href="https://www.pukwan.co.kr/">부관훼리 부산↔시모노세키 ↗</a>
+    </div>
+  </div>
+</section>
+
+<main>
+  <div>
+    <input id="search" type="search" placeholder="장소 검색 (예: 라멘, 다자이후, 시모노세키)" style="width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:15px;margin-bottom:12px">
+    <div id="map" style="height:380px;border-radius:14px;border:1px solid var(--line);margin-bottom:14px;z-index:0"></div>
+    <div class="filters" id="filters"></div>
+    <div class="grid" id="catalog"></div>
+  </div>
+
+  <aside>
+    <h2>내 일정</h2>
+    <div id="planner"></div>
+    <div class="summary" id="summary"></div>
+    <div class="actions">
+      <button class="primary" id="shareBtn">공유 링크 복사</button>
+      <button id="printBtn">인쇄 / PDF</button>
+      <button id="clearBtn">초기화</button>
+    </div>
+  </aside>
+</main>
+
+<section class="info">
+  <h2 style="font-size:18px">교통 · 실용 정보</h2>
+  <div class="info-grid">
+    <div class="info-card"><h3>공항 ↔ 하카타</h3>지하철 공항선 후쿠오카공항역 → 하카타역 약 5분, ¥260. 국내선 터미널과 연결돼 있어 국제선에서는 무료 셔틀버스로 국내선으로 이동 후 탑승해요. 국제선 터미널에서 하카타행 직행 버스도 있어요.</div>
+    <div class="info-card"><h3>지하철 3개 노선</h3>공항선(공항~하카타~텐진~메이노하마), 하코자키선, 나나쿠마선(하카타~텐진남). 1일 승차권 ¥640이면 하루 3회 이상 탈 때 이득이에요. IC카드(SUGOCA 등)와 신용카드 터치 결제도 돼요.</div>
+    <div class="info-card"><h3>다자이후 가는 법</h3>텐진역에서 니시테츠 전철로 니시테츠후쓰카이치역 환승 후 다자이후역까지 약 40분. 다자이후·야나가와 관광열차 '타비토'도 운행해요.</div>
+    <div class="info-card"><h3>유후인 · 벳푸 가는 법</h3>하카타역에서 JR 특급 유후인노모리(약 2시간 15분, 전석 지정석) 또는 고속버스(약 2시간). 성수기에는 예약이 빨리 차니 JR 큐슈 온라인 예약이 안전해요.</div>
+    <div class="info-card"><h3>숙소 권역 고르기</h3>하카타역 주변은 공항·기차 이동이 편하고, 텐진은 쇼핑·맛집이 많아요. 나카스·캐널시티 주변은 야타이와 밤 산책에 좋아요.</div>
+    <div class="info-card"><h3>여행 팁</h3>현금은 야타이·소규모 식당용으로 조금 준비하세요. 인기 라멘·모츠나베는 오픈 직후나 늦은 오후가 덜 붐벼요. 면세는 여권 지참, 같은 가게 합산 ¥5,000 이상부터예요.</div>
+  </div>
+</section>
+
+<footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>

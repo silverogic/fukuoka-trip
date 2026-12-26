@@ -1,0 +1,13 @@
+{
+  "name": "fukuoka-trip",
+  "private": true,
+  "version": "1.0.0",
+  "description": "후쿠오카 여행 조합기 — 장소 카탈로그와 일정 빌더",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.0"
+  }
+}

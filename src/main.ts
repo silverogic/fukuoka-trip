@@ -1,0 +1,211 @@
+interface Place {
+  id: string;
+  name: string;
+  cat: string;
+  area: string;
+  mins: number;
+  cost: number;
+  desc: string;
+  query: string;
+  lat: number;
+  lng: number;
+}
+
+declare const L: any;
+
+type Plan = string[][];
+type PlaceTuple = [string, string, string, string, number, number, string, string, number, number];
+
+const PLACES: Place[] = ([
+
+  // id, 이름, 분류, 권역, 소요시간(분), 예산(엔, 1인), 설명, 지도검색어
+  ['dazaifu','다자이후 텐만구','관광','근교',180,1500,'학문의 신을 모신 신사. 참배길 우메가에모치와 스타벅스 다자이후점이 유명해요.','太宰府天満宮',33.521,130.535],
+  ['ohori','오호리 공원','관광','서쪽',90,0,'호수를 둘러싼 산책 공원. 후쿠오카 성터·미술관과 함께 돌기 좋아요.','大濠公園',33.586,130.379],
+  ['fukuoka-tower','후쿠오카 타워 & 모모치 해변','관광','서쪽',120,800,'234m 타워 전망대와 인공 해변. 해 질 무렵이 가장 예뻐요.','福岡タワー',33.593,130.352],
+  ['canal-city','캐널시티 하카타','쇼핑','하카타',120,0,'운하가 흐르는 복합몰. 분수 쇼와 라멘 스타디움이 있어요.','キャナルシティ博多',33.589,130.411],
+  ['kushida','구시다 신사 & 하카타 마치야','관광','하카타',60,200,'하카타 기온 야마카사 축제의 중심 신사. 옛 거리 전시관과 붙어 있어요.','櫛田神社',33.593,130.41],
+  ['nakasu-yatai','나카스 야타이 거리','맛집','나카스',90,3000,'강변 포장마차 거리. 라멘·꼬치·교자를 밤공기와 함께 즐겨요.','中洲屋台',33.594,130.406],
+  ['ichiran','이치란 본점','맛집','나카스',60,1200,'돈코츠 라멘의 대표. 본점 건물 자체가 명소예요. 웨이팅 주의.','一蘭 本社総本店',33.594,130.404],
+  ['shinshin','신신 라멘','맛집','하카타',45,1000,'현지인이 꼽는 하카타 라멘. 하카타역 데이토스 지점이 편해요.','博多らーめん ShinShin',33.59,130.42],
+  ['motsunabe','모츠나베 오오야마','맛집','하카타',90,3500,'곱창 전골 모츠나베 전문점. 된장 맛이 대표 메뉴예요.','もつ鍋おおやま',33.59,130.421],
+  ['mizutaki','미즈타키 하나미도리','맛집','하카타',90,4000,'닭 육수 전골 미즈타키. 담백한 국물 코스로 즐겨요.','水炊き 華味鳥',33.592,130.418],
+  ['sushi','하카타 스시 (효탄스시 등)','맛집','텐진',60,3000,'신선한 규슈 생선 스시. 텐진 지하상가·솔라리아 주변에 선택지가 많아요.','ひょうたん寿司 天神',33.59,130.398],
+  ['tenjin-underground','텐진 지하상가','쇼핑','텐진',90,0,'150개 이상 점포가 이어진 지하 거리. 비 오는 날 쇼핑 코스로 좋아요.','天神地下街',33.59,130.399],
+  ['daimyo','다이묘 거리 카페·빈티지','카페','텐진',90,1500,'개성 있는 카페와 빈티지숍이 모인 골목. 텐진에서 걸어서 이동해요.','大名 福岡 カフェ',33.588,130.395],
+  ['yanagibashi','야나기바시 시장','맛집','하카타',60,2000,'하카타의 부엌이라 불리는 재래시장. 해산물 덮밥과 반찬 구경이 재미있어요.','柳橋連合市場',33.587,130.405],
+  ['hakata-station','하카타역 & 아뮤플라자','쇼핑','하카타',90,0,'기념품·디저트·식당이 모인 역 빌딩. 옥상 정원 츠바메노모리도 있어요.','博多駅 アミュプラザ',33.59,130.42],
+  ['marine-world','마린월드 우미노나카미치','관광','동쪽',240,2500,'규슈 최대급 수족관. 돌고래 쇼와 해변 공원을 함께 즐겨요.','マリンワールド海の中道',33.663,130.363],
+  ['nanzoin','난조인 와불상','관광','근교',180,1000,'세계 최대급 청동 와불. 하카타역에서 JR로 약 25분, 산속 사찰 산책 코스예요.','南蔵院',33.632,130.568],
+  ['yufuin','유후인 당일치기','근교','근교',480,12000,'온천 마을과 긴린코 호수. 특급 유후인노모리 또는 고속버스로 이동해요.','由布院',33.266,131.36],
+  ['beppu','벳푸 지옥온천 순례','근교','근교',480,11000,'색색의 온천 지옥을 도는 코스. 유후인과 묶는 일정도 가능해요.','別府 地獄めぐり',33.284,131.491],
+  ['itoshima','이토시마 해안 드라이브','근교','서쪽',360,6000,'카페와 해변이 이어지는 반도. 렌터카나 버스+자전거 조합이 좋아요.','糸島',33.556,130.195],
+  ['paypay-dome','페이페이돔 & 보스 이조','관광','서쪽',180,3000,'야구장 투어와 체험 시설. 후쿠오카 타워와 같은 권역이라 묶기 좋아요.','みずほPayPayドーム',33.595,130.362],
+  ['kego-park','케고공원 & 텐진 산책','관광','텐진',45,0,'텐진 중심의 작은 공원. 쇼핑 사이 쉬어가기 좋아요.','警固公園',33.588,130.398],
+  ['ramen-stadium','캐널시티 라멘 스타디움','맛집','하카타',60,1200,'전국 라멘 가게가 모인 푸드코트. 여러 맛을 비교하기 좋아요.','ラーメンスタジアム',33.589,130.412],
+  ['dessert','하카타 디저트 (아마오우 딸기)','카페','하카타',45,1500,'후쿠오카 특산 아마오우 딸기 디저트. 겨울~봄 시즌이 제철이에요.','あまおう スイーツ 博多',33.591,130.419],
+  ['karato','가라토 시장 (시모노세키)','맛집','시모노세키',120,3000,'복어와 해산물이 유명한 시장. 주말 스시 바자르가 인기예요.','唐戸市場',33.957,130.946],
+  ['akama','아카마 신궁 (시모노세키)','관광','시모노세키',45,0,'붉은 용궁 같은 문이 인상적인 신사. 가라토 시장과 붙어 있어요.','赤間神宮',33.959,130.949],
+  ['kanmon-tunnel','칸몬 해저터널 도보 횡단','관광','시모노세키',60,0,'바다 밑을 걸어서 규슈(모지)까지 건너는 터널. 중간에 현 경계 표시가 있어요.','関門トンネル人道',33.961,130.957],
+  ['mojiko','모지코 레트로 (기타큐슈)','관광','시모노세키',150,2000,'레트로 항구 마을. 야키카레와 바나나 디저트, 전망대가 유명해요.','門司港レトロ',33.944,130.962],
+  ['shimonoseki-ferry','부관훼리 부산↔시모노세키','근교','시모노세키',720,90000,'밤 배로 이동하는 국제 페리. 연말연시 등 휴항 기간이 있으니 운항 일정을 확인하세요.','下関港 国際ターミナル',33.953,130.925],
+] as PlaceTuple[]).map(([id,name,cat,area,mins,cost,desc,query,lat,lng]): Place => ({id,name,cat,area,mins,cost,desc,query,lat,lng}));
+
+const CATS = ['전체','관광','맛집','카페','쇼핑','근교'];
+const DAYS = 4;
+let activeCat = '전체';
+let plan: Plan = Array.from({length: DAYS}, () => []);
+
+function loadPlan(){
+  try{
+    const fromUrl = new URLSearchParams(location.search).get('plan');
+    if(fromUrl){
+      const ids = fromUrl.split('.').map(s => s ? s.split(',') : []);
+      plan = Array.from({length: DAYS}, (_,i) => (ids[i]||[]).filter((id: string) => PLACES.some(p=>p.id===id)));
+      return;
+    }
+    const saved = JSON.parse(localStorage.getItem('fukuoka-plan') || 'null');
+    if(Array.isArray(saved)) plan = Array.from({length: DAYS}, (_,i) => (saved[i]||[]).filter((id: string) => PLACES.some(p=>p.id===id)));
+  }catch(e){}
+}
+function savePlan(){
+  try{ localStorage.setItem('fukuoka-plan', JSON.stringify(plan)); }catch(e){}
+}
+function fmtTime(mins: number): string {
+  const h = Math.floor(mins/60), m = mins%60;
+  return h ? (m ? `${h}시간 ${m}분` : `${h}시간`) : `${m}분`;
+}
+function renderFilters(){
+  document.getElementById('filters')!.innerHTML = CATS.map(c =>
+    `<button class="chip ${c===activeCat?'on':''}" data-cat="${c}">${c}</button>`).join('');
+  document.querySelectorAll<HTMLElement>('.chip').forEach(b => b.onclick = () => { activeCat = b.dataset.cat!; renderFilters(); renderCatalog(); renderMarkers(); });
+}
+let searchText = '';
+function visiblePlaces(){
+  const q = searchText.trim().toLowerCase();
+  return PLACES.filter(p => (activeCat==='전체' || p.cat===activeCat)
+    && (!q || (p.name+p.cat+p.area+p.desc).toLowerCase().includes(q)));
+}
+function renderCatalog(){
+  const inPlan = new Set(plan.flat());
+  const list = visiblePlaces();
+  document.getElementById('catalog')!.innerHTML = (list.length ? list : [])
+    
+    .map(p => `
+    <article class="card">
+      <h3>${p.name}</h3>
+      <div class="meta">
+        <span class="tag">${p.cat}</span><span class="tag">${p.area}</span>
+        <span class="tag">약 ${fmtTime(p.mins)}</span>
+        <span class="tag">${p.cost ? '¥'+p.cost.toLocaleString()+'~' : '무료'}</span>
+      </div>
+      <p class="desc">${p.desc}</p>
+      <div class="row">
+        <select id="day-${p.id}" aria-label="날짜 선택">
+          ${Array.from({length:DAYS},(_,i)=>`<option value="${i}">${i+1}일차</option>`).join('')}
+        </select>
+        <button class="add ${inPlan.has(p.id)?'added':''}" data-add="${p.id}">${inPlan.has(p.id)?'담김 ✓':'일정에 추가'}</button>
+      </div>
+      <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.query)}">지도에서 보기 ↗</a>
+    </article>`).join('');
+  document.querySelectorAll<HTMLElement>('[data-add]').forEach(b => b.onclick = () => {
+    const id = b.dataset.add!;
+    const day = Number((document.getElementById('day-'+id) as HTMLSelectElement).value);
+    if(!plan.flat().includes(id)) plan[day].push(id);
+    savePlan(); renderCatalog(); renderPlanner();
+  });
+}
+function renderPlanner(){
+  document.getElementById('planner')!.innerHTML = plan.map((ids, d) => `
+    <div class="day"><h4>${d+1}일차</h4>
+      ${ids.length ? ids.map((id, i) => {
+        const p = PLACES.find(x=>x.id===id)!;
+        return `<div class="plan-item"><span>${p.name} <small style="color:var(--muted)">${p.area} · ${fmtTime(p.mins)}</small></span>
+          <button class="icon-btn" data-move="${d}:${i}:-1" aria-label="위로">↑</button>
+          <button class="icon-btn" data-move="${d}:${i}:1" aria-label="아래로">↓</button>
+          <button class="icon-btn" data-remove="${d}:${i}" aria-label="삭제">✕</button></div>`;
+      }).join('') : '<div class="empty">아직 비어 있어요. 왼쪽에서 장소를 골라 추가해보세요.</div>'}
+    </div>`).join('');
+  document.querySelectorAll<HTMLElement>('[data-remove]').forEach(b => b.onclick = () => {
+    const [d,i] = b.dataset.remove!.split(':').map(Number);
+    plan[d].splice(i,1); savePlan(); renderCatalog(); renderPlanner();
+  });
+  document.querySelectorAll<HTMLElement>('[data-move]').forEach(b => b.onclick = () => {
+    const [d,i,dir] = b.dataset.move!.split(':').map(Number);
+    const j = i+dir;
+    if(j<0 || j>=plan[d].length) return;
+    [plan[d][i],plan[d][j]] = [plan[d][j],plan[d][i]];
+    savePlan(); renderPlanner();
+  });
+  const all = plan.flat().map(id => PLACES.find(p=>p.id===id)!);
+  const totalMins = all.reduce((s,p)=>s+p.mins,0);
+  const totalCost = all.reduce((s,p)=>s+p.cost,0);
+  const areas = [...new Set(all.map(p=>p.area))];
+  document.getElementById('summary')!.innerHTML = all.length
+    ? `총 <b>${all.length}곳</b> · 예상 소요 <b>${fmtTime(totalMins)}</b> (이동 시간 제외)<br>
+       예상 비용 <b>¥${totalCost.toLocaleString()}~</b> (1인, 교통·숙박 제외)<br>
+       동선 권역: ${areas.join(' · ')}${areas.length>2 ? '<br><span style="color:var(--warn)">권역이 넓어요. 같은 권역끼리 하루에 묶으면 이동이 줄어요.</span>' : ''}`
+    : '장소를 추가하면 총 소요 시간과 예상 비용을 계산해줘요.';
+}
+document.getElementById('shareBtn')!.onclick = async () => {
+  const encoded = plan.map(ids => ids.join(',')).join('.');
+  const url = `${location.origin}${location.pathname}?plan=${encoded}`;
+  try{ await navigator.clipboard.writeText(url); alert('공유 링크를 복사했어요.'); }
+  catch(e){ prompt('아래 링크를 복사하세요.', url); }
+};
+document.getElementById('printBtn')!.onclick = () => window.print();
+document.getElementById('clearBtn')!.onclick = () => {
+  if(confirm('일정을 모두 지울까요?')){ plan = Array.from({length:DAYS},()=>[]); savePlan(); renderCatalog(); renderPlanner(); }
+};
+
+const WMO: Record<number, string> = {0:'맑음',1:'대체로 맑음',2:'부분적으로 흐림',3:'흐림',45:'안개',48:'안개',51:'이슬비',53:'이슬비',55:'이슬비',61:'약한 비',63:'비',65:'강한 비',71:'약한 눈',73:'눈',75:'강한 눈',80:'소나기',81:'소나기',82:'강한 소나기',95:'뇌우'};
+async function loadRealtime(){
+  const cities: [string, number, number][] = [['후쿠오카',33.59,130.42],['시모노세키',33.96,130.94]];
+  try{
+    const rows = await Promise.all(cities.map(async ([name,lat,lon]: [string, number, number]) => {
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&forecast_days=1`);
+      const d = await r.json();
+      return `${name}: <b>${d.current.temperature_2m}°C</b> (체감 ${d.current.apparent_temperature}°C) ${WMO[d.current.weather_code]||''}<br>오늘 ${d.daily.temperature_2m_min[0]}~${d.daily.temperature_2m_max[0]}°C · 강수확률 ${d.daily.precipitation_probability_max[0]}%`;
+    }));
+    document.getElementById('weather')!.innerHTML = rows.join('<hr style="border-color:var(--line)">') + '<br><small style="color:var(--muted)">Open-Meteo 실시간 · ' + new Date().toLocaleTimeString('ko-KR') + ' 기준</small>';
+  }catch(e){ document.getElementById('weather')!.textContent = '날씨를 불러오지 못했어요.'; }
+  try{
+    const r = await fetch('https://open.er-api.com/v6/latest/JPY');
+    const d = await r.json();
+    const krw100 = d.rates.KRW * 100;
+    document.getElementById('fx')!.innerHTML = `100엔 = <b>${krw100.toLocaleString(undefined,{maximumFractionDigits:1})}원</b><br>1,000엔 = ${Math.round(d.rates.KRW*1000).toLocaleString()}원 · 10,000엔 = ${Math.round(d.rates.KRW*10000).toLocaleString()}원<br><small style="color:var(--muted)">기준 ${d.time_last_update_utc}</small>`;
+  }catch(e){ document.getElementById('fx')!.textContent = '환율을 불러오지 못했어요.'; }
+}
+loadRealtime();
+
+let map: any = null;
+let markers: any[] = [];
+function initMap(){
+  if(typeof L === 'undefined') return;
+  map = L.map('map').setView([33.62, 130.55], 9);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors', maxZoom: 18
+  }).addTo(map);
+  renderMarkers();
+}
+function renderMarkers(){
+  if(!map) return;
+  markers.forEach(m => m.remove());
+  markers = visiblePlaces().filter(p => p.lat).map(p =>
+    L.marker([p.lat, p.lng]).addTo(map)
+      .bindPopup(`<b>${p.name}</b><br>${p.area} · 약 ${fmtTime(p.mins)}<br><button onclick="addFromMap('${p.id}')" style="margin-top:6px;padding:6px 10px;border:0;border-radius:6px;background:#6366f1;color:#fff;cursor:pointer">1일차에 추가</button>`)
+  );
+}
+(window as any).addFromMap = (id: string) => {
+  if(!plan.flat().includes(id)) plan[0].push(id);
+  savePlan(); renderCatalog(); renderPlanner();
+};
+document.getElementById('search')!.addEventListener('input', (e: Event) => {
+  searchText = (e.target as HTMLInputElement).value;
+  renderCatalog(); renderMarkers();
+});
+
+loadPlan();
+renderFilters();
+renderCatalog();
+renderPlanner();
+initMap();

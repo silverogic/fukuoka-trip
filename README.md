@@ -8,3 +8,15 @@
 - 교통·실용 정보: 공항 이동, 지하철, 다자이후·유후인 가는 법, 숙소 권역
 
 빌드 없는 정적 HTML 한 파일(`index.html`)로 동작합니다. GitHub Pages로 배포하세요.
+
+## 개발
+
+TypeScript로 작성되어 있습니다. 소스는 `src/main.ts`, 빌드 결과는 `docs/`에 생성됩니다.
+
+```bash
+npm install
+npm run build      # src/main.ts -> docs/main.js
+npm run typecheck  # 타입 검사만
+```
+
+GitHub Pages는 main 브랜치의 `/docs` 폴더를 배포하도록 설정하세요.
