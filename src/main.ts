@@ -1341,3 +1341,13 @@ function renderEvents(): void {
     </article>`).join('');
 }
 renderEvents();
+async function loadLiveEvents(): Promise<void> {
+  try {
+    const r = await fetch(`${RATINGS_WORKER}?type=events`);
+    const d = await r.json();
+    if (!d.events?.length) return;
+    const el = document.getElementById('eventsList');
+    if (el) el.innerHTML += d.events.map((t: string) => `<article class="card"><div class="tags"><span class="tag">실시간</span></div><h3>${t}</h3><p>Fukuoka Now에서 가져온 행사 정보예요.</p></article>`).join('');
+  } catch { /* 정적 목록 유지 */ }
+}
+loadLiveEvents();

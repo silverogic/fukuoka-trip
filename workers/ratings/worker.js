@@ -38,6 +38,15 @@ export default {
         const d = await res.json();
         return respond({ elements: d.elements || [] }, 86400);
       }
+      if (type === 'events') {
+        const res = await fetch('https://www.fukuoka-now.com/en/events/', { headers: { 'User-Agent': 'Mozilla/5.0' } });
+        const html = await res.text();
+        const titles = [...html.matchAll(/<h[23][^>]*>([\s\S]*?)<\/h[23]>/g)]
+          .map((m) => m[1].replace(/<[^>]+>/g, '').trim())
+          .filter((t) => t.length > 3)
+          .slice(0, 20);
+        return respond({ events: titles, source: 'fukuoka-now' }, 21600);
+      }
       if (type === 'route') {
         const from = url.searchParams.get('from') || '';
         const to = url.searchParams.get('to') || '';
