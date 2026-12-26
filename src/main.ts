@@ -229,6 +229,7 @@ function initMap(){
     attribution: '&copy; OpenStreetMap contributors', maxZoom: 18
   }).addTo(map);
   renderMarkers();
+  addAirportMarker(map);
 }
 function renderMarkers(){
   if(!map) return;
@@ -785,6 +786,7 @@ function initFoodMap(): void {
     attribution: '&copy; OpenStreetMap contributors', maxZoom: 18,
   }).addTo(foodMap);
   renderFoodMarkers();
+  addAirportMarker(foodMap);
 }
 function renderFoodMarkers(): void {
   if (!foodMap) return;
@@ -1045,3 +1047,14 @@ topBtn.style.cssText = 'position:fixed;right:18px;bottom:92px;z-index:60;padding
 topBtn.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
 document.body.appendChild(topBtn);
 window.addEventListener('scroll', () => { topBtn.style.display = window.scrollY > 600 ? 'block' : 'none'; });
+
+// ---- 공항 기준점 마커 ----
+function airportIcon(): any {
+  return L.divIcon({ className: '', html: '<div style="background:#f59e0b;color:#fff;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:18px;border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.5)">✈</div>', iconSize: [36, 36], iconAnchor: [18, 18] });
+}
+function addAirportMarker(m: any): void {
+  if (!m || typeof L === 'undefined' || m._airportAdded) return;
+  m._airportAdded = true;
+  L.marker([33.5859, 130.4507], { icon: airportIcon(), zIndexOffset: 900 }).addTo(m)
+    .bindPopup('<b>후쿠오카공항</b><br>기준점 · 하카타역 지하철 약 5분');
+}
