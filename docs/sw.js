@@ -8,6 +8,16 @@ self.addEventListener('activate', (e) => {
 });
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith('http')) return;
+  if (e.request.url.includes('tile.openstreetmap.org')) {
+    e.respondWith(caches.open(TILE_CACHE).then(async (cache) => {
+      const hit = await cache.match(e.request);
+      if (hit) return hit;
+      const res = await fetch(e.request);
+      cache.put(e.request, res.clone());
+      return res;
+    }));
+    return;
+  }
   e.respondWith(
     fetch(e.request)
       .then((res) => {
