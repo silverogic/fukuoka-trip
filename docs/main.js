@@ -37,6 +37,19 @@ const PLACES = [
     ['shimotori', '시모토리·가미토리 상점가', '쇼핑', '구마모토', 90, 0, '구마모토 중심 아케이드 상점가. 맛집과 기념품이 모여 있어요.', '下通商店街 熊本', 32.803, 130.708],
     ['kumamoto-ramen', '구마모토 라멘 (고쿠테이 등)', '맛집', '구마모토', 45, 1000, '마늘 기름이 특징인 구마모토 라멘. 말고기 사시미도 지역 명물이에요.', 'こむらさき 熊本', 32.800, 130.705],
 ].map(([id, name, cat, area, mins, cost, desc, query, lat, lng]) => ({ id, name, cat, area, mins, cost, desc, query, lat, lng }));
+// ---- 맛집 웨이팅·예약 정보 ----
+const FOOD_TIPS = {
+    ichiran: { wait: '주말 점심 웨이팅 30분~1시간. 오픈 직후나 밤 10시 이후가 한산해요.' },
+    shinshin: { wait: '점심 피크 웨이팅 15~30분. 하카타역 지점은 회전이 빨라요.' },
+    motsunabe: { wait: '저녁 시간대 예약 권장.', reserve: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('もつ鍋おおやま 予約') },
+    mizutaki: { wait: '코스 요리는 예약 권장.', reserve: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('華味鳥 予約') },
+    sushi: { wait: '오픈 전 줄이 생겨요. 11시 오픈 직후 방문 추천.' },
+    'nakasu-yatai': { wait: '금·토 밤이 가장 붐벼요. 현금 준비, 1인 1음료가 기본 매너예요.' },
+    'ramen-stadium': { wait: '점심 피크에도 비교적 빨리 앉을 수 있어요.' },
+    karato: { wait: '주말 스시 바자르는 오전 일찍 가야 종류가 많아요. 금~일 중심 운영.' },
+    'kumamoto-ramen': { wait: '점심 웨이팅 10~20분 수준.' },
+};
+const DAY_COLORS = ['#6366f1', '#38bdf8', '#34d399', '#fbbf24'];
 const CATS = ['전체', '관광', '맛집', '카페', '쇼핑', '근교'];
 const DAYS = 4;
 let activeCat = '전체';
@@ -88,6 +101,7 @@ function renderCatalog() {
         <span class="tag">${p.cost ? '¥' + p.cost.toLocaleString() + '~' : '무료'}</span>
       </div>
       <p class="desc">${p.desc}</p>
+      ${FOOD_TIPS[p.id] ? `<div class="wait">⏱ ${FOOD_TIPS[p.id].wait}${FOOD_TIPS[p.id].reserve ? ` <a class="map" target="_blank" rel="noreferrer" href="${FOOD_TIPS[p.id].reserve}">예약 정보 ↗</a>` : ''}</div>` : ''}
       <div class="row">
         <select id="day-${p.id}" aria-label="날짜 선택">
           ${Array.from({ length: DAYS }, (_, i) => `<option value="${i}">${i + 1}일차</option>`).join('')}
@@ -110,7 +124,7 @@ function renderCatalog() {
 }
 function renderPlanner() {
     document.getElementById('planner').innerHTML = plan.map((ids, d) => `
-    <div class="day"><h4>${d + 1}일차</h4>
+    <div class="day"><h4><span class="day-dot" style="background:${DAY_COLORS[d]}"></span>${d + 1}일차</h4>
       ${ids.length ? ids.map((id, i) => {
         const p = PLACES.find(x => x.id === id);
         return `<div class="plan-item"><span>${p.name} <small style="color:var(--muted)">${p.area} · ${fmtTime(p.mins)}</small></span>
@@ -144,6 +158,8 @@ function renderPlanner() {
        예상 비용 <b>¥${totalCost.toLocaleString()}~</b> (1인, 교통·숙박 제외)<br>
        동선 권역: ${areas.join(' · ')}${areas.length > 2 ? '<br><span style="color:var(--warn)">권역이 넓어요. 같은 권역끼리 하루에 묶으면 이동이 줄어요.</span>' : ''}`
         : '장소를 추가하면 총 소요 시간과 예상 비용을 계산해줘요.';
+    if (document.getElementById('routeLineToggle')?.checked)
+        drawRouteLines();
 }
 document.getElementById('shareBtn').onclick = async () => {
     const encoded = plan.map(ids => ids.join(',')).join('.');
@@ -472,4 +488,42 @@ function convBrand(name, brand) {
     if (text.includes('デイリーヤマザキ') || text.includes('yamazaki'))
         return { label: '야마자키', bg: '#d40000', fg: '#fff' };
     return { label: '편의점', bg: '#34d399', fg: '#06281c' };
+}
+// ---- 일정 동선 지도 표시 ----
+let routeLines = [];
+function drawRouteLines() {
+    if (!map)
+        return;
+    routeLines.forEach(l => l.remove());
+    routeLines = [];
+    plan.forEach((ids, d) => {
+        const pts = ids.map(id => PLACES.find(p => p.id === id)).filter(Boolean).map(p => [p.lat, p.lng]);
+        if (pts.length < 2)
+            return;
+        routeLines.push(L.polyline(pts, { color: DAY_COLORS[d], weight: 4, opacity: 0.85, dashArray: '6 6' }).addTo(map));
+        pts.forEach((pt, i) => {
+            routeLines.push(L.marker(pt, { icon: L.divIcon({ className: '', html: `<div style="background:${DAY_COLORS[d]};color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;border:2px solid #fff">${i + 1}</div>`, iconSize: [24, 24] }) }).addTo(map));
+        });
+    });
+}
+document.getElementById('routeLineToggle')?.addEventListener('change', (e) => {
+    const on = e.target.checked;
+    cacheSet('routeLine', on, 30 * 24 * 60 * 60 * 1000);
+    if (on)
+        drawRouteLines();
+    else {
+        routeLines.forEach(l => l.remove());
+        routeLines = [];
+    }
+});
+if (cacheGet('routeLine')) {
+    const t = document.getElementById('routeLineToggle');
+    if (t) {
+        t.checked = true;
+        setTimeout(drawRouteLines, 800);
+    }
+}
+// ---- PWA 오프라인 ----
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => { });
 }

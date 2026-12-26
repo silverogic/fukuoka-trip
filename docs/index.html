@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>후쿠오카 여행 정보 — 장소 고르고 일정 짜기</title>
 <meta name="description" content="후쿠오카 관광지·맛집·카페·근교 정보를 골라 나만의 일정을 조합하는 공용 여행 플래너">
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#0b1220">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
@@ -58,6 +60,18 @@
   #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   @media(max-width:640px){header h1{font-size:18px} main{padding:12px} #map{height:300px!important} .grid{grid-template-columns:1fr 1fr} .card{padding:11px} .card h3{font-size:14px}}
   @media(max-width:420px){.grid{grid-template-columns:1fr}}
+
+  header{background:linear-gradient(135deg,#1e1b4b,#0b1220 60%)}
+  header h1{background:linear-gradient(90deg,#a5b4fc,#38bdf8);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .chip{transition:all .15s}
+  .chip:hover{border-color:var(--accent);color:var(--text)}
+  .chip.on{box-shadow:0 4px 14px rgba(99,102,241,.45)}
+  .card{border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+  .info-card{border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,.2)}
+  aside{border-radius:16px;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+  .day h4{display:flex;align-items:center;gap:7px}
+  .day-dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+  .wait{font-size:12px;color:var(--warn)}
 </style>
 </head>
 <body>
@@ -76,6 +90,7 @@
   <div>
     <input id="search" type="search" placeholder="장소 검색 (예: 라멘, 다자이후, 시모노세키)" style="width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:15px;margin-bottom:12px">
     <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;font-size:14px;cursor:pointer"><input type="checkbox" id="convToggle"> 지도에 편의점 표시</label>
+    <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;font-size:14px;cursor:pointer"><input type="checkbox" id="routeLineToggle"> 내 일정 동선 표시</label>
     <div id="map" style="height:380px;border-radius:14px;border:1px solid var(--line);margin-bottom:14px;z-index:0"></div>
     <div class="filters" id="filters"></div>
     <div class="grid" id="catalog"></div>
@@ -135,6 +150,7 @@
     <div class="info-card"><h3>다자이후 가는 법</h3>텐진역에서 니시테츠 전철로 니시테츠후쓰카이치역 환승 후 다자이후역까지 약 40분. 다자이후·야나가와 관광열차 '타비토'도 운행해요.</div>
     <div class="info-card"><h3>유후인 · 벳푸 가는 법</h3>하카타역에서 JR 특급 유후인노모리(약 2시간 15분, 전석 지정석) 또는 고속버스(약 2시간). 성수기에는 예약이 빨리 차니 JR 큐슈 온라인 예약이 안전해요.</div>
     <div class="info-card"><h3>숙소 권역 고르기</h3>하카타역 주변은 공항·기차 이동이 편하고, 텐진은 쇼핑·맛집이 많아요. 나카스·캐널시티 주변은 야타이와 밤 산책에 좋아요.</div>
+    <div class="info-card"><h3>코인로커 · 짐 보관</h3>하카타역·텐진역·후쿠오카공항에 코인로커가 많아요. 소형 ¥400~500, 대형 ¥700~900 수준이고 IC카드 결제가 되는 곳이 늘고 있어요. 캐리어는 하카타역 지하·아뮤플라자 쪽이 여유 있어요. 만석이면 역 주변 짐 보관 서비스(ecbo cloak 등)를 검색해보세요.</div>
     <div class="info-card"><h3>여행 팁</h3>현금은 야타이·소규모 식당용으로 조금 준비하세요. 인기 라멘·모츠나베는 오픈 직후나 늦은 오후가 덜 붐벼요. 면세는 여권 지참, 같은 가게 합산 ¥5,000 이상부터예요.</div>
   </div>
 </section>
@@ -163,7 +179,7 @@
 </div>
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
-<script type="module" src="./main.js?v=20261226-9"></script>
+<script type="module" src="./main.js?v=20261226-10"></script>
 <div id="toast" role="status"></div>
 </body>
 </html>
