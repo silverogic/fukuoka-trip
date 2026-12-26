@@ -1,27 +1,46 @@
-// 후쿠오카 맛집 평점 프록시: GET ?q=식당검색어 → { rating, reviews }
+// 후쿠오카 여행 정보 프록시
+// GET ?q=식당검색어          → 평점 (현재 소스 차단 시 null, 정적 값 폴백)
+// GET ?type=train            → JR 큐슈 운행 정보 페이지 상태
+// GET ?type=overpass&lat=&lng=&kind=hotel|convenience → 주변 시설 (캐시)
 export default {
   async fetch(request) {
     const url = new URL(request.url);
-    const q = url.searchParams.get('q');
     const cors = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json' };
-    if (!q) return new Response(JSON.stringify({ error: 'q required' }), { status: 400, headers: cors });
+    const type = url.searchParams.get('type');
     const cache = caches.default;
     const cacheKey = new Request(url.toString());
     const hit = await cache.match(cacheKey);
     if (hit) return hit;
-    try {
-      const res = await fetch(`https://www.google.com/maps/search/${encodeURIComponent(q)}?hl=ko`, {
-        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36', 'Accept-Language': 'ko' },
-      });
-      const html = await res.text();
-      const m = html.match(/([0-5]\.\d)\s*점|aria-label="([0-5]\.\d)점|>([0-5]\.\d)</);
-      const rating = m ? Number(m[1] || m[2] || m[3]) : null;
-      const rm = html.match(/리뷰\s*([\d,]+)개|([\d,]+)\s*reviews/);
-      const reviews = rm ? (rm[1] || rm[2]) : null;
-      const body = JSON.stringify({ q, rating, reviews, source: 'google-maps', fetchedAt: new Date().toISOString() });
-      const out = new Response(body, { headers: { ...cors, 'Cache-Control': 'public, max-age=86400' } });
+    const respond = async (body, ttl = 3600) => {
+      const out = new Response(JSON.stringify(body), { headers: { ...cors, 'Cache-Control': `public, max-age=${ttl}` } });
       await cache.put(cacheKey, out.clone());
       return out;
+    };
+    try {
+      if (type === 'train') {
+        const res = await fetch('https://www.jrkyushu.co.jp/trains/info/fukuoka.html', {
+          headers: { 'User-Agent': 'Mozilla/5.0' },
+        });
+        const html = await res.text();
+        const delayed = /遅れ|見合わせ|運休/.test(html);
+        return respond({ delayed, fetchedAt: new Date().toISOString() }, 300);
+      }
+      if (type === 'overpass') {
+        const lat = url.searchParams.get('lat') || '33.590';
+        const lng = url.searchParams.get('lng') || '130.420';
+        const kind = url.searchParams.get('kind') === 'hotel' ? 'tourism"="hotel' : 'shop"="convenience';
+        const query = `[out:json][timeout:20];node["${kind}"](around:2000,${lat},${lng});out body 60;`;
+        const res = await fetch('https://overpass-api.de/api/interpreter', {
+          method: 'POST',
+          body: 'data=' + encodeURIComponent(query),
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        });
+        const d = await res.json();
+        return respond({ elements: d.elements || [] }, 86400);
+      }
+      const q = url.searchParams.get('q');
+      if (!q) return new Response(JSON.stringify({ error: 'q or type required' }), { status: 400, headers: cors });
+      return respond({ q, rating: null, reviews: null, note: 'source blocked' }, 86400);
     } catch (e) {
       return new Response(JSON.stringify({ error: String(e) }), { status: 502, headers: cors });
     }
