@@ -642,6 +642,12 @@ const RESTAURANTS = [
     { name: '돈카츠 와카바', genre: '돈카츠', area: '텐진', price: '¥1,500~2,500', hours: '11:00~21:00', desc: '저온 조리 돈카츠.', query: 'とんかつ わか葉 天神' },
     { name: '파르페 무라카미', genre: '카페', area: '텐진', price: '¥1,500~2,500', hours: '12:00~22:00', desc: '계절 과일 파르페 전문.', query: 'パフェ 村上 天神' },
     { name: '베이커리 아맘 다코탄', genre: '카페', area: '텐진', price: '¥500~1,200', hours: '10:00~19:00', desc: '줄 서는 인기 베이커리.', query: 'アマムダコタン 福岡', wait: '오픈 전 줄 주의' },
+    { name: '스시 사카이', genre: '스시', area: '나카스', price: '¥15,000~', hours: '17:00~22:00', desc: '미슐랭 오마카세. 예약 필수.', query: '鮨 さかい 福岡', wait: '예약 필수' },
+    { name: '타츠미 스시', genre: '스시', area: '나카스', price: '¥8,000~12,000', hours: '17:00~23:00', desc: '현지인 단골 고급 스시.', query: 'たつみ寿司 中洲' },
+    { name: '스시 코토부키', genre: '스시', area: '텐진', price: '¥3,000~5,000', hours: '11:00~22:00', desc: '합리적 가격의 카운터 스시.', query: '寿司 ことぶき 天神' },
+    { name: '우오가시 스시 하카타', genre: '스시', area: '하카타', price: '¥2,000~3,500', hours: '11:00~22:00', desc: '하카타역 회전스시. 신선도 좋음.', query: '魚がし 博多駅' },
+    { name: '스시 아오키', genre: '스시', area: '하카타', price: '¥5,000~8,000', hours: '17:00~22:00', desc: '숙성 스시가 특징.', query: '鮨 あおき 博多' },
+    { name: '카이센동 히노데', genre: '스시', area: '하카타', price: '¥1,500~2,500', hours: '11:00~21:00', desc: '해산물 덮밥 전문.', query: '海鮮丼 日の出 博多' },
 ];
 const FOOD_GENRES = ['전체', ...new Set(RESTAURANTS.map(r => r.genre))];
 let activeGenre = '전체';
@@ -686,6 +692,12 @@ const MENUS = {
     '돈카츠 와카바': [['로스카츠 정식', '¥1,980'], ['히레카츠 정식', '¥2,180']],
     '파르페 무라카미': [['계절 파르페', '¥2,200'], ['딸기 파르페', '¥2,420']],
     '베이커리 아맘 다코탄': [['명란 바게트', '¥380'], ['크림빵', '¥320']],
+    '스시 사카이': [['오마카세 코스', '¥22,000']],
+    '타츠미 스시': [['모듬 스시', '¥8,800'], ['사시미 모듬', '¥5,500']],
+    '스시 코토부키': [['런치 스시', '¥2,200'], ['특선 모듬', '¥3,850']],
+    '우오가시 스시 하카타': [['연어 2개', '¥330'], ['참치 2개', '¥440']],
+    '스시 아오키': [['오마카세', '¥11,000']],
+    '카이센동 히노데': [['특선 해산물덮밥', '¥2,480'], ['연어 덮밥', '¥1,680']],
 };
 const SHOP_IMAGES = {
     '이치란 본점': 'https://cdn.japan-travel-note.com/images/00280/01.jpg',
@@ -731,6 +743,11 @@ function renderFood() {
         renderFood();
         renderFoodMarkers();
     };
+    list.onclick = (e) => {
+        const btn = e.target.closest('[data-fav]');
+        if (btn)
+            toggleFav(btn.dataset.fav);
+    };
     const sorted = [...RESTAURANTS].sort((a, b) => {
         if (!lodging)
             return 0;
@@ -744,7 +761,7 @@ function renderFood() {
       <article class="card" style="padding:0;overflow:hidden">
         <img src="${SHOP_IMAGES[r.name] || GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}" alt="${r.genre}" loading="lazy" style="width:100%;height:150px;object-fit:cover;display:block">
         <div style="padding:14px;display:flex;flex-direction:column;gap:7px">
-        <h3>${r.name}</h3>
+        <div class="row"><h3 style="flex:1">${r.name}</h3><button class="icon-btn fav-btn" data-fav="${r.name}" aria-label="찜하기" style="font-size:20px;color:${favRestaurants.includes(r.name) ? '#f472b6' : 'var(--muted)'}">${favRestaurants.includes(r.name) ? '♥' : '♡'}</button></div>
         <div class="meta"><span class="tag">${r.genre}</span><span class="tag">${r.area}</span><span class="tag">${r.price}</span><span class="tag">${r.hours}</span>${FOOD_COORDS[r.name] ? lodgingDist(FOOD_COORDS[r.name][0], FOOD_COORDS[r.name][1]) : ''}</div>
         <p class="desc">${r.desc}</p>
         ${r.wait ? `<div class="wait">⏱ ${r.wait}</div>` : ''}
@@ -770,6 +787,9 @@ const FOOD_COORDS = {
     '우동 타이라': [33.588, 130.422], '소바 무라타': [33.586, 130.393],
     '카레 나일': [33.590, 130.420], '돈카츠 와카바': [33.589, 130.398],
     '파르페 무라카미': [33.590, 130.399], '베이커리 아맘 다코탄': [33.588, 130.394],
+    '스시 사카이': [33.593, 130.405], '타츠미 스시': [33.594, 130.403],
+    '스시 코토부키': [33.590, 130.398], '우오가시 스시 하카타': [33.590, 130.420],
+    '스시 아오키': [33.589, 130.418], '카이센동 히노데': [33.591, 130.421],
 };
 function initFoodMap() {
     if (typeof L === 'undefined' || foodMap)
@@ -883,3 +903,33 @@ if (lodging) {
     if (el)
         el.innerHTML = `저장됨: <b style="color:var(--text)">${lodging.name}</b> — 맛집·장소 카드에 거리가 표시돼요.`;
 }
+// ---- 식당 찜하기 ----
+let favRestaurants = cacheGet('favRestaurants') || [];
+function renderFavList() {
+    const el = document.getElementById('favList');
+    if (!el)
+        return;
+    if (!favRestaurants.length) {
+        el.innerHTML = '<div class="info-card" style="color:var(--muted)">카드의 ♡를 누르면 갈 식당 리스트가 여기에 모여요.</div>';
+        return;
+    }
+    el.innerHTML = `<div class="info-card"><h3>갈 식당 리스트 (${favRestaurants.length}곳)</h3>` +
+        favRestaurants.map(name => {
+            const r = RESTAURANTS.find(x => x.name === name);
+            const dist = r && FOOD_COORDS[name] ? lodgingDist(FOOD_COORDS[name][0], FOOD_COORDS[name][1]) : '';
+            return `<div class="row" style="padding:6px 0"><span style="flex:1"><b>${name}</b> <span style="color:var(--muted)">${r ? r.genre + ' · ' + r.area : ''}</span> ${dist}</span><button class="icon-btn" data-unfav="${name}" aria-label="찜 해제">✕</button></div>`;
+        }).join('') + '</div>';
+    el.querySelectorAll('[data-unfav]').forEach(b => b.onclick = () => toggleFav(b.dataset.unfav));
+}
+function toggleFav(name) {
+    if (favRestaurants.includes(name))
+        favRestaurants = favRestaurants.filter(n => n !== name);
+    else {
+        favRestaurants.push(name);
+        toast(`${name} 찜했어요.`);
+    }
+    cacheSet('favRestaurants', favRestaurants, 90 * 24 * 60 * 60 * 1000);
+    renderFood();
+    renderFavList();
+}
+renderFavList();
