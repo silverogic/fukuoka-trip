@@ -1206,7 +1206,7 @@ function shareLink(params: Record<string, string>): string {
   return u.toString();
 }
 async function copyShare(text: string): Promise<void> {
-  try { await navigator.clipboard.writeText(text); toast('공유 링크를 복사했어요.'); }
+  try { await navigator.clipboard.writeText(text); toast('복사되었습니다. 링크를 보내주세요.'); }
   catch { prompt('공유 링크를 복사하세요', text); }
 }
 function importFromUrl(): void {

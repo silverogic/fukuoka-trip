@@ -1289,7 +1289,7 @@ function shareLink(params) {
 async function copyShare(text) {
     try {
         await navigator.clipboard.writeText(text);
-        toast('공유 링크를 복사했어요.');
+        toast('복사되었습니다. 링크를 보내주세요.');
     }
     catch {
         prompt('공유 링크를 복사하세요', text);
