@@ -266,7 +266,7 @@ function initTransport(): void {
     const infoHtml = info
       ? `<div style="background:#0d1626;border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0">
            <b>${info.line}</b> · 약 ${fmtTime(info.mins)} · <b>¥${info.fare.toLocaleString()}</b> (성인 1인 편도)<br>
-           <span style="color:#c4d0e4">${info.steps}</span>
+           <span style="color:#c4d0e4;white-space:pre-line">${info.steps}</span>
          </div>`
       : '';
     result.innerHTML = `<b>${from.name} → ${to.name}</b> · 직선거리 약 ${km.toFixed(1)}km · ${modeNames[modeSel.value]} 예상 약 ${fmtTime(estMins)} (대략치)<br>${infoHtml}
@@ -315,7 +315,7 @@ const ROUTES: Record<string, RouteInfo> = {
   '하카타역|고쿠라역': { line: '신칸센 / 특급 소닉', mins: 15, fare: 2160, steps: '신칸센 자유석 약 15분. 특급 소닉은 약 45분, 요금은 더 저렴해요. 시모노세키·모지코 방면 환승 거점.' },
   '고쿠라역|모지코역': { line: 'JR 가고시마 본선', mins: 13, fare: 280, steps: '고쿠라역에서 JR 가고시마 본선 모지코행 탑승 → 종점 모지코역 하차.' },
   '모지코역|시모노세키역': { line: '칸몬 연락선 / JR', mins: 20, fare: 400, steps: '모지코항에서 칸몬 연락선(페리) 약 5분으로 가라토항 이동이 가장 빨라요. JR로는 고쿠라 환승 후 시모노세키역.' },
-  '하카타역|시모노세키역': { line: '신칸센+JR', mins: 40, fare: 2600, steps: '하카타역에서 신칸센으로 고쿠라 이동 → JR 산요 본선 환승 → 시모노세키역. 가라토 시장은 역에서 버스 약 10분.' },
+  '하카타역|시모노세키역': { line: '신칸센+JR (가장 빠름)', mins: 40, fare: 2600, steps: '하카타역에서 신칸센으로 고쿠라 이동(약 15분) → JR 산요 본선 환승 → 시모노세키역. 가라토 시장은 역에서 버스 약 10분.\n대안 1) 특급 소닉+JR: 하카타→고쿠라 약 45분, 총 약 1시간 10분, 요금 저렴.\n대안 2) 고속버스: 하카타 버스터미널→시모노세키 약 1시간 40분, 환승 없음.\n대안 3) 모지코 경유: 하카타→고쿠라→모지코(JR) 후 칸몬 연락선으로 가라토항, 관광 겸용.' },
   '하카타역|유후인역': { line: 'JR 특급 유후인노모리', mins: 135, fare: 5690, steps: '하카타역에서 특급 유후인노모리(전석 지정석) 탑승 → 유후인역. 성수기에는 JR 큐슈 온라인 예약 필수.' },
   '하카타역|벳푸역': { line: 'JR 특급 소닉', mins: 120, fare: 6380, steps: '하카타역에서 특급 소닉 탑승 → 벳푸역. 지옥온천 순례는 역 앞 버스 이용.' },
   '유후인역|벳푸역': { line: '버스 / JR', mins: 60, fare: 1100, steps: '유후인에서 벳푸행 버스 약 1시간이 편리해요. JR은 오이타 환승이라 시간이 더 걸려요.' },
