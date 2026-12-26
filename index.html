@@ -54,6 +54,19 @@
   <p>장소를 골라 날짜에 넣으면 일정이 완성돼요. 소요 시간·예산·동선 권역을 함께 계산해줘요.</p>
 </header>
 
+<section class="info" style="padding-top:18px">
+  <div class="info-grid" id="realtime">
+    <div class="info-card"><h3>실시간 날씨</h3><div id="weather">불러오는 중…</div></div>
+    <div class="info-card"><h3>실시간 환율</h3><div id="fx">불러오는 중…</div></div>
+    <div class="info-card"><h3>운행 정보 (공식)</h3>
+      <a class="map" target="_blank" rel="noreferrer" href="https://www.jrkyushu.co.jp/trains/info/">JR 큐슈 운행정보 ↗</a><br>
+      <a class="map" target="_blank" rel="noreferrer" href="https://www.nishitetsu.jp/train/status/">니시테츠 전철 운행정보 ↗</a><br>
+      <a class="map" target="_blank" rel="noreferrer" href="https://subway.city.fukuoka.lg.jp/">후쿠오카 지하철 ↗</a><br>
+      <a class="map" target="_blank" rel="noreferrer" href="https://www.pukwan.co.kr/">부관훼리 부산↔시모노세키 ↗</a>
+    </div>
+  </div>
+</section>
+
 <main>
   <div>
     <div class="filters" id="filters"></div>
@@ -113,6 +126,11 @@ const PLACES = [
   ['kego-park','케고공원 & 텐진 산책','관광','텐진',45,0,'텐진 중심의 작은 공원. 쇼핑 사이 쉬어가기 좋아요.','警固公園'],
   ['ramen-stadium','캐널시티 라멘 스타디움','맛집','하카타',60,1200,'전국 라멘 가게가 모인 푸드코트. 여러 맛을 비교하기 좋아요.','ラーメンスタジアム'],
   ['dessert','하카타 디저트 (아마오우 딸기)','카페','하카타',45,1500,'후쿠오카 특산 아마오우 딸기 디저트. 겨울~봄 시즌이 제철이에요.','あまおう スイーツ 博多'],
+  ['karato','가라토 시장 (시모노세키)','맛집','시모노세키',120,3000,'복어와 해산물이 유명한 시장. 주말 스시 바자르가 인기예요.','唐戸市場'],
+  ['akama','아카마 신궁 (시모노세키)','관광','시모노세키',45,0,'붉은 용궁 같은 문이 인상적인 신사. 가라토 시장과 붙어 있어요.','赤間神宮'],
+  ['kanmon-tunnel','칸몬 해저터널 도보 횡단','관광','시모노세키',60,0,'바다 밑을 걸어서 규슈(모지)까지 건너는 터널. 중간에 현 경계 표시가 있어요.','関門トンネル人道'],
+  ['mojiko','모지코 레트로 (기타큐슈)','관광','시모노세키',150,2000,'레트로 항구 마을. 야키카레와 바나나 디저트, 전망대가 유명해요.','門司港レトロ'],
+  ['shimonoseki-ferry','부관훼리 부산↔시모노세키','근교','시모노세키',720,90000,'밤 배로 이동하는 국제 페리. 연말연시 등 휴항 기간이 있으니 운항 일정을 확인하세요.','下関港 国際ターミナル'],
 ].map(([id,name,cat,area,mins,cost,desc,query]) => ({id,name,cat,area,mins,cost,desc,query}));
 
 const CATS = ['전체','관광','맛집','카페','쇼핑','근교'];
@@ -214,6 +232,26 @@ document.getElementById('printBtn').onclick = () => window.print();
 document.getElementById('clearBtn').onclick = () => {
   if(confirm('일정을 모두 지울까요?')){ plan = Array.from({length:DAYS},()=>[]); savePlan(); renderCatalog(); renderPlanner(); }
 };
+
+const WMO = {0:'맑음',1:'대체로 맑음',2:'부분적으로 흐림',3:'흐림',45:'안개',48:'안개',51:'이슬비',53:'이슬비',55:'이슬비',61:'약한 비',63:'비',65:'강한 비',71:'약한 눈',73:'눈',75:'강한 눈',80:'소나기',81:'소나기',82:'강한 소나기',95:'뇌우'};
+async function loadRealtime(){
+  const cities = [['후쿠오카',33.59,130.42],['시모노세키',33.96,130.94]];
+  try{
+    const rows = await Promise.all(cities.map(async ([name,lat,lon]) => {
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&forecast_days=1`);
+      const d = await r.json();
+      return `${name}: <b>${d.current.temperature_2m}°C</b> (체감 ${d.current.apparent_temperature}°C) ${WMO[d.current.weather_code]||''}<br>오늘 ${d.daily.temperature_2m_min[0]}~${d.daily.temperature_2m_max[0]}°C · 강수확률 ${d.daily.precipitation_probability_max[0]}%`;
+    }));
+    document.getElementById('weather').innerHTML = rows.join('<hr style="border-color:var(--line)">') + '<br><small style="color:var(--muted)">Open-Meteo 실시간 · ' + new Date().toLocaleTimeString('ko-KR') + ' 기준</small>';
+  }catch(e){ document.getElementById('weather').textContent = '날씨를 불러오지 못했어요.'; }
+  try{
+    const r = await fetch('https://open.er-api.com/v6/latest/JPY');
+    const d = await r.json();
+    const krw100 = d.rates.KRW * 100;
+    document.getElementById('fx').innerHTML = `100엔 = <b>${krw100.toLocaleString(undefined,{maximumFractionDigits:1})}원</b><br>1,000엔 = ${Math.round(d.rates.KRW*1000).toLocaleString()}원 · 10,000엔 = ${Math.round(d.rates.KRW*10000).toLocaleString()}원<br><small style="color:var(--muted)">기준 ${d.time_last_update_utc}</small>`;
+  }catch(e){ document.getElementById('fx').textContent = '환율을 불러오지 못했어요.'; }
+}
+loadRealtime();
 
 loadPlan();
 renderFilters();
