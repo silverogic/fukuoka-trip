@@ -1213,3 +1213,21 @@ function ratingHtml(name) {
     const stars = '★'.repeat(Math.round(r[0])) + '☆'.repeat(5 - Math.round(r[0]));
     return `<div style="font-size:13px"><span style="color:#fbbf24">${stars}</span> <b>${r[0].toFixed(1)}</b> <span style="color:var(--muted)">“${r[1]}”</span></div>`;
 }
+// ---- 실시간 평점 (Cloudflare Worker) ----
+const RATINGS_WORKER = ''; // 배포 후 Worker URL 입력 (예: https://fukuoka-ratings.xxx.workers.dev)
+async function loadLiveRatings() {
+    if (!RATINGS_WORKER)
+        return;
+    for (const r of RESTAURANTS) {
+        try {
+            const res = await fetch(`${RATINGS_WORKER}?q=${encodeURIComponent(r.query)}`);
+            const d = await res.json();
+            if (d.rating) {
+                RATINGS[r.name] = [d.rating, d.reviews ? `구글 리뷰 ${d.reviews}개` : '구글 평점'];
+                renderFood();
+            }
+        }
+        catch { /* 정적 값 유지 */ }
+    }
+}
+loadLiveRatings();
