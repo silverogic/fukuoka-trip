@@ -1214,7 +1214,7 @@ function ratingHtml(name) {
     return `<div style="font-size:13px"><span style="color:#fbbf24">${stars}</span> <b>${r[0].toFixed(1)}</b> <span style="color:var(--muted)">“${r[1]}”</span></div>`;
 }
 // ---- 실시간 평점 (Cloudflare Worker) ----
-const RATINGS_WORKER = ''; // 배포 후 Worker URL 입력 (예: https://fukuoka-ratings.xxx.workers.dev)
+const RATINGS_WORKER = 'https://fukuoka-ratings.silverogic.workers.dev';
 async function loadLiveRatings() {
     if (!RATINGS_WORKER)
         return;

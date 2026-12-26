@@ -1138,7 +1138,7 @@ function ratingHtml(name: string): string {
 }
 
 // ---- 실시간 평점 (Cloudflare Worker) ----
-const RATINGS_WORKER = ''; // 배포 후 Worker URL 입력 (예: https://fukuoka-ratings.xxx.workers.dev)
+const RATINGS_WORKER = 'https://fukuoka-ratings.silverogic.workers.dev';
 async function loadLiveRatings(): Promise<void> {
   if (!RATINGS_WORKER) return;
   for (const r of RESTAURANTS) {
