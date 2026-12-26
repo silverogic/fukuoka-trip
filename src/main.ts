@@ -262,7 +262,14 @@ function initTransport(): void {
     const estMins = Math.max(3, Math.round((km * 1.3 / speeds[modeSel.value]) * 60));
     const gUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(from.query)}&destination=${encodeURIComponent(to.query)}&travelmode=${modeSel.value}`;
     const yUrl = `https://transit.yahoo.co.jp/search/result?from=${encodeURIComponent(from.query)}&to=${encodeURIComponent(to.query)}`;
-    result.innerHTML = `<b>${from.name} → ${to.name}</b> · 직선거리 약 ${km.toFixed(1)}km · ${modeNames[modeSel.value]} 예상 약 ${fmtTime(estMins)} (대략치)<br>
+    const info = modeSel.value === 'transit' ? routeInfo(from.name, to.name) : null;
+    const infoHtml = info
+      ? `<div style="background:#0d1626;border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0">
+           <b>${info.line}</b> · 약 ${fmtTime(info.mins)} · <b>¥${info.fare.toLocaleString()}</b> (성인 1인 편도)<br>
+           <span style="color:#c4d0e4">${info.steps}</span>
+         </div>`
+      : '';
+    result.innerHTML = `<b>${from.name} → ${to.name}</b> · 직선거리 약 ${km.toFixed(1)}km · ${modeNames[modeSel.value]} 예상 약 ${fmtTime(estMins)} (대략치)<br>${infoHtml}
       <a class="map" target="_blank" rel="noreferrer" href="${gUrl}">Google 지도에서 실시간 경로·시간표 보기 ↗</a>
       ${modeSel.value === 'transit' ? ` · <a class="map" target="_blank" rel="noreferrer" href="${yUrl}">Yahoo! 노선정보에서 환승 검색 ↗</a>` : ''}`;
   }
@@ -295,4 +302,24 @@ function toast(msg: string): void {
   el.textContent = msg;
   el.classList.add('show');
   setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+// ---- 주요 노선 안내 (요금·환승) ----
+interface RouteInfo { line: string; mins: number; fare: number; steps: string }
+const ROUTES: Record<string, RouteInfo> = {
+  '후쿠오카공항|하카타역': { line: '지하철 공항선', mins: 5, fare: 260, steps: '국제선 터미널에서 무료 셔틀로 국내선 터미널 이동 → 지하철 공항선 탑승 → 하카타역 하차. IC카드·신용카드 터치 가능.' },
+  '하카타역|텐진역': { line: '지하철 공항선', mins: 5, fare: 210, steps: '하카타역에서 메이노하마 방면 공항선 탑승 → 텐진역 하차 (기온·나카스카와바타 경유).' },
+  '하카타역|나카스카와바타역': { line: '지하철 공항선', mins: 3, fare: 210, steps: '하카타역에서 공항선 탑승 → 나카스카와바타역 하차. 캐널시티·구시다 신사는 도보권.' },
+  '텐진역|다자이후역': { line: '니시테츠 전철', mins: 40, fare: 420, steps: '니시테츠후쿠오카(텐진)역에서 오무타선 탑승 → 니시테츠후쓰카이치역에서 다자이후선 환승 → 다자이후역 하차.' },
+  '하카타역|다자이후역': { line: '지하철+니시테츠', mins: 50, fare: 630, steps: '하카타역에서 지하철로 텐진 이동 → 니시테츠후쿠오카(텐진)역에서 오무타선 탑승 → 니시테츠후쓰카이치역 환승 → 다자이후역.' },
+  '하카타역|고쿠라역': { line: '신칸센 / 특급 소닉', mins: 15, fare: 2160, steps: '신칸센 자유석 약 15분. 특급 소닉은 약 45분, 요금은 더 저렴해요. 시모노세키·모지코 방면 환승 거점.' },
+  '고쿠라역|모지코역': { line: 'JR 가고시마 본선', mins: 13, fare: 280, steps: '고쿠라역에서 JR 가고시마 본선 모지코행 탑승 → 종점 모지코역 하차.' },
+  '모지코역|시모노세키역': { line: '칸몬 연락선 / JR', mins: 20, fare: 400, steps: '모지코항에서 칸몬 연락선(페리) 약 5분으로 가라토항 이동이 가장 빨라요. JR로는 고쿠라 환승 후 시모노세키역.' },
+  '하카타역|시모노세키역': { line: '신칸센+JR', mins: 40, fare: 2600, steps: '하카타역에서 신칸센으로 고쿠라 이동 → JR 산요 본선 환승 → 시모노세키역. 가라토 시장은 역에서 버스 약 10분.' },
+  '하카타역|유후인역': { line: 'JR 특급 유후인노모리', mins: 135, fare: 5690, steps: '하카타역에서 특급 유후인노모리(전석 지정석) 탑승 → 유후인역. 성수기에는 JR 큐슈 온라인 예약 필수.' },
+  '하카타역|벳푸역': { line: 'JR 특급 소닉', mins: 120, fare: 6380, steps: '하카타역에서 특급 소닉 탑승 → 벳푸역. 지옥온천 순례는 역 앞 버스 이용.' },
+  '유후인역|벳푸역': { line: '버스 / JR', mins: 60, fare: 1100, steps: '유후인에서 벳푸행 버스 약 1시간이 편리해요. JR은 오이타 환승이라 시간이 더 걸려요.' },
+};
+function routeInfo(fromName: string, toName: string): RouteInfo | null {
+  return ROUTES[`${fromName}|${toName}`] || ROUTES[`${toName}|${fromName}`] || null;
 }
