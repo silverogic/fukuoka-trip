@@ -119,7 +119,7 @@ function renderCatalog(){
   document.getElementById('catalog')!.innerHTML = (list.length ? list : [])
     
     .map(p => `
-    <article class="card">
+    <article class="card" data-place-card="${p.id}">
       <h3>${p.name}</h3>
       <div class="meta">
         <span class="tag">${p.cat}</span><span class="tag">${p.area}</span>
@@ -219,6 +219,8 @@ loadRealtime();
 
 let map: any = null;
 let markers: any[] = [];
+let markerById: Record<string, any> = {};
+let foodMarkerByName: Record<string, any> = {};
 function initMap(){
   if(typeof L === 'undefined') return;
   map = L.map('map').setView([33.62, 130.55], 9);
@@ -230,10 +232,13 @@ function initMap(){
 function renderMarkers(){
   if(!map) return;
   markers.forEach(m => m.remove());
-  markers = visiblePlaces().filter(p => p.lat).map(p =>
-    L.marker([p.lat, p.lng]).addTo(map)
-      .bindPopup(`<b>${p.name}</b><br>${p.area} · 약 ${fmtTime(p.mins)}<br><button onclick="addFromMap('${p.id}')" style="margin-top:6px;padding:6px 10px;border:0;border-radius:6px;background:#6366f1;color:#fff;cursor:pointer">1일차에 추가</button>`)
-  );
+  markerById = {};
+  markers = visiblePlaces().filter(p => p.lat).map(p => {
+    const m = L.marker([p.lat, p.lng]).addTo(map)
+      .bindPopup(`<b>${p.name}</b><br>${p.area} · 약 ${fmtTime(p.mins)}<br><button onclick="addFromMap('${p.id}')" style="margin-top:6px;padding:6px 10px;border:0;border-radius:6px;background:#6366f1;color:#fff;cursor:pointer">1일차에 추가</button>`);
+    markerById[p.id] = m;
+    return m;
+  });
 }
 (window as any).addFromMap = (id: string) => {
   if(!plan.flat().includes(id)) plan[0].push(id);
@@ -733,7 +738,7 @@ function renderFood(): void {
   list.innerHTML = sorted
     .filter(r => activeGenre === '전체' || r.genre === activeGenre)
     .map(r => `
-      <article class="card" style="padding:0;overflow:hidden">
+      <article class="card" data-food-card="${r.name}" style="padding:0;overflow:hidden">
         <img src="${SHOP_IMAGES[r.name] || GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}" alt="${r.genre}" loading="lazy" style="width:100%;height:150px;object-fit:cover;display:block">
         <div style="padding:14px;display:flex;flex-direction:column;gap:7px">
         <div class="row"><h3 style="flex:1">${r.name}</h3><button class="icon-btn fav-btn" data-fav="${r.name}" aria-label="찜하기" style="font-size:20px;color:${favRestaurants.includes(r.name) ? '#f472b6' : 'var(--muted)'}">${favRestaurants.includes(r.name) ? '♥' : '♡'}</button></div>
@@ -762,11 +767,16 @@ function initFoodMap(): void {
 function renderFoodMarkers(): void {
   if (!foodMap) return;
   foodMarkers.forEach(m => m.remove());
+  foodMarkerByName = {};
   foodMarkers = RESTAURANTS
     .filter(r => activeGenre === '전체' || r.genre === activeGenre)
     .filter(r => FOOD_COORDS[r.name])
-    .map(r => L.marker(FOOD_COORDS[r.name]).addTo(foodMap)
-      .bindPopup(`<b>${r.name}</b><br>${r.genre} · ${r.area} · ${r.price}<br>${r.hours}`));
+    .map(r => {
+      const m = L.marker(FOOD_COORDS[r.name]).addTo(foodMap)
+        .bindPopup(`<b>${r.name}</b><br>${r.genre} · ${r.area} · ${r.price}<br>${r.hours}`);
+      foodMarkerByName[r.name] = m;
+      return m;
+    });
 }
 
 // ---- 교통 지도 ----
@@ -911,3 +921,33 @@ async function loadHotels(): Promise<void> {
   }
 }
 loadHotels();
+
+// ---- 카드 호버 시 지도 핀 강조 ----
+const RED_PIN = () => L.divIcon({ className: '', html: '<div style="background:#ef4444;color:#fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);width:28px;height:28px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.5)"><span style="transform:rotate(45deg);font-size:13px">★</span></div>', iconSize: [28, 28], iconAnchor: [14, 28] });
+function highlightMarker(marker: any, on: boolean): void {
+  if (!marker) return;
+  if (on) {
+    if (!marker._origIcon) marker._origIcon = marker.options.icon;
+    marker.setIcon(RED_PIN());
+    marker.setZIndexOffset(1000);
+  } else if (marker._origIcon) {
+    marker.setIcon(marker._origIcon);
+    marker.setZIndexOffset(0);
+  }
+}
+document.getElementById('catalog')?.addEventListener('mouseover', (e: Event) => {
+  const card = (e.target as HTMLElement).closest<HTMLElement>('[data-place-card]');
+  if (card) highlightMarker(markerById[card.dataset.placeCard!], true);
+});
+document.getElementById('catalog')?.addEventListener('mouseout', (e: Event) => {
+  const card = (e.target as HTMLElement).closest<HTMLElement>('[data-place-card]');
+  if (card) highlightMarker(markerById[card.dataset.placeCard!], false);
+});
+document.getElementById('foodList')?.addEventListener('mouseover', (e: Event) => {
+  const card = (e.target as HTMLElement).closest<HTMLElement>('[data-food-card]');
+  if (card) highlightMarker(foodMarkerByName[card.dataset.foodCard!], true);
+});
+document.getElementById('foodList')?.addEventListener('mouseout', (e: Event) => {
+  const card = (e.target as HTMLElement).closest<HTMLElement>('[data-food-card]');
+  if (card) highlightMarker(foodMarkerByName[card.dataset.foodCard!], false);
+});
