@@ -218,18 +218,23 @@ async function loadRealtime(){
     cacheSet('fx', fxHtml, 60 * 60 * 1000);
   }catch(e){ document.getElementById('fx')!.textContent = '환율을 불러오지 못했어요.'; }
 }
-loadRealtime();
 
 let map: any = null;
 let markers: any[] = [];
 let markerById: Record<string, any> = {};
 let foodMarkerByName: Record<string, any> = {};
-function initMap(){
-  if(typeof L === 'undefined') return;
-  map = L.map('map').setView([33.62, 130.55], 9);
+// 지도 5개(장소·맛집·교통·편의점·기념품) 공통 생성
+function createMap(id: string, center: [number, number], zoom: number): any {
+  if (typeof L === 'undefined' || !document.getElementById(id)) return null;
+  const m = L.map(id).setView(center, zoom);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenStreetMap contributors', maxZoom: 18
-  }).addTo(map);
+    attribution: '&copy; OpenStreetMap contributors', maxZoom: 18,
+  }).addTo(m);
+  return m;
+}
+function initMap(){
+  map = createMap('map', [33.62, 130.55], 9);
+  if (!map) return;
   renderMarkers();
   addAirportMarker(map);
 }
@@ -255,14 +260,6 @@ document.getElementById('search')!.addEventListener('input', (e: Event) => {
   renderCatalog(); renderMarkers();
 });
 
-lodging = cacheGet<Lodging>('lodging');
-favRestaurants = cacheGet<string[]>('favRestaurants') || [];
-favPlaces = cacheGet<string[]>('favPlaces') || [];
-loadPlan();
-renderFilters();
-renderCatalog();
-renderPlanner();
-initMap();
 // ---- 교통편 검색 ----
 interface Spot { name: string; lat: number; lng: number; query: string }
 const STATIONS: Spot[] = [
@@ -350,7 +347,6 @@ function routeInfo(fromName: string, toName: string): RouteInfo | null {
   return ROUTES[`${fromName}|${toName}`] || ROUTES[`${toName}|${fromName}`] || null;
 }
 
-initTransport();
 
 // ---- localStorage 캐시 & UX ----
 function cacheGet<T>(key: string): T | null {
@@ -397,7 +393,6 @@ function initTabs(): void {
   buttons.forEach(b => b.addEventListener('click', () => show(b.dataset.tab!)));
   show(cacheGet<string>('tab') || 'places');
 }
-initTabs();
 
 // ---- 편의점 레이어 (OpenStreetMap Overpass) ----
 let convMarkers: any[] = [];
@@ -431,10 +426,6 @@ document.getElementById('convToggle')?.addEventListener('change', (e: Event) => 
   if (on) loadConvenience();
   else { convMarkers.forEach(m => m.remove()); convMarkers = []; }
 });
-if (cacheGet<boolean>('conv')) {
-  const toggle = document.getElementById('convToggle') as HTMLInputElement | null;
-  if (toggle) { toggle.checked = true; setTimeout(loadConvenience, 800); }
-}
 
 // ---- 편의점 탭 ----
 async function searchConvenienceTab(): Promise<void> {
@@ -472,11 +463,6 @@ async function searchConvenienceTab(): Promise<void> {
   }
 }
 document.getElementById('convSearchBtn')?.addEventListener('click', searchConvenienceTab);
-const savedConvArea = cacheGet<string>('convArea');
-if (savedConvArea) {
-  const sel = document.getElementById('convArea') as HTMLSelectElement | null;
-  if (sel) sel.value = savedConvArea;
-}
 
 // ---- 편의점 브랜드 배지 ----
 function convBrand(name: string, brand: string): { label: string; bg: string; fg: string } {
@@ -511,15 +497,7 @@ document.getElementById('routeLineToggle')?.addEventListener('change', (e: Event
   if (on) drawRouteLines();
   else { routeLines.forEach(l => l.remove()); routeLines = []; }
 });
-if (cacheGet<boolean>('routeLine')) {
-  const t = document.getElementById('routeLineToggle') as HTMLInputElement | null;
-  if (t) { t.checked = true; setTimeout(drawRouteLines, 800); }
-}
 
-// ---- PWA 오프라인 ----
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
-}
 
 // ---- 환율 계산기 ----
 document.getElementById('jpyInput')?.addEventListener('input', (e: Event) => {
@@ -547,7 +525,6 @@ function renderChecklist(): void {
     renderChecklist();
   }));
 }
-renderChecklist();
 
 // ---- 일본어 한마디 ----
 const PHRASES: [string, string, string][] = [
@@ -574,89 +551,99 @@ const PHRASES: [string, string, string][] = [
   ['도와주세요', '助けてください', '타스케테 쿠다사이'],
   ['천천히 말해주세요', 'ゆっくり話してください', '윳쿠리 하나시테 쿠다사이'],
 ];
-const phrasesEl = document.getElementById('phrases');
-if (phrasesEl) {
-  phrasesEl.innerHTML = PHRASES.map(([ko, ja, pron]) => `
-    <div class="info-card"><div class="row"><b style="color:var(--text);flex:1">${ko}</b><button class="icon-btn speak-btn" data-speak="${ja}" aria-label="일본어 발음 듣기" style="font-size:20px">🔊</button></div><span style="font-size:16px">${ja}</span><br><span style="color:var(--muted)">${pron}</span></div>`).join('');
-  phrasesEl.onclick = (e: Event) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-speak]');
-    if (!btn) return;
-    const utter = new SpeechSynthesisUtterance(btn.dataset.speak!);
-    utter.lang = 'ja-JP';
-    utter.rate = 0.85;
-    speechSynthesis.cancel();
-    speechSynthesis.speak(utter);
-  };
+function renderPhrases(): void {
+  const phrasesEl = document.getElementById('phrases');
+  if (phrasesEl) {
+    phrasesEl.innerHTML = PHRASES.map(([ko, ja, pron]) => `
+      <div class="info-card"><div class="row"><b style="color:var(--text);flex:1">${ko}</b><button class="icon-btn speak-btn" data-speak="${ja}" aria-label="일본어 발음 듣기" style="font-size:20px">🔊</button></div><span style="font-size:16px">${ja}</span><br><span style="color:var(--muted)">${pron}</span></div>`).join('');
+    phrasesEl.onclick = (e: Event) => {
+      const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-speak]');
+      if (!btn) return;
+      const utter = new SpeechSynthesisUtterance(btn.dataset.speak!);
+      utter.lang = 'ja-JP';
+      utter.rate = 0.85;
+      speechSynthesis.cancel();
+      speechSynthesis.speak(utter);
+    };
+  }
 }
 
 // ---- 맛집 탭 ----
-interface Restaurant { name: string; genre: string; area: string; price: string; hours: string; desc: string; query: string; wait?: string }
+interface Restaurant {
+  name: string; genre: string; area: string; price: string; hours: string;
+  desc: string; query: string; wait?: string;
+  coords?: [number, number];            // 지도 핀·숙소 거리
+  rating?: [number, string];            // [평점, 리뷰 요약] 공개 평점 기준
+  image?: string;                       // 가게 실제 사진 (없으면 장르 대표 이미지)
+  menuImage?: string;                   // 대표 메뉴 실제 사진
+  menu?: [string, string][];            // [메뉴, 가격]
+}
 const RESTAURANTS: Restaurant[] = [
-  { name: '이치란 본점', genre: '라멘', area: '나카스', price: '¥1,000~1,500', hours: '24시간', desc: '돈코츠 라멘 대표. 맛 집중 카운터가 특징.', query: '一蘭 本社総本店', wait: '주말 점심 30분~1시간' },
-  { name: '신신 라멘 하카타역점', genre: '라멘', area: '하카타', price: '¥900~1,300', hours: '11:00~24:00', desc: '현지인이 꼽는 하카타 라멘. 교자도 인기.', query: '博多らーめん ShinShin 博多駅', wait: '점심 15~30분' },
-  { name: '잇푸도 다이묘 본점', genre: '라멘', area: '텐진', price: '¥900~1,400', hours: '11:00~23:00', desc: '시로마루·아카마루 두 가지 돈코츠.', query: '一風堂 大名本店' },
-  { name: '모츠나베 오오야마', genre: '전골', area: '하카타', price: '¥3,000~4,500', hours: '17:00~23:00', desc: '곱창 전골 된장 맛이 대표. 예약 권장.', query: 'もつ鍋おおやま', wait: '저녁 예약 권장' },
-  { name: '모츠나베 야마나카', genre: '전골', area: '하카타', price: '¥3,500~5,000', hours: '17:00~23:00', desc: '현지인 단골 모츠나베 전문점.', query: 'もつ鍋 やま中' },
-  { name: '미즈타키 하나미도리', genre: '전골', area: '하카타', price: '¥3,500~5,000', hours: '11:00~23:00', desc: '닭 육수 전골 코스. 담백한 국물.', query: '水炊き 華味鳥' },
-  { name: '효탄스시', genre: '스시', area: '텐진', price: '¥2,500~4,000', hours: '11:00~22:00', desc: '가성비 좋은 스시. 오픈 전 줄 주의.', query: 'ひょうたん寿司 天神', wait: '오픈 직후 추천' },
-  { name: '스시 사카바 사시스', genre: '스시', area: '텐진', price: '¥2,000~3,500', hours: '11:00~23:00', desc: '스시와 술을 가볍게 즐기는 이자카야형.', query: 'すし酒場 さしす 天神' },
-  { name: '우나기 요시즈카', genre: '장어', area: '나카스', price: '¥3,500~6,000', hours: '11:00~21:00', desc: '1873년 창업 장어덮밥 명가.', query: '吉塚うなぎ屋', wait: '주말 웨이팅 길어요' },
-  { name: '텐푸라 히라오', genre: '튀김', area: '텐진', price: '¥1,000~1,800', hours: '11:00~21:00', desc: '갓 튀긴 텐푸라를 하나씩 내주는 스타일.', query: '天麩羅処ひらお' },
-  { name: '야키니쿠 바쿠로', genre: '고기', area: '하카타', price: '¥5,000~8,000', hours: '17:00~23:00', desc: '규슈 와규 야키니쿠. 예약 권장.', query: '焼肉 バクロ 博多' },
-  { name: '나카스 야타이', genre: '야타이', area: '나카스', price: '¥2,500~4,000', hours: '18:00~심야', desc: '강변 포장마차. 라멘·꼬치·교자.', query: '中洲屋台', wait: '금·토 밤 혼잡' },
-  { name: '멘타이쥬', genre: '명란', area: '나카스', price: '¥2,000~3,000', hours: '7:00~22:30', desc: '명란젓 덮밥과 츠케멘 세트.', query: '元祖博多めんたい重' },
-  { name: '하카타 교자 무로', genre: '교자', area: '하카타', price: '¥1,500~2,500', hours: '17:00~24:00', desc: '한입 교자와 맥주 조합.', query: '博多餃子 室' },
-  { name: '카페 델 솔', genre: '카페', area: '텐진', price: '¥1,000~1,800', hours: '10:00~19:00', desc: '라테아트와 팬케이크로 유명한 카페.', query: 'カフェ デル ソル 福岡' },
-  { name: 'REC 커피', genre: '카페', area: '텐진', price: '¥600~1,200', hours: '10:00~22:00', desc: '후쿠오카 대표 스페셜티 커피.', query: 'REC COFFEE 天神' },
-  { name: '하카타 잇소우', genre: '라멘', area: '하카타', price: '¥900~1,300', hours: '11:00~24:00', desc: '진한 돈코츠 거품 국물이 특징.', query: '博多一双 博多駅東本店', wait: '점심 웨이팅 20~40분' },
-  { name: '멘야 카네토라', genre: '라멘', area: '텐진', price: '¥1,000~1,500', hours: '11:00~22:00', desc: '츠케멘 전문. 진한 어패류 육수.', query: '麺や兼虎 天神本店' },
-  { name: '스시 야마나카', genre: '스시', area: '나카스', price: '¥10,000~', hours: '17:00~22:00', desc: '고급 오마카세. 예약 필수.', query: '鮨 やま中' },
-  { name: '모츠나베 라쿠텐치', genre: '전골', area: '텐진', price: '¥2,500~4,000', hours: '17:00~24:00', desc: '간장 베이스 모츠나베 원조격.', query: 'もつ鍋 楽天地 天神' },
-  { name: '하카타 토리카와 다이진', genre: '꼬치', area: '하카타', price: '¥2,000~3,500', hours: '17:00~24:00', desc: '닭껍질 꼬치로 유명한 이자카야.', query: '博多とりかわ大臣' },
-  { name: '야키토리 무사시', genre: '꼬치', area: '나카스', price: '¥2,500~4,000', hours: '17:00~23:00', desc: '숯불 야키토리와 사케.', query: '焼き鳥 武蔵 中洲' },
-  { name: '우동 타이라', genre: '우동', area: '하카타', price: '¥700~1,100', hours: '11:00~20:00', desc: '부드러운 하카타 우동과 우엉 튀김.', query: 'うどん平 博多' },
-  { name: '소바 무라타', genre: '소바', area: '텐진', price: '¥1,200~2,000', hours: '11:00~21:00', desc: '수제 소바와 텐푸라.', query: 'そば むらた 赤坂' },
-  { name: '카레 나일', genre: '카레', area: '하카타', price: '¥900~1,400', hours: '11:00~21:00', desc: '하카타역 카레 명가.', query: 'ナイルカレー 博多' },
-  { name: '돈카츠 와카바', genre: '돈카츠', area: '텐진', price: '¥1,500~2,500', hours: '11:00~21:00', desc: '저온 조리 돈카츠.', query: 'とんかつ わか葉 天神' },
-  { name: '파르페 무라카미', genre: '카페', area: '텐진', price: '¥1,500~2,500', hours: '12:00~22:00', desc: '계절 과일 파르페 전문.', query: 'パフェ 村上 天神' },
-  { name: '베이커리 아맘 다코탄', genre: '카페', area: '텐진', price: '¥500~1,200', hours: '10:00~19:00', desc: '줄 서는 인기 베이커리.', query: 'アマムダコタン 福岡', wait: '오픈 전 줄 주의' },
-  { name: '스시 사카이', genre: '스시', area: '나카스', price: '¥15,000~', hours: '17:00~22:00', desc: '미슐랭 오마카세. 예약 필수.', query: '鮨 さかい 福岡', wait: '예약 필수' },
-  { name: '타츠미 스시', genre: '스시', area: '나카스', price: '¥8,000~12,000', hours: '17:00~23:00', desc: '현지인 단골 고급 스시.', query: 'たつみ寿司 中洲' },
-  { name: '스시 코토부키', genre: '스시', area: '텐진', price: '¥3,000~5,000', hours: '11:00~22:00', desc: '합리적 가격의 카운터 스시.', query: '寿司 ことぶき 天神' },
-  { name: '우오가시 스시 하카타', genre: '스시', area: '하카타', price: '¥2,000~3,500', hours: '11:00~22:00', desc: '하카타역 회전스시. 신선도 좋음.', query: '魚がし 博多駅' },
-  { name: '스시 아오키', genre: '스시', area: '하카타', price: '¥5,000~8,000', hours: '17:00~22:00', desc: '숙성 스시가 특징.', query: '鮨 あおき 博多' },
-  { name: '카이센동 히노데', genre: '스시', area: '하카타', price: '¥1,500~2,500', hours: '11:00~21:00', desc: '해산물 덮밥 전문.', query: '海鮮丼 日の出 博多' },
-  { name: '하카타 모츠나베 야마나카', genre: '전골', area: '하카타', price: '¥3,000~4,500', hours: '17:00~23:00', desc: '미소 모츠나베 평점 높은 집.', query: '博多もつ鍋 やま中' },
-  { name: '라멘 스테이지', genre: '라멘', area: '하카타', price: '¥900~1,300', hours: '11:00~23:00', desc: '하카타역 라멘거리 인기점.', query: 'ラーメンステージ 博多' },
-  { name: '스시 후쿠즈시', genre: '스시', area: '하카타', price: '¥4,000~7,000', hours: '11:00~22:00', desc: '가성비 좋은 카운터 스시.', query: '福寿し 博多' },
-  { name: '야키니쿠 바쿠로', genre: '고기', area: '텐진', price: '¥5,000~8,000', hours: '17:00~23:00', desc: '와규 야키니쿠 평점 4.4대.', query: '焼肉 バクロ 天神', wait: '예약 권장' },
+  { name: '이치란 본점', genre: '라멘', area: '나카스', price: '¥1,000~1,500', hours: '24시간', desc: '돈코츠 라멘 대표. 맛 집중 카운터가 특징.', query: '一蘭 本社総本店', wait: '주말 점심 30분~1시간', coords: [33.594, 130.404], rating: [4.2, '구글 리뷰 13,733개'], image: 'https://cdn.japan-travel-note.com/images/00280/01.jpg', menu: [['돈코츠 라멘', '¥980'], ['추가 면 (카에다마)', '¥210'], ['반숙 계란', '¥140'], ['차슈 추가', '¥260'], ['김 2장', '¥140']] },
+  { name: '신신 라멘 하카타역점', genre: '라멘', area: '하카타', price: '¥900~1,300', hours: '11:00~24:00', desc: '현지인이 꼽는 하카타 라멘. 교자도 인기.', query: '博多らーめん ShinShin 博多駅', wait: '점심 15~30분', coords: [33.59, 130.42], rating: [4.3, '구글 리뷰 8,180개'], image: 'https://ramenblog.info/wp-content/uploads/2022/05/bb366cad8e9a7ea11832160f3daa4795-18.jpg', menu: [['하카타 신신 라멘', '¥820'], ['교자 8개', '¥590'], ['볶음밥', '¥750'], ['명란 볶음밥', '¥850'], ['생맥주', '¥550']] },
+  { name: '잇푸도 다이묘 본점', genre: '라멘', area: '텐진', price: '¥900~1,400', hours: '11:00~23:00', desc: '시로마루·아카마루 두 가지 돈코츠.', query: '一風堂 大名本店', coords: [33.588, 130.395], image: 'https://prod-staynavi-direct-image.s3.amazonaws.com/ct/gi/ChIJp4jr2YWRQTURlukDn-hRPMc/ChIJp4jr2YWRQTURlukDn-hRPMc_05.jpg', menu: [['시로마루 모토아지', '¥850'], ['아카마루 신아지', '¥900'], ['교자 5개', '¥450'], ['차슈 덮밥', '¥550']] },
+  { name: '모츠나베 오오야마', genre: '전골', area: '하카타', price: '¥3,000~4,500', hours: '17:00~23:00', desc: '곱창 전골 된장 맛이 대표. 예약 권장.', query: 'もつ鍋おおやま', wait: '저녁 예약 권장', coords: [33.59, 130.421], image: 'https://tblg.k-img.com/restaurant/images/Rvw/106473/320x320_square_106473582.jpg', menu: [['모츠나베 된장 (1인)', '¥1,680'], ['말고기 사시미', '¥1,480'], ['마무리 짬뽕면', '¥330'], ['우엉 튀김', '¥580'], ['생맥주', '¥600']] },
+  { name: '모츠나베 야마나카', genre: '전골', area: '하카타', price: '¥3,500~5,000', hours: '17:00~23:00', desc: '현지인 단골 모츠나베 전문점.', query: 'もつ鍋 やま中', coords: [33.585, 130.418], image: 'https://www.crossroadfukuoka.jp/storage/special_feature_paragraphs/9389/responsive_images/WVO3yBdYuRrr2EWjilrAdDxWo29YYbf0UdYYvzo9__1714_1143.jpg', menu: [['모츠나베 간장 (1인)', '¥1,760'], ['명란 계란말이', '¥780'], ['곱창 추가', '¥1,200'], ['짬뽕면', '¥350']] },
+  { name: '미즈타키 하나미도리', genre: '전골', area: '하카타', price: '¥3,500~5,000', hours: '11:00~23:00', desc: '닭 육수 전골 코스. 담백한 국물.', query: '水炊き 華味鳥', coords: [33.592, 130.418], image: 'https://ubusunasanami.com/wp-content/uploads/2025/05/%E6%B0%B4%E7%82%8A%E3%81%8D_01-1024x683.jpg', menu: [['미즈타키 코스', '¥3,850'], ['닭 가라아게', '¥880'], ['닭죽 마무리', '¥550'], ['명란 계란말이', '¥780']] },
+  { name: '효탄스시', genre: '스시', area: '텐진', price: '¥2,500~4,000', hours: '11:00~22:00', desc: '가성비 좋은 스시. 오픈 전 줄 주의.', query: 'ひょうたん寿司 天神', wait: '오픈 직후 추천', coords: [33.59, 130.398], image: 'https://tenjinsite.jp/img_common/fukae/hyotan/01.jpg', menu: [['모듬 스시', '¥2,200'], ['연어 3종', '¥660'], ['성게 군함', '¥880'], ['장어 초밥', '¥770'], ['된장국', '¥330']] },
+  { name: '스시 사카바 사시스', genre: '스시', area: '텐진', price: '¥2,000~3,500', hours: '11:00~23:00', desc: '스시와 술을 가볍게 즐기는 이자카야형.', query: 'すし酒場 さしす 天神', coords: [33.589, 130.399], image: 'https://arne.media/uploads/2022/01/sashisu.jpg', menu: [['참치 3종', '¥990'], ['새우 7종', '¥1,290'], ['연어알 군함', '¥880'], ['하이볼', '¥550']] },
+  { name: '우나기 요시즈카', genre: '장어', area: '나카스', price: '¥3,500~6,000', hours: '11:00~21:00', desc: '1873년 창업 장어덮밥 명가.', query: '吉塚うなぎ屋', wait: '주말 웨이팅 길어요', coords: [33.593, 130.405], rating: [4.4, '구글 리뷰 9,606개'], image: 'https://stat.ameba.jp/user_images/20210626/09/922taro/ab/a1/j/o1078144014963062227.jpg?caw=800', menu: [['장어덮밥 (우나쥬)', '¥4,400'], ['장어 계란말이', '¥1,100'], ['장어 간 구이', '¥880'], ['우나기 오차즈케', '¥3,300']] },
+  { name: '텐푸라 히라오', genre: '튀김', area: '텐진', price: '¥1,000~1,800', hours: '11:00~21:00', desc: '갓 튀긴 텐푸라를 하나씩 내주는 스타일.', query: '天麩羅処ひらお', coords: [33.587, 130.397], rating: [4.4, '구글 리뷰 7,139개'], image: 'https://1goten.jp/wp-content/uploads/DSC02824.jpg', menu: [['텐푸라 정식', '¥1,050'], ['새우 텐푸라 추가', '¥260'], ['오징어 텐푸라', '¥220'], ['명란 튀김', '¥330']] },
+  { name: '야키니쿠 바쿠로 하카타점', genre: '고기', area: '하카타', price: '¥5,000~8,000', hours: '17:00~23:00', desc: '규슈 와규 야키니쿠. 예약 권장.', query: '焼肉 バクロ 博多', coords: [33.591, 130.416], rating: [4.3, '구글 리뷰 438개'], image: 'https://rimage.gnst.jp/rest/img/fsgv5ke80000/s_0n5q.jpg?t=1785818905' },
+  { name: '나카스 야타이', genre: '야타이', area: '나카스', price: '¥2,500~4,000', hours: '18:00~심야', desc: '강변 포장마차. 라멘·꼬치·교자.', query: '中洲屋台', wait: '금·토 밤 혼잡', coords: [33.594, 130.406], image: 'https://tabihime.com/media/2026/07/nakasu-yatai-960x640.webp', menu: [['라멘', '¥800'], ['꼬치 모듬', '¥1,200'], ['교자', '¥600'], ['오뎅 모듬', '¥900'], ['명란 구이', '¥800']] },
+  { name: '멘타이쥬', genre: '명란', area: '나카스', price: '¥2,000~3,000', hours: '7:00~22:30', desc: '명란젓 덮밥과 츠케멘 세트.', query: '元祖博多めんたい重', coords: [33.595, 130.403], rating: [4, '구글 리뷰 6,250개'], image: 'https://img.tabiiro.jp/plans.tabiiro.jp/plans/images/spots/1648610130-53.spot_01_021548829534%402x.jpg', menu: [['명란 덮밥 세트', '¥2,618'], ['명란 츠케멘', '¥1,980'], ['명란 푸딩', '¥550'], ['명란 스프', '¥660']] },
+  { name: '하카타 교자 무로', genre: '교자', area: '하카타', price: '¥1,500~2,500', hours: '17:00~24:00', desc: '한입 교자와 맥주 조합.', query: '博多餃子 室', coords: [33.589, 130.419], image: 'https://www.gurumy.info/wp-content/uploads/2019/03/ceb432b0ea25090e3093bb8eb53ffbee.jpg', menu: [['한입 교자 10개', '¥660'], ['생맥주', '¥550'], ['명란 교자', '¥770'], ['오이 절임', '¥440']] },
+  { name: '카페 델 솔', genre: '카페', area: '텐진', price: '¥1,000~1,800', hours: '10:00~19:00', desc: '라테아트와 팬케이크로 유명한 카페.', query: 'カフェ デル ソル 福岡', coords: [33.588, 130.396], image: 'https://www.nishitetsu.jp/nishitetsu_news/wp-content/uploads/2026/02/2_sol.jpg', menu: [['팬케이크', '¥1,320'], ['카페라테', '¥660'], ['티라미수', '¥770'], ['아이스 라테', '¥715']] },
+  { name: 'REC 커피', genre: '카페', area: '텐진', price: '¥600~1,200', hours: '10:00~22:00', desc: '후쿠오카 대표 스페셜티 커피.', query: 'REC COFFEE 天神', coords: [33.59, 130.4], image: 'https://rec-coffee.com/cdn/shop/files/DSC05014_7620e4c6-2bfa-4f0e-b2ba-cd1c0a0113cd.jpg', menu: [['핸드드립 커피', '¥660'], ['카페라테', '¥605'], ['치즈케이크', '¥605'], ['아이스 아메리카노', '¥550']] },
+  { name: '하카타 잇소우', genre: '라멘', area: '하카타', price: '¥900~1,300', hours: '11:00~24:00', desc: '진한 돈코츠 거품 국물이 특징.', query: '博多一双 博多駅東本店', wait: '점심 웨이팅 20~40분', coords: [33.589, 130.423], rating: [4, '구글 리뷰 7,431개'], image: 'https://umaga.net/wp-content/uploads/2022/02/210716_04-15-e1644287276259-1200x904.jpg', menu: [['돈코츠 라멘', '¥900'], ['차슈멘', '¥1,150'], ['교자 5개', '¥450']] },
+  { name: '멘야 카네토라', genre: '라멘', area: '텐진', price: '¥1,000~1,500', hours: '11:00~22:00', desc: '츠케멘 전문. 진한 어패류 육수.', query: '麺や兼虎 天神本店', coords: [33.59, 130.397], rating: [4.3, '구글 리뷰 3,498개'], image: 'https://www.kanetora.co.jp/wp-content/uploads/250623_img003_sp.jpg', menu: [['츠케멘', '¥1,100'], ['매운 츠케멘', '¥1,200']] },
+  { name: '스시 야마나카', genre: '스시', area: '나카스', price: '¥10,000~', hours: '17:00~22:00', desc: '고급 오마카세. 예약 필수.', query: '鮨 やま中', coords: [33.594, 130.404], rating: [4.2, '구글 리뷰 899개'], image: 'https://www.fukuoka-navi.jp/wp-content/uploads/2024/02/ef60ddc1a664827280d7b44d774ab568.jpg', menu: [['오마카세 코스', '¥13,200']] },
+  { name: '모츠나베 라쿠텐치', genre: '전골', area: '텐진', price: '¥2,500~4,000', hours: '17:00~24:00', desc: '간장 베이스 모츠나베 원조격.', query: 'もつ鍋 楽天地 天神', coords: [33.59, 130.4], rating: [4.7, '구글 리뷰 22,739개'], image: 'https://trvimg.r10s.jp/share/image_up/182017/origin/0f26f8d4109f1e497f4f42efb5ce6abe59d0773f.47.9.26.3.jpg?fit=inside%7C2850:1602', menu: [['모츠나베 (1인)', '¥1,450'], ['말고기 사시미', '¥1,280']] },
+  { name: '하카타 토리카와 다이진', genre: '꼬치', area: '하카타', price: '¥2,000~3,500', hours: '17:00~24:00', desc: '닭껍질 꼬치로 유명한 이자카야.', query: '博多とりかわ大臣', coords: [33.59, 130.419], rating: [3.9, '구글 리뷰 1,172개'], image: 'https://hamakore.yokohama/uploads/2025/03/yokohama-takashimaya-kyushu-202503-05.jpg', menu: [['닭껍질 꼬치 5개', '¥750'], ['닭날개 구이', '¥660']] },
+  { name: '야키토리 무사시', genre: '꼬치', area: '나카스', price: '¥2,500~4,000', hours: '17:00~23:00', desc: '숯불 야키토리와 사케.', query: '焼き鳥 武蔵 中洲', coords: [33.593, 130.406], image: 'https://cdn.myfunnow.com/images/bid_3119/ptid_13007/length%2F3%E9%B9%BD%E7%83%A4%E9%9B%9E%E8%85%BF_e899b9.jpg', menu: [['꼬치 모듬 8개', '¥1,760'], ['츠쿠네', '¥440']] },
+  { name: '우동 타이라', genre: '우동', area: '하카타', price: '¥700~1,100', hours: '11:00~20:00', desc: '부드러운 하카타 우동과 우엉 튀김.', query: 'うどん平 博多', coords: [33.588, 130.422], rating: [4.4, '구글 리뷰 2,828개'], image: 'https://blog-imgs-91.fc2.com/p/r/o/provisionaldustbox/P1520528_20161227072905b8e.jpg', menu: [['우엉 튀김 우동', '¥750'], ['고기 우동', '¥850']] },
+  { name: '소바 무라타', genre: '소바', area: '텐진', price: '¥1,200~2,000', hours: '11:00~21:00', desc: '수제 소바와 텐푸라.', query: 'そば むらた 赤坂', coords: [33.586, 130.393], image: 'https://coconocore.com/post_image/IMG_8457.jpg', menu: [['텐푸라 소바', '¥1,650'], ['자루 소바', '¥990']] },
+  { name: '카레 나일', genre: '카레', area: '하카타', price: '¥900~1,400', hours: '11:00~21:00', desc: '하카타역 카레 명가.', query: 'ナイルカレー 博多', coords: [33.59, 130.42], image: 'https://www.masumasa.jp/nile/wp-content/uploads/2022/03/menu1.jpg', menu: [['비프 카레', '¥990'], ['돈카츠 카레', '¥1,290']] },
+  { name: '돈카츠 와카바', genre: '돈카츠', area: '텐진', price: '¥1,500~2,500', hours: '11:00~21:00', desc: '저온 조리 돈카츠.', query: 'とんかつ わか葉 天神', coords: [33.589, 130.398], image: 'https://arne.media/uploads/2026/01/DSC05936-675x380.jpg', menu: [['로스카츠 정식', '¥1,980'], ['히레카츠 정식', '¥2,180']] },
+  { name: '파르페 무라카미', genre: '카페', area: '텐진', price: '¥1,500~2,500', hours: '12:00~22:00', desc: '계절 과일 파르페 전문.', query: 'パフェ 村上 天神', coords: [33.59, 130.399], image: 'https://mrs.living.cdn.anymanager.io/wp-content/uploads/2025/07/20250630_191943-2.jpg', menu: [['계절 파르페', '¥2,200'], ['딸기 파르페', '¥2,420']] },
+  { name: '베이커리 아맘 다코탄', genre: '카페', area: '텐진', price: '¥500~1,200', hours: '10:00~19:00', desc: '줄 서는 인기 베이커리.', query: 'アマムダコタン 福岡', wait: '오픈 전 줄 주의', coords: [33.588, 130.394], rating: [4, '구글 리뷰 1,410개'], image: 'https://tabidan.tokyo/wp/wp-content/uploads/2023/04/amam-dacotan21.jpg', menu: [['명란 바게트', '¥380'], ['크림빵', '¥320']] },
+  { name: '스시 사카이', genre: '스시', area: '나카스', price: '¥15,000~', hours: '17:00~22:00', desc: '미슐랭 오마카세. 예약 필수.', query: '鮨 さかい 福岡', wait: '예약 필수', coords: [33.593, 130.405], rating: [4.7, '구글 리뷰 444개'], menu: [['오마카세 코스', '¥22,000']] },
+  { name: '타츠미 스시', genre: '스시', area: '나카스', price: '¥8,000~12,000', hours: '17:00~23:00', desc: '현지인 단골 고급 스시.', query: 'たつみ寿司 中洲', coords: [33.594, 130.403], rating: [4.2, '구글 리뷰 1,004개'], menu: [['모듬 스시', '¥8,800'], ['사시미 모듬', '¥5,500']] },
+  { name: '스시 코토부키', genre: '스시', area: '텐진', price: '¥3,000~5,000', hours: '11:00~22:00', desc: '합리적 가격의 카운터 스시.', query: '寿司 ことぶき 天神', coords: [33.59, 130.398], menu: [['런치 스시', '¥2,200'], ['특선 모듬', '¥3,850']] },
+  { name: '우오가시 스시 하카타', genre: '스시', area: '하카타', price: '¥2,000~3,500', hours: '11:00~22:00', desc: '하카타역 회전스시. 신선도 좋음.', query: '魚がし 博多駅', coords: [33.59, 130.42], menu: [['연어 2개', '¥330'], ['참치 2개', '¥440']] },
+  { name: '스시 아오키', genre: '스시', area: '하카타', price: '¥5,000~8,000', hours: '17:00~22:00', desc: '숙성 스시가 특징.', query: '鮨 あおき 博多', coords: [33.589, 130.418], menu: [['오마카세', '¥11,000']] },
+  { name: '카이센동 히노데', genre: '스시', area: '하카타', price: '¥1,500~2,500', hours: '11:00~21:00', desc: '해산물 덮밥 전문.', query: '海鮮丼 日の出 博多', coords: [33.591, 130.421], menu: [['특선 해산물덮밥', '¥2,480'], ['연어 덮밥', '¥1,680']] },
+  { name: '하카타 모츠나베 야마나카', genre: '전골', area: '하카타', price: '¥3,000~4,500', hours: '17:00~23:00', desc: '미소 모츠나베 평점 높은 집.', query: '博多もつ鍋 やま中', coords: [33.59, 130.417], rating: [4.1, '구글 리뷰 1,484개'], menu: [['미소 모츠나베', '¥1,980']] },
+  { name: '라멘 스테이지', genre: '라멘', area: '하카타', price: '¥900~1,300', hours: '11:00~23:00', desc: '하카타역 라멘거리 인기점.', query: 'ラーメンステージ 博多', coords: [33.59, 130.42], menu: [['돈코츠 라멘', '¥950']] },
+  { name: '스시 후쿠즈시', genre: '스시', area: '하카타', price: '¥4,000~7,000', hours: '11:00~22:00', desc: '가성비 좋은 카운터 스시.', query: '福寿し 博多', coords: [33.589, 130.419], menu: [['런치 모듬', '¥2,750']] },
+  { name: '야키니쿠 바쿠로 텐진점', genre: '고기', area: '텐진', price: '¥5,000~8,000', hours: '17:00~23:00', desc: '와규 야키니쿠 평점 4.4대.', query: '焼肉 バクロ 天神', wait: '예약 권장', coords: [33.591, 130.398], rating: [4.3, '구글 리뷰 438개'], image: 'https://rimage.gnst.jp/rest/img/fsgv5ke80000/s_0n5q.jpg?t=1785818905' },
   { name: '교자 테츠나베', genre: '교자', area: '나카스', price: '¥1,500~2,500', hours: '17:00~24:00', desc: '철판 교자 원조격.', query: '鉄なべ餃子 中洲' },
-  { name: '카페 레크 커피', genre: '카페', area: '텐진', price: '¥600~1,200', hours: '10:00~20:00', desc: '스페셜티 커피와 디저트.', query: 'REC COFFEE 天神' },
-  { name: '야타이 코킨짱', genre: '야타이', area: '텐진', price: '¥2,000~3,500', hours: '18:00~24:00', desc: '텐진 야타이 인기 포차.', query: '屋台 こきんちゃん 天神' },
+  { name: '카페 레크 커피', genre: '카페', area: '텐진', price: '¥600~1,200', hours: '10:00~20:00', desc: '스페셜티 커피와 디저트.', query: 'REC COFFEE 天神', coords: [33.59, 130.4], rating: [4.4, '구글 리뷰 854개'], menu: [['라테', '¥650'], ['치즈케이크', '¥550']] },
+  { name: '야타이 코킨짱', genre: '야타이', area: '텐진', price: '¥2,000~3,500', hours: '18:00~24:00', desc: '텐진 야타이 인기 포차.', query: '屋台 こきんちゃん 天神', coords: [33.591, 130.399], rating: [4.3, '구글 리뷰 373개'], menu: [['라멘', '¥900'], ['교자', '¥600']] },
   { name: '하카타 라멘 하카타야', genre: '라멘', area: '하카타', price: '¥700~1,000', hours: '11:00~24:00', desc: '저렴한 돈코츠 라멘.', query: '博多ラーメン はかたや' },
-  { name: '모츠나베 오오야마', genre: '전골', area: '하카타', price: '¥2,500~4,000', hours: '17:00~23:00', desc: '미소 모츠나베 인기점.', query: 'もつ鍋 おおやま 博多' },
-  { name: '스시 토요이치', genre: '스시', area: '하카타', price: '¥2,000~3,500', hours: '11:00~22:00', desc: '베이크드 스시 뷔페 스타일.', query: '寿司 豊一 博多' },
-  { name: '야키토리 카와야', genre: '꼬치', area: '텐진', price: '¥2,500~4,000', hours: '17:00~24:00', desc: '닭껍질 꼬치 전문.', query: '焼き鳥 かわ屋 天神' },
-  { name: '우동 웨스트', genre: '우동', area: '텐진', price: '¥600~1,000', hours: '24시간', desc: '후쿠오카 로컬 우동 체인.', query: 'うどん ウエスト 天神' },
-  { name: '카페 무지 카페', genre: '카페', area: '텐진', price: '¥800~1,500', hours: '10:00~21:00', desc: '무인양품 카페, 건강한 식사.', query: 'MUJI cafe 天神' },
-  { name: '돈카츠 하마카츠', genre: '돈카츠', area: '하카타', price: '¥1,500~2,500', hours: '11:00~22:00', desc: '나가사키식 돈카츠.', query: 'とんかつ 浜勝 博多' },
-  { name: '교자 야마짱', genre: '교자', area: '나카스', price: '¥1,500~2,500', hours: '17:00~24:00', desc: '한입 교자 전문.', query: '餃子 山ちゃん 中洲' },
-  { name: '야키니쿠 토라지 텐진점', genre: '고기', area: '텐진', price: '¥6,000~8,000', hours: '11:00~23:00', desc: '두꺼운 우설이 명물인 고급 야키니쿠. 구글 평점 4.9.', query: '焼肉トラジ 天神店', wait: '예약 권장' },
-  { name: '야키니쿠 얏짱 나카스점', genre: '고기', area: '나카스', price: '¥5,000~6,000', hours: '16:00~04:00', desc: '새벽 4시까지 여는 심야 야키니쿠. 상탄시오·상하라미 인기. 구글 평점 4.9.', query: '焼肉やっちゃん 中洲店' },
-  { name: '니쿠덴 (NIKUDEN)', genre: '고기', area: '텐진', price: '¥5,000~6,000', hours: '평일 17:00~24:00 · 주말 11:30~24:00', desc: '아카사카 전석 개실 야키니쿠. 규슈산 특선 흑모와규. 구글 평점 4.8.', query: '特選黒毛和牛 個室焼肉 にく田' },
-  { name: '하카타 야키니쿠 우시노', genre: '고기', area: '하카타', price: '¥6,000~8,000', hours: '16:00~23:00', desc: '하카타역 도보 3분. 규슈산 흑모와규와 무연 로스터. 구글 평점 4.8.', query: '博多焼肉 牛乃 ushino', wait: '개실은 전날 예약' },
-  { name: '와규 잇토 야키니쿠 보우야', genre: '고기', area: '텐진', price: '¥4,000~5,000', hours: '11:00~23:00', desc: '원후쿠오카 빌딩 B1. A5 와규를 한 마리째 사들여 부위별로. 수제 냉면도 명물. 구글 평점 4.7.', query: '和牛一頭焼肉 房家 福岡ワンビル店' },
-  { name: '야키니쿠 코코카라 나카스점', genre: '고기', area: '나카스', price: '¥4,000~5,000', hours: '월~토 18:00~05:00 · 일 17:00~23:00', desc: '두꺼운 덴세츠모리를 직원이 구워주는 심야 야키니쿠. 구글 평점 4.7.', query: '焼肉ここから 中洲店' },
-  { name: '야키니쿠 규센닌', genre: '고기', area: '하루요시', price: '¥4,000~5,000', hours: '화~일 18:00~23:30 (월 휴무)', desc: 'A4·A5 등급 가고시마 소고기. 센닌모리 코스 가성비 좋음. 구글 평점 4.7.', query: '焼肉 牛仙人 福岡' },
-  { name: '니쿠야 니쿠이치 하카타점', genre: '고기', area: '하카타', price: '¥3,000~4,000', hours: '16:00~24:00', desc: '하카타역 근처 가성비 야키니쿠. 특선 7종 모듬이 대표. 구글 평점 4.5.', query: 'にく屋 肉いち 博多', wait: '저녁 웨이팅 주의' },
-  { name: '타이겐 본관', genre: '고기', area: '텐진', price: '¥6,000~8,000', hours: '17:00~22:00', desc: '자사 목장 타이겐규 전문. 타베로그 야키니쿠 백명점. 구글 평점 4.6.', query: '泰元 本館 福岡', wait: '예약 권장' },
-  { name: '야키니쿠 스도우 하루요시', genre: '고기', area: '하루요시', price: '¥13,200~16,500 코스', hours: '17:00~24:00', desc: '직원이 풀아텐드로 구워주는 코스 전문. 타베로그 브론즈·백명점.', query: '焼肉すどう 春吉', wait: '완전 예약제' },
-  { name: '야키니쿠 조조엔', genre: '고기', area: '텐진', price: '¥6,000~10,000', hours: '11:00~22:00', desc: '고급 와규 야키니쿠 체인.', query: '叙々苑 天神' },
-  { name: '야키니쿠 라이크', genre: '고기', area: '하카타', price: '¥1,500~2,500', hours: '11:00~23:00', desc: '1인 야키니쿠, 가성비 좋음.', query: '焼肉ライク 博多' },
-  { name: '규카츠 모토무라', genre: '고기', area: '텐진', price: '¥1,800~2,800', hours: '11:00~22:00', desc: '규카츠 전문, 돌판에 구워 먹는 스타일.', query: '牛かつ もと村 天神' },
-  { name: '스테이크 하우스 미야자키', genre: '고기', area: '나카스', price: '¥8,000~15,000', hours: '17:00~22:00', desc: '미야자키 소고기 철판 스테이크.', query: 'ステーキハウス 宮崎 中洲' },
-  { name: '함바그 교쿠테이', genre: '고기', area: '텐진', price: '¥1,500~2,500', hours: '11:00~21:00', desc: '수제 함바그 스테이크.', query: 'ハンバーグ 玉亭 天神' },
-  { name: '야키니쿠 후타고', genre: '고기', area: '하카타', price: '¥4,000~7,000', hours: '17:00~24:00', desc: '오사카식 야키니쿠, 직원 구워줌.', query: '焼肉 ふたご 博多' },
+  { name: '모츠나베 오오야마', genre: '전골', area: '하카타', price: '¥2,500~4,000', hours: '17:00~23:00', desc: '미소 모츠나베 인기점.', query: 'もつ鍋 おおやま 博多', coords: [33.59, 130.421], image: 'https://tblg.k-img.com/restaurant/images/Rvw/106473/320x320_square_106473582.jpg', menu: [['모츠나베 된장 (1인)', '¥1,680'], ['말고기 사시미', '¥1,480'], ['마무리 짬뽕면', '¥330'], ['우엉 튀김', '¥580'], ['생맥주', '¥600']] },
+  { name: '스시 토요이치', genre: '스시', area: '하카타', price: '¥2,000~3,500', hours: '11:00~22:00', desc: '베이크드 스시 뷔페 스타일.', query: '寿司 豊一 博多', coords: [33.591, 130.419] },
+  { name: '야키토리 카와야', genre: '꼬치', area: '텐진', price: '¥2,500~4,000', hours: '17:00~24:00', desc: '닭껍질 꼬치 전문.', query: '焼き鳥 かわ屋 天神', coords: [33.59, 130.398] },
+  { name: '우동 웨스트', genre: '우동', area: '텐진', price: '¥600~1,000', hours: '24시간', desc: '후쿠오카 로컬 우동 체인.', query: 'うどん ウエスト 天神', coords: [33.589, 130.399] },
+  { name: '카페 무지 카페', genre: '카페', area: '텐진', price: '¥800~1,500', hours: '10:00~21:00', desc: '무인양품 카페, 건강한 식사.', query: 'MUJI cafe 天神', coords: [33.591, 130.4] },
+  { name: '돈카츠 하마카츠', genre: '돈카츠', area: '하카타', price: '¥1,500~2,500', hours: '11:00~22:00', desc: '나가사키식 돈카츠.', query: 'とんかつ 浜勝 博多', coords: [33.59, 130.42] },
+  { name: '교자 야마짱', genre: '교자', area: '나카스', price: '¥1,500~2,500', hours: '17:00~24:00', desc: '한입 교자 전문.', query: '餃子 山ちゃん 中洲', coords: [33.594, 130.404] },
+  { name: '야키니쿠 토라지 텐진점', genre: '고기', area: '텐진', price: '¥6,000~8,000', hours: '11:00~23:00', desc: '두꺼운 우설이 명물인 고급 야키니쿠. 구글 평점 4.9.', query: '焼肉トラジ 天神店', wait: '예약 권장', coords: [33.591, 130.398], rating: [4.9, '구글 리뷰 1,802개'], image: 'https://miel.tnc.co.jp/wp-content/uploads/DSC09024.jpg', menuImage: 'https://fukuokahakata.goguynet.jp/wp-content/uploads/sites/276/2025/02/c5b24a0cde72728e5f9fdb15a2638d50.jpg', menu: [['두꺼운 우설 T컷', '¥1,980'], ['특선 두꺼운 하라미', '¥3,850'], ['겐소 토라지 모리', '¥7,480']] },
+  { name: '야키니쿠 얏짱 나카스점', genre: '고기', area: '나카스', price: '¥5,000~6,000', hours: '16:00~04:00', desc: '새벽 4시까지 여는 심야 야키니쿠. 상탄시오·상하라미 인기. 구글 평점 4.9.', query: '焼肉やっちゃん 中洲店', coords: [33.593, 130.408], rating: [4.9, '구글 리뷰 1,208개'], image: 'https://smokingmap.jp/shop-img/9310/1.jpg', menuImage: 'https://ximg.retty.me/crop/s524x524/q80/das/-/retty/img_repo/2l/01/35057095.jpg', menu: [['상탄시오', '¥3,278'], ['상하라미', '¥3,278'], ['상바라', '¥3,168']] },
+  { name: '니쿠덴 (NIKUDEN)', genre: '고기', area: '텐진', price: '¥5,000~6,000', hours: '평일 17:00~24:00 · 주말 11:30~24:00', desc: '아카사카 전석 개실 야키니쿠. 규슈산 특선 흑모와규. 구글 평점 4.8.', query: '特選黒毛和牛 個室焼肉 にく田', coords: [33.589, 130.389], rating: [4.8, '구글 리뷰 1,132개'], image: 'https://rimage.gnst.jp/rest/img/ezhznkac0000/s_0n5r.jpg?t=1660826495&g=670', menuImage: 'https://cdn.r-corona.jp/prd.rb.r-corona.jp/assets/site_files/tskimbe0/66318046/p5v6.jpg', menu: [['필식 5종 모듬 (1인)', '¥2,508'], ['희소부위 극상 코스', '¥6,000']] },
+  { name: '하카타 야키니쿠 우시노', genre: '고기', area: '하카타', price: '¥6,000~8,000', hours: '16:00~23:00', desc: '하카타역 도보 3분. 규슈산 흑모와규와 무연 로스터. 구글 평점 4.8.', query: '博多焼肉 牛乃 ushino', wait: '개실은 전날 예약', coords: [33.591, 130.425], rating: [4.8, '구글 리뷰 586개'], image: 'https://fukuoka-guruguru.com/wp-content/uploads/2026/01/ushino1.jpg.webp', menuImage: 'https://fukuoka-guruguru.com/wp-content/uploads/2026/01/ushino4.jpg.webp', menu: [['USHINO 코스', '¥8,250']] },
+  { name: '와규 잇토 야키니쿠 보우야', genre: '고기', area: '텐진', price: '¥4,000~5,000', hours: '11:00~23:00', desc: '원후쿠오카 빌딩 B1. A5 와규를 한 마리째 사들여 부위별로. 수제 냉면도 명물. 구글 평점 4.7.', query: '和牛一頭焼肉 房家 福岡ワンビル店', coords: [33.591, 130.399], rating: [4.7, '구글 리뷰 4,219개'], image: 'https://fukuoka-leapup.jp/app/wp-content/uploads/2025/05/bo_6.jpg', menuImage: 'https://fukuoka-leapup.jp/app/wp-content/uploads/2025/05/bo_107-800x800.jpg', menu: [['엔 코스 (9품)', '¥5,000'], ['유메 엄선 코스 (11품)', '¥7,000'], ['잇토 모리', '¥5,478~']] },
+  { name: '야키니쿠 코코카라 나카스점', genre: '고기', area: '나카스', price: '¥4,000~5,000', hours: '월~토 18:00~05:00 · 일 17:00~23:00', desc: '두꺼운 덴세츠모리를 직원이 구워주는 심야 야키니쿠. 구글 평점 4.7.', query: '焼肉ここから 中洲店', coords: [33.592, 130.407], rating: [4.7, '구글 리뷰 1,742개'], image: 'https://smokingmap.jp/shop-img/9350/1.jpg', menuImage: 'https://smokingmap.jp/shop-img/9350/3.jpg', menu: [['덴세츠모리', '¥6,578'], ['덴세츠 코스', '¥5,000~'], ['항아리 BBQ 데카하라미', '¥2,728']] },
+  { name: '야키니쿠 규센닌', genre: '고기', area: '하루요시', price: '¥4,000~5,000', hours: '화~일 18:00~23:30 (월 휴무)', desc: 'A4·A5 등급 가고시마 소고기. 센닌모리 코스 가성비 좋음. 구글 평점 4.7.', query: '焼肉 牛仙人 福岡', coords: [33.587, 130.404], rating: [4.7, '구글 리뷰 1,363개'], image: 'https://gyuusennin.com/wp-content/uploads/2015/12/main03-980x327.png', menuImage: 'https://lh5.googleusercontent.com/p/AF1QipMWVy147j9MrU41CfARhNVNnti8VTarrwnrITRC=s1600-w800-k-no', menu: [['센닌모리 코스', '¥4,980~'], ['극센닌모리 코스', '¥6,980~']] },
+  { name: '니쿠야 니쿠이치 하카타점', genre: '고기', area: '하카타', price: '¥3,000~4,000', hours: '16:00~24:00', desc: '하카타역 근처 가성비 야키니쿠. 특선 7종 모듬이 대표. 구글 평점 4.5.', query: 'にく屋 肉いち 博多', wait: '저녁 웨이팅 주의', coords: [33.588, 130.423], rating: [4.5, '구글 리뷰 2,604개'], image: 'https://blog.yuyansoftware.com.tw/wp-content/uploads/2025/08/PXL_20250131_072553354-a1-1024x576.jpg', menuImage: 'https://viablog.okmall.tw/images/product/3118_20191106.jpg', menu: [['특선 7종 모듬 (2~3인)', '¥4,708'], ['특선 7종 코스', '¥6,050']] },
+  { name: '타이겐 본관', genre: '고기', area: '텐진', price: '¥6,000~8,000', hours: '17:00~22:00', desc: '자사 목장 타이겐규 전문. 타베로그 야키니쿠 백명점. 구글 평점 4.6.', query: '泰元 本館 福岡', wait: '예약 권장', coords: [33.589, 130.391], rating: [4.6, '구글 리뷰 520개'], image: 'https://www.taigen.jp/shared/img/honkan/reserve-photo.jpg', menuImage: 'https://livedoor.blogimg.jp/mantaro_club/imgs/7/9/796c7d37.jpg', menu: [['타이겐 코스 (11품)', '¥6,050'], ['특선 코스 (11품)', '¥7,700']] },
+  { name: '야키니쿠 스도우 하루요시', genre: '고기', area: '하루요시', price: '¥13,200~16,500 코스', hours: '17:00~24:00', desc: '직원이 풀아텐드로 구워주는 코스 전문. 타베로그 브론즈·백명점.', query: '焼肉すどう 春吉', wait: '완전 예약제', coords: [33.588, 130.402], rating: [4.4, '구글 리뷰 572개 · 타베로그 3.94'], image: 'https://arne.media/uploads/2021/01/1DE26534-0CA9-4004-A5AA-4FB6A3530023-675x675.jpeg', menuImage: 'https://shonokunblog.com/wp-content/uploads/2025/11/IMG_20251122_121519-1024x771.jpg', menu: [['상 야키니쿠 코스', '¥13,200'], ['특상 야키니쿠 코스', '¥16,500'], ['탄 스테이크 옵션', '¥3,300']] },
+  { name: '야키니쿠 조조엔', genre: '고기', area: '텐진', price: '¥6,000~10,000', hours: '11:00~22:00', desc: '고급 와규 야키니쿠 체인.', query: '叙々苑 天神', coords: [33.59, 130.398], image: 'https://stat.ameba.jp/user_images/20220923/10/raycoco/ac/f2/j/o0638063815178480191.jpg?caw=800', menuImage: 'https://lh3.ggpht.com/p/AF1QipOVjfiTYXG7IDHjsXX6HAIsANfoVRn5qD5s5mU2=s1024' },
+  { name: '야키니쿠 라이크', genre: '고기', area: '하카타', price: '¥1,500~2,500', hours: '11:00~23:00', desc: '1인 야키니쿠, 가성비 좋음.', query: '焼肉ライク 博多', coords: [33.59, 130.42], image: 'https://corp.smaregi.jp/news/press/20221021/like4.jpg', menuImage: 'https://buffalo-food.co.jp/bfs/wp-content/themes/bfs/img/index/prologue-like.png' },
+  { name: '규카츠 모토무라', genre: '고기', area: '텐진', price: '¥1,800~2,800', hours: '11:00~22:00', desc: '규카츠 전문, 돌판에 구워 먹는 스타일.', query: '牛かつ もと村 天神', coords: [33.589, 130.397], image: 'https://hachiku.biz/wp-content/uploads/2017/08/motomura_fku6.jpg', menuImage: 'https://www.fukuoka-navi.jp/wp-content/uploads/2022/09/IMG-6370-600x450.jpg' },
+  { name: '스테이크 하우스 미야자키', genre: '고기', area: '나카스', price: '¥8,000~15,000', hours: '17:00~22:00', desc: '미야자키 소고기 철판 스테이크.', query: 'ステーキハウス 宮崎 中洲', coords: [33.593, 130.405], image: 'https://imgfp.hotp.jp/IMGH/45/27/P026094527/P026094527_1024.jpg', menuImage: 'https://pds.exblog.jp/pds/1/202012/16/68/d0316868_08364913.jpg' },
+  { name: '함바그 교쿠테이', genre: '고기', area: '텐진', price: '¥1,500~2,500', hours: '11:00~21:00', desc: '수제 함바그 스테이크.', query: 'ハンバーグ 玉亭 天神', coords: [33.59, 130.399] },
+  { name: '야키니쿠 후타고', genre: '고기', area: '하카타', price: '¥4,000~7,000', hours: '17:00~24:00', desc: '오사카식 야키니쿠, 직원 구워줌.', query: '焼肉 ふたご 博多', coords: [33.589, 130.418], image: 'https://ftg-company.com/wp-content/uploads/2026/05/yakinikufutago-81-scaled-e1778648745649.jpg', menuImage: 'https://cdn.r-corona.jp/prd.rb.r-corona.jp/assets/site_files/5dex3gsv/77923290/8df0_.png' },
 ];
 const FOOD_GENRES = ['전체', ...new Set(RESTAURANTS.map(r => r.genre))];
 let activeGenre = '전체';
@@ -674,188 +661,9 @@ const GENRE_IMAGES: Record<string, string> = {
   '교자': 'https://images.unsplash.com/photo-1496116218417-1a781b1c416c?w=800&q=80&auto=format&fit=crop',
   '카페': 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=800&q=80&auto=format&fit=crop',
 };
-const MENUS: Record<string, [string, string][]> = {
-  '이치란 본점': [['돈코츠 라멘', '¥980'], ['추가 면 (카에다마)', '¥210'], ['반숙 계란', '¥140'], ['차슈 추가', '¥260'], ['김 2장', '¥140']],
-  '신신 라멘 하카타역점': [['하카타 신신 라멘', '¥820'], ['교자 8개', '¥590'], ['볶음밥', '¥750'], ['명란 볶음밥', '¥850'], ['생맥주', '¥550']],
-  '잇푸도 다이묘 본점': [['시로마루 모토아지', '¥850'], ['아카마루 신아지', '¥900'], ['교자 5개', '¥450'], ['차슈 덮밥', '¥550']],
-  '모츠나베 오오야마': [['모츠나베 된장 (1인)', '¥1,680'], ['말고기 사시미', '¥1,480'], ['마무리 짬뽕면', '¥330'], ['우엉 튀김', '¥580'], ['생맥주', '¥600']],
-  '모츠나베 야마나카': [['모츠나베 간장 (1인)', '¥1,760'], ['명란 계란말이', '¥780'], ['곱창 추가', '¥1,200'], ['짬뽕면', '¥350']],
-  '미즈타키 하나미도리': [['미즈타키 코스', '¥3,850'], ['닭 가라아게', '¥880'], ['닭죽 마무리', '¥550'], ['명란 계란말이', '¥780']],
-  '효탄스시': [['모듬 스시', '¥2,200'], ['연어 3종', '¥660'], ['성게 군함', '¥880'], ['장어 초밥', '¥770'], ['된장국', '¥330']],
-  '스시 사카바 사시스': [['참치 3종', '¥990'], ['새우 7종', '¥1,290'], ['연어알 군함', '¥880'], ['하이볼', '¥550']],
-  '우나기 요시즈카': [['장어덮밥 (우나쥬)', '¥4,400'], ['장어 계란말이', '¥1,100'], ['장어 간 구이', '¥880'], ['우나기 오차즈케', '¥3,300']],
-  '텐푸라 히라오': [['텐푸라 정식', '¥1,050'], ['새우 텐푸라 추가', '¥260'], ['오징어 텐푸라', '¥220'], ['명란 튀김', '¥330']],
-  '나카스 야타이': [['라멘', '¥800'], ['꼬치 모듬', '¥1,200'], ['교자', '¥600'], ['오뎅 모듬', '¥900'], ['명란 구이', '¥800']],
-  '멘타이쥬': [['명란 덮밥 세트', '¥2,618'], ['명란 츠케멘', '¥1,980'], ['명란 푸딩', '¥550'], ['명란 스프', '¥660']],
-  '하카타 교자 무로': [['한입 교자 10개', '¥660'], ['생맥주', '¥550'], ['명란 교자', '¥770'], ['오이 절임', '¥440']],
-  '카페 델 솔': [['팬케이크', '¥1,320'], ['카페라테', '¥660'], ['티라미수', '¥770'], ['아이스 라테', '¥715']],
-  'REC 커피': [['핸드드립 커피', '¥660'], ['카페라테', '¥605'], ['치즈케이크', '¥605'], ['아이스 아메리카노', '¥550']],
-  '하카타 잇소우': [['돈코츠 라멘', '¥900'], ['차슈멘', '¥1,150'], ['교자 5개', '¥450']],
-  '멘야 카네토라': [['츠케멘', '¥1,100'], ['매운 츠케멘', '¥1,200']],
-  '스시 야마나카': [['오마카세 코스', '¥13,200']],
-  '모츠나베 라쿠텐치': [['모츠나베 (1인)', '¥1,450'], ['말고기 사시미', '¥1,280']],
-  '하카타 토리카와 다이진': [['닭껍질 꼬치 5개', '¥750'], ['닭날개 구이', '¥660']],
-  '야키토리 무사시': [['꼬치 모듬 8개', '¥1,760'], ['츠쿠네', '¥440']],
-  '우동 타이라': [['우엉 튀김 우동', '¥750'], ['고기 우동', '¥850']],
-  '소바 무라타': [['텐푸라 소바', '¥1,650'], ['자루 소바', '¥990']],
-  '카레 나일': [['비프 카레', '¥990'], ['돈카츠 카레', '¥1,290']],
-  '돈카츠 와카바': [['로스카츠 정식', '¥1,980'], ['히레카츠 정식', '¥2,180']],
-  '파르페 무라카미': [['계절 파르페', '¥2,200'], ['딸기 파르페', '¥2,420']],
-  '베이커리 아맘 다코탄': [['명란 바게트', '¥380'], ['크림빵', '¥320']],
-  '스시 사카이': [['오마카세 코스', '¥22,000']],
-  '타츠미 스시': [['모듬 스시', '¥8,800'], ['사시미 모듬', '¥5,500']],
-  '스시 코토부키': [['런치 스시', '¥2,200'], ['특선 모듬', '¥3,850']],
-  '우오가시 스시 하카타': [['연어 2개', '¥330'], ['참치 2개', '¥440']],
-  '스시 아오키': [['오마카세', '¥11,000']],
-  '카이센동 히노데': [['특선 해산물덮밥', '¥2,480'], ['연어 덮밥', '¥1,680']],
-  '하카타 모츠나베 야마나카': [['미소 모츠나베', '¥1,980']],
-  '라멘 스테이지': [['돈코츠 라멘', '¥950']],
-  '스시 후쿠즈시': [['런치 모듬', '¥2,750']],
-  '카페 레크 커피': [['라테', '¥650'], ['치즈케이크', '¥550']],
-  '야타이 코킨짱': [['라멘', '¥900'], ['교자', '¥600']],
-  '야키니쿠 토라지 텐진점': [['두꺼운 우설 T컷', '¥1,980'], ['특선 두꺼운 하라미', '¥3,850'], ['겐소 토라지 모리', '¥7,480']],
-  '야키니쿠 얏짱 나카스점': [['상탄시오', '¥3,278'], ['상하라미', '¥3,278'], ['상바라', '¥3,168']],
-  '니쿠덴 (NIKUDEN)': [['필식 5종 모듬 (1인)', '¥2,508'], ['희소부위 극상 코스', '¥6,000']],
-  '하카타 야키니쿠 우시노': [['USHINO 코스', '¥8,250']],
-  '와규 잇토 야키니쿠 보우야': [['엔 코스 (9품)', '¥5,000'], ['유메 엄선 코스 (11품)', '¥7,000'], ['잇토 모리', '¥5,478~']],
-  '야키니쿠 코코카라 나카스점': [['덴세츠모리', '¥6,578'], ['덴세츠 코스', '¥5,000~'], ['항아리 BBQ 데카하라미', '¥2,728']],
-  '야키니쿠 규센닌': [['센닌모리 코스', '¥4,980~'], ['극센닌모리 코스', '¥6,980~']],
-  '니쿠야 니쿠이치 하카타점': [['특선 7종 모듬 (2~3인)', '¥4,708'], ['특선 7종 코스', '¥6,050']],
-  '타이겐 본관': [['타이겐 코스 (11품)', '¥6,050'], ['특선 코스 (11품)', '¥7,700']],
-  '야키니쿠 스도우 하루요시': [['상 야키니쿠 코스', '¥13,200'], ['특상 야키니쿠 코스', '¥16,500'], ['탄 스테이크 옵션', '¥3,300']],
-};
-const SHOP_IMAGES: Record<string, string> = {
-  '이치란 본점': 'https://cdn.japan-travel-note.com/images/00280/01.jpg',
-  '신신 라멘 하카타역점': 'https://ramenblog.info/wp-content/uploads/2022/05/bb366cad8e9a7ea11832160f3daa4795-18.jpg',
-  '잇푸도 다이묘 본점': 'https://prod-staynavi-direct-image.s3.amazonaws.com/ct/gi/ChIJp4jr2YWRQTURlukDn-hRPMc/ChIJp4jr2YWRQTURlukDn-hRPMc_05.jpg',
-  '모츠나베 오오야마': 'https://tblg.k-img.com/restaurant/images/Rvw/106473/320x320_square_106473582.jpg',
-  '모츠나베 야마나카': 'https://www.crossroadfukuoka.jp/storage/special_feature_paragraphs/9389/responsive_images/WVO3yBdYuRrr2EWjilrAdDxWo29YYbf0UdYYvzo9__1714_1143.jpg',
-  '미즈타키 하나미도리': 'https://ubusunasanami.com/wp-content/uploads/2025/05/%E6%B0%B4%E7%82%8A%E3%81%8D_01-1024x683.jpg',
-  '효탄스시': 'https://tenjinsite.jp/img_common/fukae/hyotan/01.jpg',
-  '스시 사카바 사시스': 'https://arne.media/uploads/2022/01/sashisu.jpg',
-  '우나기 요시즈카': 'https://stat.ameba.jp/user_images/20210626/09/922taro/ab/a1/j/o1078144014963062227.jpg?caw=800',
-  '텐푸라 히라오': 'https://1goten.jp/wp-content/uploads/DSC02824.jpg',
-  '야키니쿠 바쿠로': 'https://rimage.gnst.jp/rest/img/fsgv5ke80000/s_0n5q.jpg?t=1785818905',
-  '나카스 야타이': 'https://tabihime.com/media/2026/07/nakasu-yatai-960x640.webp',
-  '멘타이쥬': 'https://img.tabiiro.jp/plans.tabiiro.jp/plans/images/spots/1648610130-53.spot_01_021548829534%402x.jpg',
-  '하카타 교자 무로': 'https://www.gurumy.info/wp-content/uploads/2019/03/ceb432b0ea25090e3093bb8eb53ffbee.jpg',
-  '카페 델 솔': 'https://www.nishitetsu.jp/nishitetsu_news/wp-content/uploads/2026/02/2_sol.jpg',
-  'REC 커피': 'https://rec-coffee.com/cdn/shop/files/DSC05014_7620e4c6-2bfa-4f0e-b2ba-cd1c0a0113cd.jpg',
-  '하카타 잇소우': 'https://umaga.net/wp-content/uploads/2022/02/210716_04-15-e1644287276259-1200x904.jpg',
-  '멘야 카네토라': 'https://www.kanetora.co.jp/wp-content/uploads/250623_img003_sp.jpg',
-  '스시 야마나카': 'https://www.fukuoka-navi.jp/wp-content/uploads/2024/02/ef60ddc1a664827280d7b44d774ab568.jpg',
-  '모츠나베 라쿠텐치': 'https://trvimg.r10s.jp/share/image_up/182017/origin/0f26f8d4109f1e497f4f42efb5ce6abe59d0773f.47.9.26.3.jpg?fit=inside%7C2850:1602',
-  '하카타 토리카와 다이진': 'https://hamakore.yokohama/uploads/2025/03/yokohama-takashimaya-kyushu-202503-05.jpg',
-  '야키토리 무사시': 'https://cdn.myfunnow.com/images/bid_3119/ptid_13007/length%2F3%E9%B9%BD%E7%83%A4%E9%9B%9E%E8%85%BF_e899b9.jpg',
-  '우동 타이라': 'https://blog-imgs-91.fc2.com/p/r/o/provisionaldustbox/P1520528_20161227072905b8e.jpg',
-  '소바 무라타': 'https://coconocore.com/post_image/IMG_8457.jpg',
-  '카레 나일': 'https://www.masumasa.jp/nile/wp-content/uploads/2022/03/menu1.jpg',
-  '돈카츠 와카바': 'https://arne.media/uploads/2026/01/DSC05936-675x380.jpg',
-  '파르페 무라카미': 'https://mrs.living.cdn.anymanager.io/wp-content/uploads/2025/07/20250630_191943-2.jpg',
-  '베이커리 아맘 다코탄': 'https://tabidan.tokyo/wp/wp-content/uploads/2023/04/amam-dacotan21.jpg',  '야키니쿠 토라지 텐진점': 'https://miel.tnc.co.jp/wp-content/uploads/DSC09024.jpg',
-  '야키니쿠 얏짱 나카스점': 'https://smokingmap.jp/shop-img/9310/1.jpg',
-  '니쿠덴 (NIKUDEN)': 'https://rimage.gnst.jp/rest/img/ezhznkac0000/s_0n5r.jpg?t=1660826495&g=670',
-  '하카타 야키니쿠 우시노': 'https://fukuoka-guruguru.com/wp-content/uploads/2026/01/ushino1.jpg.webp',
-  '와규 잇토 야키니쿠 보우야': 'https://fukuoka-leapup.jp/app/wp-content/uploads/2025/05/bo_6.jpg',
-  '야키니쿠 코코카라 나카스점': 'https://smokingmap.jp/shop-img/9350/1.jpg',
-  '야키니쿠 규센닌': 'https://gyuusennin.com/wp-content/uploads/2015/12/main03-980x327.png',
-  '니쿠야 니쿠이치 하카타점': 'https://blog.yuyansoftware.com.tw/wp-content/uploads/2025/08/PXL_20250131_072553354-a1-1024x576.jpg',
-  '타이겐 본관': 'https://www.taigen.jp/shared/img/honkan/reserve-photo.jpg',
-  '야키니쿠 스도우 하루요시': 'https://arne.media/uploads/2021/01/1DE26534-0CA9-4004-A5AA-4FB6A3530023-675x675.jpeg',
-  '야키니쿠 조조엔': 'https://stat.ameba.jp/user_images/20220923/10/raycoco/ac/f2/j/o0638063815178480191.jpg?caw=800',
-  '야키니쿠 라이크': 'https://corp.smaregi.jp/news/press/20221021/like4.jpg',
-  '규카츠 모토무라': 'https://hachiku.biz/wp-content/uploads/2017/08/motomura_fku6.jpg',
-  '스테이크 하우스 미야자키': 'https://imgfp.hotp.jp/IMGH/45/27/P026094527/P026094527_1024.jpg',
-  '야키니쿠 후타고': 'https://ftg-company.com/wp-content/uploads/2026/05/yakinikufutago-81-scaled-e1778648745649.jpg',
-};
-// 대표 메뉴 실제 사진 (고기 카테고리)
-const MENU_IMAGES: Record<string, string> = {
-  '야키니쿠 토라지 텐진점': 'https://fukuokahakata.goguynet.jp/wp-content/uploads/sites/276/2025/02/c5b24a0cde72728e5f9fdb15a2638d50.jpg',
-  '야키니쿠 얏짱 나카스점': 'https://ximg.retty.me/crop/s524x524/q80/das/-/retty/img_repo/2l/01/35057095.jpg',
-  '니쿠덴 (NIKUDEN)': 'https://cdn.r-corona.jp/prd.rb.r-corona.jp/assets/site_files/tskimbe0/66318046/p5v6.jpg',
-  '하카타 야키니쿠 우시노': 'https://fukuoka-guruguru.com/wp-content/uploads/2026/01/ushino4.jpg.webp',
-  '와규 잇토 야키니쿠 보우야': 'https://fukuoka-leapup.jp/app/wp-content/uploads/2025/05/bo_107-800x800.jpg',
-  '야키니쿠 코코카라 나카스점': 'https://smokingmap.jp/shop-img/9350/3.jpg',
-  '야키니쿠 규센닌': 'https://lh5.googleusercontent.com/p/AF1QipMWVy147j9MrU41CfARhNVNnti8VTarrwnrITRC=s1600-w800-k-no',
-  '니쿠야 니쿠이치 하카타점': 'https://viablog.okmall.tw/images/product/3118_20191106.jpg',
-  '타이겐 본관': 'https://livedoor.blogimg.jp/mantaro_club/imgs/7/9/796c7d37.jpg',
-  '야키니쿠 스도우 하루요시': 'https://shonokunblog.com/wp-content/uploads/2025/11/IMG_20251122_121519-1024x771.jpg',
-  '야키니쿠 조조엔': 'https://lh3.ggpht.com/p/AF1QipOVjfiTYXG7IDHjsXX6HAIsANfoVRn5qD5s5mU2=s1024',
-  '야키니쿠 라이크': 'https://buffalo-food.co.jp/bfs/wp-content/themes/bfs/img/index/prologue-like.png',
-  '규카츠 모토무라': 'https://www.fukuoka-navi.jp/wp-content/uploads/2022/09/IMG-6370-600x450.jpg',
-  '스테이크 하우스 미야자키': 'https://pds.exblog.jp/pds/1/202012/16/68/d0316868_08364913.jpg',
-  '야키니쿠 후타고': 'https://cdn.r-corona.jp/prd.rb.r-corona.jp/assets/site_files/5dex3gsv/77923290/8df0_.png',
-};
 
-const FOOD_COORDS: Record<string, [number, number]> = {
-  '이치란 본점': [33.594, 130.404], '신신 라멘 하카타역점': [33.590, 130.420],
-  '잇푸도 다이묘 본점': [33.588, 130.395], '모츠나베 오오야마': [33.590, 130.421],
-  '모츠나베 야마나카': [33.585, 130.418], '미즈타키 하나미도리': [33.592, 130.418],
-  '효탄스시': [33.590, 130.398], '스시 사카바 사시스': [33.589, 130.399],
-  '우나기 요시즈카': [33.593, 130.405], '텐푸라 히라오': [33.587, 130.397],
-  '야키니쿠 바쿠로': [33.591, 130.416], '나카스 야타이': [33.594, 130.406],
-  '멘타이쥬': [33.595, 130.403], '하카타 교자 무로': [33.589, 130.419],
-  '카페 델 솔': [33.588, 130.396], 'REC 커피': [33.590, 130.400],
-  '하카타 잇소우': [33.589, 130.423], '멘야 카네토라': [33.590, 130.397],
-  '스시 야마나카': [33.594, 130.404], '모츠나베 라쿠텐치': [33.590, 130.400],
-  '하카타 토리카와 다이진': [33.590, 130.419], '야키토리 무사시': [33.593, 130.406],
-  '우동 타이라': [33.588, 130.422], '소바 무라타': [33.586, 130.393],
-  '카레 나일': [33.590, 130.420], '돈카츠 와카바': [33.589, 130.398],
-  '파르페 무라카미': [33.590, 130.399], '베이커리 아맘 다코탄': [33.588, 130.394],
-  '스시 사카이': [33.593, 130.405], '타츠미 스시': [33.594, 130.403],
-  '스시 코토부키': [33.590, 130.398], '우오가시 스시 하카타': [33.590, 130.420],
-  '스시 아오키': [33.589, 130.418], '카이센동 히노데': [33.591, 130.421],
-  '하카타 모츠나베 야마나카': [33.590, 130.417],
-  '라멘 스테이지': [33.590, 130.420], '스시 후쿠즈시': [33.589, 130.419],
-  
-  '카페 레크 커피': [33.590, 130.400],
-  '야타이 코킨짱': [33.591, 130.399],
-  '스시 토요이치': [33.591, 130.419], '야키토리 카와야': [33.590, 130.398],
-  '우동 웨스트': [33.589, 130.399], '카페 무지 카페': [33.591, 130.400],
-  '돈카츠 하마카츠': [33.590, 130.420], '교자 야마짱': [33.594, 130.404],
-  '야키니쿠 토라지 텐진점': [33.591, 130.398], '야키니쿠 얏짱 나카스점': [33.593, 130.408],
-  '니쿠덴 (NIKUDEN)': [33.589, 130.389], '하카타 야키니쿠 우시노': [33.591, 130.425],
-  '와규 잇토 야키니쿠 보우야': [33.591, 130.399], '야키니쿠 코코카라 나카스점': [33.592, 130.407],
-  '야키니쿠 규센닌': [33.587, 130.404], '니쿠야 니쿠이치 하카타점': [33.588, 130.423],
-  '타이겐 본관': [33.589, 130.391], '야키니쿠 스도우 하루요시': [33.588, 130.402],
-  '야키니쿠 조조엔': [33.590, 130.398], '야키니쿠 라이크': [33.590, 130.420],
-  '규카츠 모토무라': [33.589, 130.397], '스테이크 하우스 미야자키': [33.593, 130.405],
-  '함바그 교쿠테이': [33.590, 130.399], '야키니쿠 후타고': [33.589, 130.418],
-};
-// ---- 식당 평점·리뷰 요약 (공개 평점 기준 근사치) ----
-const RATINGS: Record<string, [number, string]> = {
-  '이치란 본점': [4.2, '구글 리뷰 13,733개'],
-  '신신 라멘 하카타역점': [4.3, '구글 리뷰 8,180개'],
-  '하카타 잇소우': [4.0, '구글 리뷰 7,431개'],
-  '멘야 카네토라': [4.3, '구글 리뷰 3,498개'],
-  '스시 사카이': [4.7, '구글 리뷰 444개'],
-  '스시 야마나카': [4.2, '구글 리뷰 899개'],
-  '멘타이쥬': [4.0, '구글 리뷰 6,250개'],
-  '우나기 요시즈카': [4.4, '구글 리뷰 9,606개'],
-  '텐푸라 히라오': [4.4, '구글 리뷰 7,139개'],
-  '야키니쿠 바쿠로': [4.3, '구글 리뷰 438개'],
-  '모츠나베 라쿠텐치': [4.7, '구글 리뷰 22,739개'],
-  '하카타 모츠나베 야마나카': [4.1, '구글 리뷰 1,484개'],
-  '베이커리 아맘 다코탄': [4.0, '구글 리뷰 1,410개'],
-  '카페 레크 커피': [4.4, '구글 리뷰 854개'],
-  '타츠미 스시': [4.2, '구글 리뷰 1,004개'],
-  '하카타 토리카와 다이진': [3.9, '구글 리뷰 1,172개'],
-  '우동 타이라': [4.4, '구글 리뷰 2,828개'],
-  '야타이 코킨짱': [4.3, '구글 리뷰 373개'],
-
-  '야키니쿠 토라지 텐진점': [4.9, '구글 리뷰 1,802개'],
-  '야키니쿠 얏짱 나카스점': [4.9, '구글 리뷰 1,208개'],
-  '니쿠덴 (NIKUDEN)': [4.8, '구글 리뷰 1,132개'],
-  '하카타 야키니쿠 우시노': [4.8, '구글 리뷰 586개'],
-  '와규 잇토 야키니쿠 보우야': [4.7, '구글 리뷰 4,219개'],
-  '야키니쿠 코코카라 나카스점': [4.7, '구글 리뷰 1,742개'],
-  '야키니쿠 규센닌': [4.7, '구글 리뷰 1,363개'],
-  '니쿠야 니쿠이치 하카타점': [4.5, '구글 리뷰 2,604개'],
-  '타이겐 본관': [4.6, '구글 리뷰 520개'],
-  '야키니쿠 스도우 하루요시': [4.4, '구글 리뷰 572개 · 타베로그 3.94'],
-};
-function ratingHtml(name: string): string {
-  const r = RATINGS[name];
+function ratingHtml(rest: Restaurant): string {
+  const r = rest.rating;
   if (!r) return '<div style="font-size:13px;color:var(--muted)">★ 평점 정보 준비 중</div>';
   const stars = '★'.repeat(Math.round(r[0])) + '☆'.repeat(5 - Math.round(r[0]));
   return `<div style="font-size:13px"><span style="color:#fbbf24">${stars}</span> <b>${r[0].toFixed(1)}</b> <span style="color:var(--muted)">“${r[1]}”</span></div>`;
@@ -892,10 +700,10 @@ function renderFood(): void {
     if (btn) toggleFav(btn.dataset.fav!);
   };
   const sorted = [...RESTAURANTS].sort((a, b) => {
-    if (effectiveSort === 'rating') return (RATINGS[b.name]?.[0] ?? 0) - (RATINGS[a.name]?.[0] ?? 0);
+    if (effectiveSort === 'rating') return (b.rating?.[0] ?? 0) - (a.rating?.[0] ?? 0);
     if (effectiveSort === 'near' && lodging) {
-      const da = FOOD_COORDS[a.name] ? haversineKm({ name: '', lat: lodging.lat, lng: lodging.lng, query: '' }, { name: '', lat: FOOD_COORDS[a.name][0], lng: FOOD_COORDS[a.name][1], query: '' }) : 999;
-      const db = FOOD_COORDS[b.name] ? haversineKm({ name: '', lat: lodging.lat, lng: lodging.lng, query: '' }, { name: '', lat: FOOD_COORDS[b.name][0], lng: FOOD_COORDS[b.name][1], query: '' }) : 999;
+      const da = a.coords ? distKm(a.coords[0], a.coords[1]) : 999;
+      const db = b.coords ? distKm(b.coords[0], b.coords[1]) : 999;
       return da - db;
     }
     return 0;
@@ -904,31 +712,26 @@ function renderFood(): void {
     .filter(r => activeGenre === '전체' || r.genre === activeGenre)
     .map(r => `
       <article class="card" data-food-card="${r.name}" style="padding:0;overflow:hidden">
-        <img src="${SHOP_IMAGES[r.name] || GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}" alt="${r.genre}" loading="lazy" style="width:100%;height:150px;object-fit:cover;display:block">
+        <img src="${r.image || GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}" alt="${r.genre}" loading="lazy" style="width:100%;height:150px;object-fit:cover;display:block">
         <div style="padding:14px;display:flex;flex-direction:column;gap:7px">
         <div class="row"><h3 style="flex:1">${r.name}</h3><button class="icon-btn fav-btn" data-fav="${r.name}" aria-label="찜하기" style="font-size:20px;color:${favRestaurants.includes(r.name) ? '#f472b6' : 'var(--muted)'}">${favRestaurants.includes(r.name) ? '♥' : '♡'}</button></div>
-        <div class="meta"><span class="tag">${r.genre}</span><span class="tag">${r.area}</span><span class="tag">${r.price}</span><span class="tag">${r.hours}</span>${FOOD_COORDS[r.name] ? lodgingDist(FOOD_COORDS[r.name][0], FOOD_COORDS[r.name][1]) : ''}</div>
-        ${ratingHtml(r.name)}
+        <div class="meta"><span class="tag">${r.genre}</span><span class="tag">${r.area}</span><span class="tag">${r.price}</span><span class="tag">${r.hours}</span>${r.coords ? lodgingDist(r.coords[0], r.coords[1]) : ''}</div>
+        ${ratingHtml(r)}
         <p class="desc">${r.desc}</p>
         ${r.wait ? `<div class="wait">⏱ ${r.wait}</div>` : ''}
-        ${MENU_IMAGES[r.name] ? `<figure style="margin:0"><img src="${MENU_IMAGES[r.name]}" alt="${r.name} 대표 메뉴" loading="lazy" style="width:100%;height:120px;object-fit:cover;border-radius:10px;display:block"><figcaption style="font-size:11px;color:var(--muted);margin-top:3px">대표 메뉴 실제 사진</figcaption></figure>` : ''}
-        ${MENUS[r.name] ? `<div style="font-size:13px;line-height:1.8">${MENUS[r.name].map(([m, p]) => `<div style="display:flex;justify-content:space-between"><span>${m}</span><b>${p}</b></div>`).join('')}</div>` : ''}
+        ${r.menuImage ? `<figure style="margin:0"><img src="${r.menuImage}" alt="${r.name} 대표 메뉴" loading="lazy" style="width:100%;height:120px;object-fit:cover;border-radius:10px;display:block"><figcaption style="font-size:11px;color:var(--muted);margin-top:3px">대표 메뉴 실제 사진</figcaption></figure>` : ''}
+        ${r.menu ? `<div style="font-size:13px;line-height:1.8">${r.menu.map(([m, p]) => `<div style="display:flex;justify-content:space-between"><span>${m}</span><b>${p}</b></div>`).join('')}</div>` : ''}
         <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.query)}">지도·리뷰 ↗</a> <a class="map" target="_blank" rel="noreferrer" href="https://tabelog.com/fukuoka/rstLst/?vs=1&sk=${encodeURIComponent(r.query)}">타베로그 리뷰 ↗</a>
         </div>
       </article>`).join('');
 }
-renderFood();
 
 // ---- 맛집 지도 ----
 
 function initFoodMap(): void {
-  if (typeof L === 'undefined' || foodMap) return;
-  const el = document.getElementById('foodMap');
-  if (!el) return;
-  foodMap = L.map('foodMap').setView([33.590, 130.408], 13);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenStreetMap contributors', maxZoom: 18,
-  }).addTo(foodMap);
+  if (foodMap) return;
+  foodMap = createMap('foodMap', [33.590, 130.408], 13);
+  if (!foodMap) return;
   renderFoodMarkers();
   addAirportMarker(foodMap);
 }
@@ -938,11 +741,11 @@ function renderFoodMarkers(): void {
   foodMarkerByName = {};
   foodMarkers = RESTAURANTS
     .filter(r => activeGenre === '전체' || r.genre === activeGenre)
-    .filter(r => FOOD_COORDS[r.name])
+    .filter(r => r.coords)
     .map(r => {
       const isFav = favRestaurants.includes(r.name);
       const icon = isFav ? L.divIcon({ className: '', html: '<div style="background:#ec4899;color:#fff;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:15px;border:2px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.5)">♥</div>', iconSize: [30, 30] }) : undefined;
-      const m = L.marker(FOOD_COORDS[r.name], icon ? { icon } : {}).addTo(foodMap)
+      const m = L.marker(r.coords!, icon ? { icon } : {}).addTo(foodMap)
         .bindPopup(`<b>${r.name}</b>${isFav ? ' ♥ 갈 예정' : ''}<br>${r.genre} · ${r.area} · ${r.price}<br>${r.hours}`);
       foodMarkerByName[r.name] = m;
       return m;
@@ -952,13 +755,9 @@ function renderFoodMarkers(): void {
 // ---- 교통 지도 ----
 
 function initTransportMap(): void {
-  if (typeof L === 'undefined' || transportMap) return;
-  const el = document.getElementById('transportMap');
-  if (!el) return;
-  transportMap = L.map('transportMap').setView([33.75, 130.65], 8);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenStreetMap contributors', maxZoom: 18,
-  }).addTo(transportMap);
+  if (transportMap) return;
+  transportMap = createMap('transportMap', [33.75, 130.65], 8);
+  if (!transportMap) return;
   STATIONS.forEach(st => {
     L.marker([st.lat, st.lng], { icon: L.divIcon({ className: '', html: '<div style="background:#38bdf8;color:#04263b;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;border:2px solid #fff">역</div>', iconSize: [22, 22] }) })
       .addTo(transportMap).bindPopup(`<b>${st.name}</b>`);
@@ -984,15 +783,14 @@ function drawTransportRoute(): void {
   transportMap.fitBounds(transportLine.getBounds(), { padding: [40, 40] });
 }
 
-// ---- 식당 메뉴·이미지 ----
-
-// ---- 식당 실제 사진 ----
-
 // ---- 숙소 위치 ----
 
+function distKm(lat: number, lng: number): number {
+  return lodging ? haversineKm({ name: '', lat: lodging.lat, lng: lodging.lng, query: '' }, { name: '', lat, lng, query: '' }) : 999;
+}
 function lodgingDist(lat: number, lng: number): string {
   if (!lodging) return '';
-  const km = haversineKm({ name: '', lat: lodging.lat, lng: lodging.lng, query: '' }, { name: '', lat, lng, query: '' });
+  const km = distKm(lat, lng);
   const walk = Math.round(km * 13);
   return `<span class="tag" style="color:var(--good);border-color:var(--good)">숙소에서 ${km < 1 ? Math.round(km * 1000) + 'm' : km.toFixed(1) + 'km'} · 도보 약 ${walk}분</span>`;
 }
@@ -1028,10 +826,6 @@ document.getElementById('lodgingHereBtn')?.addEventListener('click', () => {
     () => toast('위치 권한이 필요해요.')
   );
 });
-if (lodging) {
-  const el = document.getElementById('lodgingStatus');
-  if (el) el.innerHTML = `저장됨: <b style="color:var(--text)">${lodging.name}</b> — 맛집·장소 카드에 거리가 표시돼요.`;
-}
 
 // ---- 식당 찜하기 ----
 
@@ -1045,10 +839,14 @@ function renderFavList(): void {
   el.innerHTML = `<div class="info-card"><h3>갈 식당 리스트 (${favRestaurants.length}곳)</h3>` +
     favRestaurants.map(name => {
       const r = RESTAURANTS.find(x => x.name === name);
-      const dist = r && FOOD_COORDS[name] ? lodgingDist(FOOD_COORDS[name][0], FOOD_COORDS[name][1]) : '';
+      const dist = r?.coords ? lodgingDist(r.coords[0], r.coords[1]) : '';
       return `<div class="row" style="padding:6px 0"><span style="flex:1"><b>${name}</b> <span style="color:var(--muted)">${r ? r.genre + ' · ' + r.area : ''}</span> ${dist}</span><button class="icon-btn" data-unfav="${name}" aria-label="찜 해제">✕</button></div>`;
     }).join('') + '</div>';
   el.querySelectorAll<HTMLElement>('[data-unfav]').forEach(b => b.onclick = () => toggleFav(b.dataset.unfav!));
+}
+// 구버전 찜 이름 마이그레이션 (바쿠로 지점 구분)
+function normalizeFavNames(names: string[]): string[] {
+  return [...new Set(names.map(n => n === '야키니쿠 바쿠로' ? '야키니쿠 바쿠로 하카타점' : n))];
 }
 function toggleFav(name: string): void {
   if (favRestaurants.includes(name)) favRestaurants = favRestaurants.filter(n => n !== name);
@@ -1058,7 +856,6 @@ function toggleFav(name: string): void {
   renderFavList();
   renderFoodMarkers();
 }
-renderFavList();
 
 // ---- 호텔 목록 (OpenStreetMap Overpass, 실제 위치 기반) ----
 async function loadHotels(): Promise<void> {
@@ -1095,7 +892,6 @@ async function loadHotels(): Promise<void> {
     el.innerHTML = '<div style="color:var(--muted);font-size:13px">호텔 목록을 불러오지 못했어요.</div>';
   }
 }
-loadHotels();
 
 // ---- 카드 호버 시 지도 핀 강조 ----
 const RED_PIN = () => L.divIcon({ className: '', html: '<div style="background:#ef4444;color:#fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);width:28px;height:28px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.5)"><span style="transform:rotate(45deg);font-size:13px">★</span></div>', iconSize: [28, 28], iconAnchor: [14, 28] });
@@ -1131,13 +927,9 @@ document.getElementById('foodList')?.addEventListener('mouseout', (e: Event) => 
 let convMap: any = null;
 let convMapMarkers: any[] = [];
 function initConvMap(): void {
-  if (typeof L === 'undefined' || convMap) return;
-  const el = document.getElementById('convMap');
-  if (!el) return;
-  convMap = L.map('convMap').setView([33.590, 130.420], 14);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenStreetMap contributors', maxZoom: 18,
-  }).addTo(convMap);
+  if (convMap) return;
+  convMap = createMap('convMap', [33.590, 130.420], 14);
+  if (!convMap) return;
 }
 function drawConvMarkers(items: any[], centerLat: number, centerLng: number): void {
   initConvMap();
@@ -1184,17 +976,6 @@ document.getElementById('catalog')?.addEventListener('click', (e: Event) => {
 });
 
 // ---- UX: 탭 상태 기억 + 맨 위로 ----
-const savedTab = cacheGet<string>('activeTab');
-if (savedTab) document.querySelector<HTMLElement>(`[data-tab="${savedTab}"]`)?.click();
-document.querySelectorAll<HTMLElement>('#mainNav .chip').forEach(c => {
-  c.addEventListener('click', () => cacheSet('activeTab', c.dataset.tab || 'places', 90 * 24 * 60 * 60 * 1000));
-});
-const topBtn = document.createElement('button');
-topBtn.textContent = '↑ 맨 위';
-topBtn.style.cssText = 'position:fixed;right:18px;bottom:92px;z-index:60;padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(15,23,42,.92);color:var(--text);cursor:pointer;display:none';
-topBtn.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
-document.body.appendChild(topBtn);
-window.addEventListener('scroll', () => { topBtn.style.display = window.scrollY > 600 ? 'block' : 'none'; });
 
 // ---- 공항 기준점 마커 ----
 function airportIcon(): any {
@@ -1219,7 +1000,6 @@ function drawLodgingMarkers(): void {
       .bindPopup(`<b>내 숙소</b><br>${lodging!.name}`));
   });
 }
-drawLodgingMarkers();
 
 // ---- 기념품 탭 ----
 const SOUVENIRS = [
@@ -1282,7 +1062,6 @@ document.getElementById('souvenirList')?.addEventListener('click', (e: Event) =>
   cacheSet('favSouvenirs', favSouvenirs, 90 * 24 * 60 * 60 * 1000);
   renderSouvenirs();
 });
-renderSouvenirs();
 
 // ---- 실시간 평점 (Cloudflare Worker) ----
 async function loadLiveRatings(): Promise<void> {
@@ -1292,13 +1071,12 @@ async function loadLiveRatings(): Promise<void> {
       const res = await fetch(`${RATINGS_WORKER}?q=${encodeURIComponent(r.query)}`);
       const d = await res.json();
       if (d.rating) {
-        RATINGS[r.name] = [d.rating, d.reviews ? `구글 리뷰 ${d.reviews}개` : '구글 평점'];
+        r.rating = [d.rating, d.reviews ? `구글 리뷰 ${d.reviews}개` : '구글 평점'];
         renderFood();
       }
     } catch { /* 정적 값 유지 */ }
   }
 }
-loadLiveRatings();
 
 // ---- 열차 운행 정보 (Worker) ----
 async function loadTrainStatus(): Promise<void> {
@@ -1312,7 +1090,6 @@ async function loadTrainStatus(): Promise<void> {
       : '<div class="info-card" style="border-color:#34d399">✓ JR 큐슈 운행 정보에 큰 지연 공지가 없어요.</div>';
   } catch { el.innerHTML = ''; }
 }
-loadTrainStatus();
 
 // ---- 공유 링크 (숙소·찜 합치기) ----
 function shareLink(params: Record<string, string>): string {
@@ -1339,7 +1116,7 @@ function importFromUrl(): void {
   if (fav) {
     const names = decodeURIComponent(fav).split('|').filter(Boolean);
     const before = favRestaurants.length;
-    favRestaurants = [...new Set([...favRestaurants, ...names])];
+    favRestaurants = normalizeFavNames([...favRestaurants, ...names]);
     if (favRestaurants.length !== before) {
       cacheSet('favRestaurants', favRestaurants, 90 * 24 * 60 * 60 * 1000);
       renderFood(); renderFavList(); renderFoodMarkers(); changed = true;
@@ -1364,7 +1141,6 @@ function importFromUrl(): void {
     history.replaceState(null, '', location.pathname);
   }
 }
-importFromUrl();
 document.getElementById('shareLodgingBtn')?.addEventListener('click', () => {
   if (!lodging) { toast('먼저 숙소를 저장해주세요.'); return; }
   copyShare(shareLink({ lodging: encodeURIComponent(JSON.stringify([lodging.name, lodging.lat, lodging.lng])) }));
@@ -1388,13 +1164,9 @@ const SOUVENIR_SPOTS: [string, number, number][] = [
 ];
 
 function initSouvenirMap(): void {
-  if (typeof L === 'undefined' || souvenirMap) return;
-  const el = document.getElementById('souvenirMap');
-  if (!el) return;
-  souvenirMap = L.map('souvenirMap').setView([33.590, 130.415], 13);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenStreetMap contributors', maxZoom: 18,
-  }).addTo(souvenirMap);
+  if (souvenirMap) return;
+  souvenirMap = createMap('souvenirMap', [33.590, 130.415], 13);
+  if (!souvenirMap) return;
   SOUVENIR_SPOTS.forEach(([name, lat, lng]) => {
     const icon = L.divIcon({ className: '', html: '<div style="background:#38bdf8;color:#fff;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:14px;border:2px solid #fff">🎁</div>', iconSize: [30, 30] });
     L.marker([lat, lng], { icon }).addTo(souvenirMap).bindPopup(`<b>${name}</b><br>기념품 쇼핑 스팟`);
@@ -1450,7 +1222,6 @@ function renderEvents(): void {
       <h3>${name}</h3><p>${desc}</p>
     </article>`).join('');
 }
-renderEvents();
 async function loadLiveEvents(): Promise<void> {
   try {
     const r = await fetch(`${RATINGS_WORKER}?type=events`);
@@ -1460,7 +1231,6 @@ async function loadLiveEvents(): Promise<void> {
     if (el) el.innerHTML += d.events.map((t: string) => `<article class="card"><div class="tags"><span class="tag">실시간</span></div><h3>${t}</h3><p>Fukuoka Now에서 가져온 행사 정보예요.</p></article>`).join('');
   } catch { /* 정적 목록 유지 */ }
 }
-loadLiveEvents();
 
 // ---- 예산 탭 ----
 interface BudgetItem { name: string; amount: number }
@@ -1490,4 +1260,79 @@ document.getElementById('budgetAddBtn')?.addEventListener('click', () => {
   (document.getElementById('budgetAmount') as HTMLInputElement).value = '';
   renderBudget();
 });
-renderBudget();
+
+// ---- 초기화 ----
+// 모든 데이터·함수 선언이 끝난 뒤 여기서 한 번에 실행해요.
+// (선언보다 먼저 실행돼 카드가 안 뜨던 초기화 순서 버그 방지)
+function init(): void {
+  // 저장된 상태 복원
+  lodging = cacheGet<Lodging>('lodging');
+  favRestaurants = normalizeFavNames(cacheGet<string[]>('favRestaurants') || []);
+  favPlaces = cacheGet<string[]>('favPlaces') || [];
+  loadPlan();
+
+  // 첫 렌더
+  renderFilters();
+  renderCatalog();
+  renderPlanner();
+  initMap();
+  initTransport();
+  initTabs();
+  renderFood();
+  renderFavList();
+  renderChecklist();
+  renderPhrases();
+  renderSouvenirs();
+  renderEvents();
+  renderBudget();
+  drawLodgingMarkers();
+
+  if (lodging) {
+    const el = document.getElementById('lodgingStatus');
+    if (el) el.innerHTML = `저장됨: <b style="color:var(--text)">${lodging.name}</b> — 맛집·장소 카드에 거리가 표시돼요.`;
+  }
+
+  // 저장된 토글·선택 복원
+  if (cacheGet<boolean>('conv')) {
+    const toggle = document.getElementById('convToggle') as HTMLInputElement | null;
+    if (toggle) { toggle.checked = true; setTimeout(loadConvenience, 800); }
+  }
+  const savedConvArea = cacheGet<string>('convArea');
+  if (savedConvArea) {
+    const sel = document.getElementById('convArea') as HTMLSelectElement | null;
+    if (sel) sel.value = savedConvArea;
+  }
+  if (cacheGet<boolean>('routeLine')) {
+    const t = document.getElementById('routeLineToggle') as HTMLInputElement | null;
+    if (t) { t.checked = true; setTimeout(drawRouteLines, 800); }
+  }
+
+  // 탭 상태 기억 + 맨 위로 버튼
+  document.querySelectorAll<HTMLElement>('#mainNav .chip').forEach(c => {
+    c.addEventListener('click', () => cacheSet('activeTab', c.dataset.tab || 'places', 90 * 24 * 60 * 60 * 1000));
+  });
+  const savedTab = cacheGet<string>('activeTab');
+  if (savedTab) document.querySelector<HTMLElement>(`[data-tab="${savedTab}"]`)?.click();
+  const topBtn = document.createElement('button');
+  topBtn.textContent = '↑ 맨 위';
+  topBtn.style.cssText = 'position:fixed;right:18px;bottom:92px;z-index:60;padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(15,23,42,.92);color:var(--text);cursor:pointer;display:none';
+  topBtn.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+  document.body.appendChild(topBtn);
+  window.addEventListener('scroll', () => { topBtn.style.display = window.scrollY > 600 ? 'block' : 'none'; });
+
+  // PWA 오프라인
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  // 실시간 데이터 (실패해도 정적 값 유지)
+  loadRealtime();
+  loadLiveRatings();
+  loadTrainStatus();
+  loadLiveEvents();
+  loadHotels();
+
+  // 공유 링크로 들어온 숙소·찜 합치기
+  importFromUrl();
+}
+init();
