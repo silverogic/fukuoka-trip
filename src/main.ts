@@ -567,6 +567,54 @@ const RESTAURANTS: Restaurant[] = [
 ];
 const FOOD_GENRES = ['전체', ...new Set(RESTAURANTS.map(r => r.genre))];
 let activeGenre = '전체';
+const GENRE_IMAGES: Record<string, string> = {
+  '라멘': 'https://images.unsplash.com/photo-1557872943-16a5ac26437e?w=800&q=80&auto=format&fit=crop',
+  '전골': 'https://images.unsplash.com/photo-1547592180-85f173990554?w=800&q=80&auto=format&fit=crop',
+  '스시': 'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?w=800&q=80&auto=format&fit=crop',
+  '장어': 'https://images.unsplash.com/photo-1611143669185-af224c5e3252?w=800&q=80&auto=format&fit=crop',
+  '튀김': 'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=800&q=80&auto=format&fit=crop',
+  '고기': 'https://images.unsplash.com/photo-1544025162-d76694265947?w=800&q=80&auto=format&fit=crop',
+  '야타이': 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&q=80&auto=format&fit=crop',
+  '명란': 'https://images.unsplash.com/photo-1512058564366-18510be2db19?w=800&q=80&auto=format&fit=crop',
+  '교자': 'https://images.unsplash.com/photo-1496116218417-1a781b1c416c?w=800&q=80&auto=format&fit=crop',
+  '카페': 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=800&q=80&auto=format&fit=crop',
+};
+const MENUS: Record<string, [string, string][]> = {
+  '이치란 본점': [['돈코츠 라멘', '¥980'], ['추가 면 (카에다마)', '¥210'], ['반숙 계란', '¥140']],
+  '신신 라멘 하카타역점': [['하카타 신신 라멘', '¥820'], ['교자 8개', '¥590'], ['볶음밥', '¥750']],
+  '잇푸도 다이묘 본점': [['시로마루 모토아지', '¥850'], ['아카마루 신아지', '¥900']],
+  '모츠나베 오오야마': [['모츠나베 된장 (1인)', '¥1,680'], ['말고기 사시미', '¥1,480'], ['마무리 짬뽕면', '¥330']],
+  '모츠나베 야마나카': [['모츠나베 간장 (1인)', '¥1,760'], ['명란 계란말이', '¥780']],
+  '미즈타키 하나미도리': [['미즈타키 코스', '¥3,850'], ['닭 가라아게', '¥880']],
+  '효탄스시': [['모듬 스시', '¥2,200'], ['연어 3종', '¥660'], ['성게 군함', '¥880']],
+  '스시 사카바 사시스': [['참치 3종', '¥990'], ['새우 7종', '¥1,290']],
+  '우나기 요시즈카': [['장어덮밥 (우나쥬)', '¥4,400'], ['장어 계란말이', '¥1,100']],
+  '텐푸라 히라오': [['텐푸라 정식', '¥1,050'], ['새우 텐푸라 추가', '¥260']],
+  '야키니쿠 바쿠로': [['와규 모듬', '¥5,500'], ['특상 갈비', '¥2,480']],
+  '나카스 야타이': [['라멘', '¥800'], ['꼬치 모듬', '¥1,200'], ['교자', '¥600']],
+  '멘타이쥬': [['명란 덮밥 세트', '¥2,618'], ['명란 츠케멘', '¥1,980']],
+  '하카타 교자 무로': [['한입 교자 10개', '¥660'], ['생맥주', '¥550']],
+  '카페 델 솔': [['팬케이크', '¥1,320'], ['카페라테', '¥660']],
+  'REC 커피': [['핸드드립 커피', '¥660'], ['카페라테', '¥605']],
+};
+const SHOP_IMAGES: Record<string, string> = {
+  '이치란 본점': 'https://cdn.japan-travel-note.com/images/00280/01.jpg',
+  '신신 라멘 하카타역점': 'https://ramenblog.info/wp-content/uploads/2022/05/bb366cad8e9a7ea11832160f3daa4795-18.jpg',
+  '잇푸도 다이묘 본점': 'https://prod-staynavi-direct-image.s3.amazonaws.com/ct/gi/ChIJp4jr2YWRQTURlukDn-hRPMc/ChIJp4jr2YWRQTURlukDn-hRPMc_05.jpg',
+  '모츠나베 오오야마': 'https://tblg.k-img.com/restaurant/images/Rvw/106473/320x320_square_106473582.jpg',
+  '모츠나베 야마나카': 'https://www.crossroadfukuoka.jp/storage/special_feature_paragraphs/9389/responsive_images/WVO3yBdYuRrr2EWjilrAdDxWo29YYbf0UdYYvzo9__1714_1143.jpg',
+  '미즈타키 하나미도리': 'https://ubusunasanami.com/wp-content/uploads/2025/05/%E6%B0%B4%E7%82%8A%E3%81%8D_01-1024x683.jpg',
+  '효탄스시': 'https://tenjinsite.jp/img_common/fukae/hyotan/01.jpg',
+  '스시 사카바 사시스': 'https://arne.media/uploads/2022/01/sashisu.jpg',
+  '우나기 요시즈카': 'https://stat.ameba.jp/user_images/20210626/09/922taro/ab/a1/j/o1078144014963062227.jpg?caw=800',
+  '텐푸라 히라오': 'https://1goten.jp/wp-content/uploads/DSC02824.jpg',
+  '야키니쿠 바쿠로': 'https://rimage.gnst.jp/rest/img/fsgv5ke80000/s_0n5q.jpg?t=1785818905',
+  '나카스 야타이': 'https://tabihime.com/media/2026/07/nakasu-yatai-960x640.webp',
+  '멘타이쥬': 'https://img.tabiiro.jp/plans.tabiiro.jp/plans/images/spots/1648610130-53.spot_01_021548829534%402x.jpg',
+  '하카타 교자 무로': 'https://www.gurumy.info/wp-content/uploads/2019/03/ceb432b0ea25090e3093bb8eb53ffbee.jpg',
+  '카페 델 솔': 'https://www.nishitetsu.jp/nishitetsu_news/wp-content/uploads/2026/02/2_sol.jpg',
+  'REC 커피': 'https://rec-coffee.com/cdn/shop/files/DSC05014_7620e4c6-2bfa-4f0e-b2ba-cd1c0a0113cd.jpg',
+};
 function renderFood(): void {
   const filters = document.getElementById('foodFilters');
   const list = document.getElementById('foodList');
@@ -658,53 +706,5 @@ function drawTransportRoute(): void {
 }
 
 // ---- 식당 메뉴·이미지 ----
-const GENRE_IMAGES: Record<string, string> = {
-  '라멘': 'https://images.unsplash.com/photo-1557872943-16a5ac26437e?w=800&q=80&auto=format&fit=crop',
-  '전골': 'https://images.unsplash.com/photo-1547592180-85f173990554?w=800&q=80&auto=format&fit=crop',
-  '스시': 'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?w=800&q=80&auto=format&fit=crop',
-  '장어': 'https://images.unsplash.com/photo-1611143669185-af224c5e3252?w=800&q=80&auto=format&fit=crop',
-  '튀김': 'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=800&q=80&auto=format&fit=crop',
-  '고기': 'https://images.unsplash.com/photo-1544025162-d76694265947?w=800&q=80&auto=format&fit=crop',
-  '야타이': 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&q=80&auto=format&fit=crop',
-  '명란': 'https://images.unsplash.com/photo-1512058564366-18510be2db19?w=800&q=80&auto=format&fit=crop',
-  '교자': 'https://images.unsplash.com/photo-1496116218417-1a781b1c416c?w=800&q=80&auto=format&fit=crop',
-  '카페': 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=800&q=80&auto=format&fit=crop',
-};
-const MENUS: Record<string, [string, string][]> = {
-  '이치란 본점': [['돈코츠 라멘', '¥980'], ['추가 면 (카에다마)', '¥210'], ['반숙 계란', '¥140']],
-  '신신 라멘 하카타역점': [['하카타 신신 라멘', '¥820'], ['교자 8개', '¥590'], ['볶음밥', '¥750']],
-  '잇푸도 다이묘 본점': [['시로마루 모토아지', '¥850'], ['아카마루 신아지', '¥900']],
-  '모츠나베 오오야마': [['모츠나베 된장 (1인)', '¥1,680'], ['말고기 사시미', '¥1,480'], ['마무리 짬뽕면', '¥330']],
-  '모츠나베 야마나카': [['모츠나베 간장 (1인)', '¥1,760'], ['명란 계란말이', '¥780']],
-  '미즈타키 하나미도리': [['미즈타키 코스', '¥3,850'], ['닭 가라아게', '¥880']],
-  '효탄스시': [['모듬 스시', '¥2,200'], ['연어 3종', '¥660'], ['성게 군함', '¥880']],
-  '스시 사카바 사시스': [['참치 3종', '¥990'], ['새우 7종', '¥1,290']],
-  '우나기 요시즈카': [['장어덮밥 (우나쥬)', '¥4,400'], ['장어 계란말이', '¥1,100']],
-  '텐푸라 히라오': [['텐푸라 정식', '¥1,050'], ['새우 텐푸라 추가', '¥260']],
-  '야키니쿠 바쿠로': [['와규 모듬', '¥5,500'], ['특상 갈비', '¥2,480']],
-  '나카스 야타이': [['라멘', '¥800'], ['꼬치 모듬', '¥1,200'], ['교자', '¥600']],
-  '멘타이쥬': [['명란 덮밥 세트', '¥2,618'], ['명란 츠케멘', '¥1,980']],
-  '하카타 교자 무로': [['한입 교자 10개', '¥660'], ['생맥주', '¥550']],
-  '카페 델 솔': [['팬케이크', '¥1,320'], ['카페라테', '¥660']],
-  'REC 커피': [['핸드드립 커피', '¥660'], ['카페라테', '¥605']],
-};
 
 // ---- 식당 실제 사진 ----
-const SHOP_IMAGES: Record<string, string> = {
-  '이치란 본점': 'https://cdn.japan-travel-note.com/images/00280/01.jpg',
-  '신신 라멘 하카타역점': 'https://ramenblog.info/wp-content/uploads/2022/05/bb366cad8e9a7ea11832160f3daa4795-18.jpg',
-  '잇푸도 다이묘 본점': 'https://prod-staynavi-direct-image.s3.amazonaws.com/ct/gi/ChIJp4jr2YWRQTURlukDn-hRPMc/ChIJp4jr2YWRQTURlukDn-hRPMc_05.jpg',
-  '모츠나베 오오야마': 'https://tblg.k-img.com/restaurant/images/Rvw/106473/320x320_square_106473582.jpg',
-  '모츠나베 야마나카': 'https://www.crossroadfukuoka.jp/storage/special_feature_paragraphs/9389/responsive_images/WVO3yBdYuRrr2EWjilrAdDxWo29YYbf0UdYYvzo9__1714_1143.jpg',
-  '미즈타키 하나미도리': 'https://ubusunasanami.com/wp-content/uploads/2025/05/%E6%B0%B4%E7%82%8A%E3%81%8D_01-1024x683.jpg',
-  '효탄스시': 'https://tenjinsite.jp/img_common/fukae/hyotan/01.jpg',
-  '스시 사카바 사시스': 'https://arne.media/uploads/2022/01/sashisu.jpg',
-  '우나기 요시즈카': 'https://stat.ameba.jp/user_images/20210626/09/922taro/ab/a1/j/o1078144014963062227.jpg?caw=800',
-  '텐푸라 히라오': 'https://1goten.jp/wp-content/uploads/DSC02824.jpg',
-  '야키니쿠 바쿠로': 'https://rimage.gnst.jp/rest/img/fsgv5ke80000/s_0n5q.jpg?t=1785818905',
-  '나카스 야타이': 'https://tabihime.com/media/2026/07/nakasu-yatai-960x640.webp',
-  '멘타이쥬': 'https://img.tabiiro.jp/plans.tabiiro.jp/plans/images/spots/1648610130-53.spot_01_021548829534%402x.jpg',
-  '하카타 교자 무로': 'https://www.gurumy.info/wp-content/uploads/2019/03/ceb432b0ea25090e3093bb8eb53ffbee.jpg',
-  '카페 델 솔': 'https://www.nishitetsu.jp/nishitetsu_news/wp-content/uploads/2026/02/2_sol.jpg',
-  'REC 커피': 'https://rec-coffee.com/cdn/shop/files/DSC05014_7620e4c6-2bfa-4f0e-b2ba-cd1c0a0113cd.jpg',
-};
