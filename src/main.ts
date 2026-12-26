@@ -69,6 +69,7 @@ const FOOD_TIPS: Record<string, { wait: string; reserve?: string }> = {
   'kumamoto-ramen': { wait: '점심 웨이팅 10~20분 수준.' },
 };
 const DAY_COLORS = ['#6366f1', '#38bdf8', '#34d399', '#fbbf24'];
+let jpyRate = 0;
 const CATS = ['전체','관광','맛집','카페','쇼핑','근교'];
 const DAYS = 4;
 let activeCat = '전체';
@@ -199,6 +200,8 @@ async function loadRealtime(){
     const r = await fetch('https://open.er-api.com/v6/latest/JPY');
     const d = await r.json();
     const krw100 = d.rates.KRW * 100;
+    jpyRate = d.rates.KRW;
+    cacheSet('jpyRate', jpyRate, 60 * 60 * 1000);
     const fxHtml = `100엔 = <b>${krw100.toLocaleString(undefined,{maximumFractionDigits:1})}원</b><br>1,000엔 = ${Math.round(d.rates.KRW*1000).toLocaleString()}원 · 10,000엔 = ${Math.round(d.rates.KRW*10000).toLocaleString()}원<br><small style="color:var(--muted)">기준 ${d.time_last_update_utc}</small>`;
     document.getElementById('fx')!.innerHTML = fxHtml;
     cacheSet('fx', fxHtml, 60 * 60 * 1000);
@@ -484,4 +487,51 @@ if (cacheGet<boolean>('routeLine')) {
 // ---- PWA 오프라인 ----
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+// ---- 환율 계산기 ----
+document.getElementById('jpyInput')?.addEventListener('input', (e: Event) => {
+  const v = Number((e.target as HTMLInputElement).value);
+  const out = document.getElementById('jpyResult')!;
+  if (!v) { out.textContent = ''; return; }
+  const rate = jpyRate || cacheGet<number>('jpyRate') || 0;
+  out.textContent = rate ? `¥${v.toLocaleString()} ≈ ${Math.round(v * rate).toLocaleString()}원` : '환율을 불러오는 중이에요.';
+});
+
+// ---- 체크리스트 ----
+const CHECK_ITEMS = ['여권', 'Visit Japan Web QR 캡처', 'eSIM 설치·활성화', '항공권 온라인 체크인', '호텔 예약 확인서', '여행자 보험', '보조배터리·충전기', '엔화 현금 (야타이·소규모 식당용)', 'IC카드 또는 교통카드', '상비약', '우산·방풍 겉옷'];
+function renderChecklist(): void {
+  const saved = cacheGet<boolean[]>('checklist') || [];
+  const el = document.getElementById('checklist');
+  if (!el) return;
+  el.innerHTML = CHECK_ITEMS.map((item, i) => `
+    <label style="display:flex;gap:10px;align-items:center;padding:7px 0;cursor:pointer;${saved[i] ? 'opacity:.55;text-decoration:line-through' : ''}">
+      <input type="checkbox" data-check="${i}" ${saved[i] ? 'checked' : ''}> ${item}
+    </label>`).join('');
+  el.querySelectorAll<HTMLInputElement>('[data-check]').forEach(cb => cb.addEventListener('change', () => {
+    const state = cacheGet<boolean[]>('checklist') || [];
+    state[Number(cb.dataset.check)] = cb.checked;
+    cacheSet('checklist', state, 90 * 24 * 60 * 60 * 1000);
+    renderChecklist();
+  }));
+}
+renderChecklist();
+
+// ---- 일본어 한마디 ----
+const PHRASES: [string, string, string][] = [
+  ['주문할게요', '注文をお願いします', '추-몬오 오네가이시마스'],
+  ['이걸로 주세요', 'これをください', '코레오 쿠다사이'],
+  ['계산해주세요', 'お会計をお願いします', '오카이케-오 오네가이시마스'],
+  ['카드 돼요?', 'カードは使えますか', '카-도와 츠카에마스카'],
+  ['화장실 어디예요?', 'トイレはどこですか', '토이레와 도코데스카'],
+  ['여기 어떻게 가요?', 'ここへはどう行きますか', '코코에와 도- 이키마스카'],
+  ['예약했어요', '予約しています', '요야쿠 시테이마스'],
+  ['두 명이에요', '2人です', '후타리데스'],
+  ['감사합니다', 'ありがとうございます', '아리가토- 고자이마스'],
+  ['죄송합니다 / 실례합니다', 'すみません', '스미마센'],
+];
+const phrasesEl = document.getElementById('phrases');
+if (phrasesEl) {
+  phrasesEl.innerHTML = PHRASES.map(([ko, ja, pron]) => `
+    <div class="info-card"><b style="color:var(--text)">${ko}</b><br><span style="font-size:16px">${ja}</span><br><span style="color:var(--muted)">${pron}</span></div>`).join('');
 }

@@ -112,7 +112,9 @@
 <section class="info" style="padding-top:18px">
   <div class="info-grid" id="realtime">
     <div class="info-card"><h3>실시간 날씨</h3><div id="weather">불러오는 중…</div></div>
-    <div class="info-card"><h3>실시간 환율</h3><div id="fx">불러오는 중…</div></div>
+    <div class="info-card"><h3>실시간 환율 · 계산기</h3><div id="fx">불러오는 중…</div>
+      <div class="row" style="margin-top:10px"><input id="jpyInput" type="number" inputmode="numeric" placeholder="엔 입력 (예: 10000)" style="flex:1;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0d1626;color:var(--text)"></div>
+      <div id="jpyResult" style="margin-top:8px;font-weight:700"></div></div>
     <div class="info-card"><h3>운행 정보 (공식)</h3>
       <a class="map" target="_blank" rel="noreferrer" href="https://www.jrkyushu.co.jp/trains/info/">JR 큐슈 운행정보 ↗</a><br>
       <a class="map" target="_blank" rel="noreferrer" href="https://www.nishitetsu.jp/train/status/">니시테츠 전철 운행정보 ↗</a><br>
@@ -157,6 +159,15 @@
 
 </div>
 
+
+<section class="info">
+  <h2 style="font-size:18px">여행 체크리스트</h2>
+  <div class="info-card" id="checklist"></div>
+</section>
+<section class="info">
+  <h2 style="font-size:18px">일본어 한마디</h2>
+  <div class="info-grid" id="phrases"></div>
+</section>
 <div id="tab-conv" hidden>
 <section class="info" style="padding-top:18px">
   <h2 style="font-size:18px">편의점 찾기</h2>
@@ -179,7 +190,7 @@
 </div>
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
-<script type="module" src="./main.js?v=20261226-10"></script>
+<script type="module" src="./main.js?v=20261226-11"></script>
 <div id="toast" role="status"></div>
 </body>
 </html>
