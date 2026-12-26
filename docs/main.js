@@ -51,6 +51,11 @@ const FOOD_TIPS = {
 };
 const DAY_COLORS = ['#6366f1', '#38bdf8', '#34d399', '#fbbf24'];
 let jpyRate = 0;
+let foodMap = null;
+let foodMarkers = [];
+let transportMap = null;
+let transportLine = null;
+let transportMarkers = [];
 const CATS = ['전체', '관광', '맛집', '카페', '쇼핑', '근교'];
 const DAYS = 4;
 let activeCat = '전체';
@@ -638,8 +643,6 @@ const FOOD_COORDS = {
     '멘타이쥬': [33.595, 130.403], '하카타 교자 무로': [33.589, 130.419],
     '카페 델 솔': [33.588, 130.396], 'REC 커피': [33.590, 130.400],
 };
-let foodMap = null;
-let foodMarkers = [];
 function initFoodMap() {
     if (typeof L === 'undefined' || foodMap)
         return;
@@ -663,9 +666,6 @@ function renderFoodMarkers() {
         .bindPopup(`<b>${r.name}</b><br>${r.genre} · ${r.area} · ${r.price}<br>${r.hours}`));
 }
 // ---- 교통 지도 ----
-let transportMap = null;
-let transportLine = null;
-let transportMarkers = [];
 function initTransportMap() {
     if (typeof L === 'undefined' || transportMap)
         return;
