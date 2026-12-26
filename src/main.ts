@@ -405,7 +405,7 @@ async function loadConvenience(): Promise<void> {
     const d = await r.json();
     convMarkers = (d.elements || []).map((el: any) => {
       const b = convBrand(el.tags?.name || '', el.tags?.brand || '');
-      const icon = L.divIcon({ className: '', html: `<div style="background:${b.bg};color:${b.fg};border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;border:2px solid #fff">${b.label[0]}</div>`, iconSize: [24, 24] });
+      const icon = convLogoIcon(b.label);
       return L.marker([el.lat, el.lon], { icon }).addTo(map)
         .bindPopup(`<b>${b.label}</b> ${el.tags?.name || ''}${el.tags?.['opening_hours'] ? '<br>' + el.tags['opening_hours'] : ''}`);
     });
@@ -975,10 +975,23 @@ function drawConvMarkers(items: any[], centerLat: number, centerLng: number): vo
   convMapMarkers.forEach(m => m.remove());
   convMapMarkers = items.map((it: any) => {
     const b = convBrand(it.name, it.brand);
-    const icon = L.divIcon({ className: '', html: `<div style="background:${b.bg};color:${b.fg};border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;border:2px solid #fff">${b.label[0]}</div>`, iconSize: [24, 24] });
+    const icon = convLogoIcon(b.label);
     return L.marker([it.lat, it.lng], { icon }).addTo(convMap)
       .bindPopup(`<b>${b.label}</b> ${it.name}${it.hours ? '<br>' + it.hours : ''}`);
   });
   convMap.setView([centerLat, centerLng], 14);
   setTimeout(() => convMap.invalidateSize(), 50);
+}
+
+// ---- 편의점 로고 아이콘 ----
+function convLogoIcon(label: string): any {
+  const logos: Record<string, string> = {
+    '세븐일레븐': '<div style="background:#fff;border-radius:6px;width:30px;height:30px;display:flex;flex-direction:column;overflow:hidden;border:1px solid #ccc"><div style="background:#f26522;height:7px"></div><div style="color:#008060;font-weight:900;font-size:13px;text-align:center;line-height:16px">7</div><div style="background:#ed1c24;height:7px"></div></div>',
+    '로손': '<div style="background:#005bac;border-radius:6px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:16px;border:2px solid #fff">L</div>',
+    '패밀리마트': '<div style="background:#fff;border-radius:6px;width:30px;height:30px;display:flex;flex-direction:column;overflow:hidden;border:1px solid #ccc"><div style="background:#00a040;height:10px"></div><div style="background:#005bac;flex:1;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:11px">F</div></div>',
+    '미니스톱': '<div style="background:#ffcf00;border-radius:6px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;color:#333;font-weight:900;font-size:14px;border:2px solid #fff">M</div>',
+    '야마자키': '<div style="background:#d40000;border-radius:6px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:13px;border:2px solid #fff">Y</div>',
+  };
+  const html = logos[label] || '<div style="background:#34d399;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;color:#06281c;font-weight:800;font-size:11px;border:2px solid #fff">편</div>';
+  return L.divIcon({ className: '', html, iconSize: [30, 30], iconAnchor: [15, 15] });
 }
