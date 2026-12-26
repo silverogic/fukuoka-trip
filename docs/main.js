@@ -1157,6 +1157,11 @@ const SOUVENIRS = [
     { name: '하카타 오리 (직물) 소품', price: '¥1,000~5,000', where: '하카타 전통공예관', desc: '전통 직물 지갑·파우치.' },
     { name: '돈키호테 간식 모음', price: '¥100~1,000', where: '돈키호테 텐진·나카스', desc: '킷캣 말차, 포키 등 일본 과자.' },
     { name: '일본 약·생활용품', price: '¥500~3,000', where: '드럭스토어', desc: '동전파스, 휴족시간, 안약 등.' },
+    { name: '하카타 아마오우 딸기 모찌', price: '¥1,200~', where: '하카타역', desc: '생딸기 모찌. 당일 섭취 권장.' },
+    { name: '멘타이 마요네즈', price: '¥600~', where: '슈퍼·공항', desc: '명란 마요. 밥·빵에 활용.' },
+    { name: '큐슈 쇼추 미니병', price: '¥1,000~2,500', where: '공항 면세', desc: '고구마·보리 소주 선물용.' },
+    { name: '하카타 인형', price: '¥2,000~10,000', where: '하카타 전통공예관', desc: '전통 도자기 인형.' },
+    { name: '와사비·유자 과자', price: '¥400~800', where: '돈키호테', desc: '가볍게 나눠주기 좋은 과자.' },
 ];
 let favSouvenirs = cacheGet('favSouvenirs') || [];
 function renderSouvenirs() {
@@ -1299,6 +1304,14 @@ function importFromUrl() {
         renderMarkers();
         changed = true;
     }
+    const favS = p.get('favSouvenirs');
+    if (favS) {
+        const names = decodeURIComponent(favS).split('|').filter(Boolean);
+        favSouvenirs = [...new Set([...favSouvenirs, ...names])];
+        cacheSet('favSouvenirs', favSouvenirs, 90 * 24 * 60 * 60 * 1000);
+        renderSouvenirs();
+        changed = true;
+    }
     if (changed) {
         toast('공유받은 숙소·찜을 내 목록에 합쳤어요.');
         history.replaceState(null, '', location.pathname);
@@ -1313,12 +1326,42 @@ document.getElementById('shareLodgingBtn')?.addEventListener('click', () => {
     copyShare(shareLink({ lodging: encodeURIComponent(JSON.stringify([lodging.name, lodging.lat, lodging.lng])) }));
 });
 document.getElementById('shareFavBtn')?.addEventListener('click', () => {
-    if (!favRestaurants.length && !favPlaces.length) {
+    if (!favRestaurants.length && !favPlaces.length && !favSouvenirs.length) {
         toast('찜한 항목이 없어요.');
         return;
     }
     copyShare(shareLink({
         fav: encodeURIComponent(favRestaurants.join('|')),
         favPlaces: encodeURIComponent(favPlaces.join('|')),
+        favSouvenirs: encodeURIComponent(favSouvenirs.join('|')),
     }));
+});
+// ---- 기념품 지도·공유 ----
+const SOUVENIR_SPOTS = [
+    ['하카타역 기념품 거리', 33.590, 130.420],
+    ['후쿠오카공항 면세점', 33.586, 130.451],
+    ['돈키호테 텐진', 33.590, 130.397],
+    ['하카타 전통공예관', 33.592, 130.411],
+    ['캐널시티 하카타', 33.589, 130.410],
+];
+let souvenirMap = null;
+function initSouvenirMap() {
+    if (typeof L === 'undefined' || souvenirMap)
+        return;
+    const el = document.getElementById('souvenirMap');
+    if (!el)
+        return;
+    souvenirMap = L.map('souvenirMap').setView([33.590, 130.415], 13);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors', maxZoom: 18,
+    }).addTo(souvenirMap);
+    SOUVENIR_SPOTS.forEach(([name, lat, lng]) => {
+        const icon = L.divIcon({ className: '', html: '<div style="background:#38bdf8;color:#fff;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:14px;border:2px solid #fff">🎁</div>', iconSize: [30, 30] });
+        L.marker([lat, lng], { icon }).addTo(souvenirMap).bindPopup(`<b>${name}</b><br>기념품 쇼핑 스팟`);
+    });
+    addAirportMarker(souvenirMap);
+    drawLodgingMarkers();
+}
+document.querySelector('[data-tab="souvenir"]')?.addEventListener('click', () => {
+    setTimeout(() => { initSouvenirMap(); souvenirMap?.invalidateSize(); }, 50);
 });
