@@ -404,6 +404,8 @@ function initTabs() {
         const sv = document.getElementById('tab-souvenir');
         if (sv)
             sv.hidden = tab !== 'souvenir';
+        if (tab === 'souvenir')
+            setTimeout(() => { initSouvenirMap(); souvenirMap?.invalidateSize(); }, 60);
         buttons.forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
         cacheSet('tab', tab, 30 * 24 * 60 * 60 * 1000);
         if (tab === 'places' && map)
@@ -1147,10 +1149,10 @@ function drawLodgingMarkers() {
 drawLodgingMarkers();
 // ---- 기념품 탭 ----
 const SOUVENIRS = [
-    { name: '멘타이코 (명란젓)', price: '¥1,500~3,000', where: '하카타역·공항 면세', desc: '후쿠오카 대표 명물. 냉장 보관, 보냉백 추천.' },
-    { name: '하카타 토리몬', price: '¥1,080~ (6개)', where: '하카타역·공항', desc: '흰 앙금 만주. 선물용으로 무난.' },
-    { name: '멘베이', price: '¥540~', where: '하카타역·편의점', desc: '명란 센베이 과자. 가볍고 나눠주기 좋음.' },
-    { name: '이치란 라멘 밀키트', price: '¥2,000~ (5식)', where: '이치란 매장·돈키호테', desc: '집에서 만드는 돈코츠 라멘.' },
+    { name: '멘타이코 (명란젓)', price: '¥1,500~3,000', where: '하카타역·공항 면세', desc: '후쿠오카 대표 명물. 매운맛 단계 선택 가능, 냉장 보관이라 보냉백과 함께 구매 추천. 공항 면세점에서도 구매 가능.' },
+    { name: '하카타 토리몬', price: '¥1,080~ (6개)', where: '하카타역·공항', desc: '흰 앙금과 버터 풍미의 만주. 개별 포장이라 회사 선물로 좋고 상온 보관 가능.' },
+    { name: '멘베이', price: '¥540~', where: '하카타역·편의점', desc: '명란 맛 센베이 과자. 얇고 바삭해서 가볍고, 맛 종류가 다양함.' },
+    { name: '이치란 라멘 밀키트', price: '¥2,000~ (5식)', where: '이치란 매장·돈키호테', desc: '이치란 특제 소스 포함. 집에서 매장 맛 재현 가능, 2식·5식 구성.' },
     { name: '하카타 라멘 세트', price: '¥1,000~2,000', where: '공항·하카타역', desc: '다양한 가게 맛 비교 세트.' },
     { name: '유자 코스쇼', price: '¥500~800', where: '슈퍼·공항', desc: '유자 후추 양념. 고기·국물 요리에.' },
     { name: '아마오우 딸기 과자', price: '¥800~1,500', where: '하카타역·공항', desc: '후쿠오카산 아마오우 딸기 디저트.' },
