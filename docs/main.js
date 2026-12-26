@@ -30,6 +30,12 @@ const PLACES = [
     ['kanmon-tunnel', '칸몬 해저터널 도보 횡단', '관광', '시모노세키', 60, 0, '바다 밑을 걸어서 규슈(모지)까지 건너는 터널. 중간에 현 경계 표시가 있어요.', '関門トンネル人道', 33.961, 130.957],
     ['mojiko', '모지코 레트로 (기타큐슈)', '관광', '시모노세키', 150, 2000, '레트로 항구 마을. 야키카레와 바나나 디저트, 전망대가 유명해요.', '門司港レトロ', 33.944, 130.962],
     ['shimonoseki-ferry', '부관훼리 부산↔시모노세키', '근교', '시모노세키', 720, 90000, '밤 배로 이동하는 국제 페리. 연말연시 등 휴항 기간이 있으니 운항 일정을 확인하세요.', '下関港 国際ターミナル', 33.953, 130.925],
+    ['kumamoto-castle', '구마모토 성', '관광', '구마모토', 120, 800, '일본 3대 명성 중 하나. 지진 복원 후 천수각 내부 전시가 새로워졌어요.', '熊本城', 32.806, 130.706],
+    ['suizenji', '스이젠지 조주엔', '관광', '구마모토', 60, 400, '후지산 축소 조경을 담은 일본 정원. 말차와 함께 쉬기 좋아요.', '水前寺成趣園', 32.791, 130.734],
+    ['aso', '아소산 나카다케 화구', '근교', '구마모토', 360, 6000, '세계 최대급 칼데라와 활화산 화구. 가스 규제 시 접근이 제한돼요.', '阿蘇中岳火口', 32.884, 131.104],
+    ['kurokawa', '구로카와 온천', '근교', '구마모토', 480, 15000, '노천탕 순례로 유명한 온천 마을. 입탕 수건 패스가 있어요.', '黒川温泉', 33.078, 131.144],
+    ['shimotori', '시모토리·가미토리 상점가', '쇼핑', '구마모토', 90, 0, '구마모토 중심 아케이드 상점가. 맛집과 기념품이 모여 있어요.', '下通商店街 熊本', 32.803, 130.708],
+    ['kumamoto-ramen', '구마모토 라멘 (고쿠테이 등)', '맛집', '구마모토', 45, 1000, '마늘 기름이 특징인 구마모토 라멘. 말고기 사시미도 지역 명물이에요.', 'こむらさき 熊本', 32.800, 130.705],
 ].map(([id, name, cat, area, mins, cost, desc, query, lat, lng]) => ({ id, name, cat, area, mins, cost, desc, query, lat, lng }));
 const CATS = ['전체', '관광', '맛집', '카페', '쇼핑', '근교'];
 const DAYS = 4;
@@ -167,7 +173,7 @@ async function loadRealtime() {
     const cachedFx = cacheGet('fx');
     if (cachedFx)
         document.getElementById('fx').innerHTML = cachedFx;
-    const cities = [['후쿠오카', 33.59, 130.42], ['시모노세키', 33.96, 130.94]];
+    const cities = [['후쿠오카', 33.59, 130.42], ['시모노세키', 33.96, 130.94], ['구마모토', 32.80, 130.71]];
     try {
         const rows = await Promise.all(cities.map(async ([name, lat, lon]) => {
             const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&forecast_days=1`);
@@ -241,6 +247,7 @@ const STATIONS = [
     { name: '시모노세키역', lat: 33.950, lng: 130.921, query: '下関駅' },
     { name: '유후인역', lat: 33.262, lng: 131.355, query: '由布院駅' },
     { name: '벳푸역', lat: 33.280, lng: 131.501, query: '別府駅' },
+    { name: '구마모토역', lat: 32.790, lng: 130.689, query: '熊本駅' },
 ];
 function haversineKm(a, b) {
     const R = 6371, rad = Math.PI / 180;
@@ -307,6 +314,8 @@ const ROUTES = {
     '하카타역|시모노세키역': { line: '신칸센+JR (가장 빠름)', mins: 40, fare: 2600, steps: '하카타역에서 신칸센으로 고쿠라 이동(약 15분) → JR 산요 본선 환승 → 시모노세키역. 가라토 시장은 역에서 버스 약 10분.\n대안 1) 특급 소닉+JR: 하카타→고쿠라 약 45분, 총 약 1시간 10분, 요금 저렴.\n대안 2) 고속버스: 하카타 버스터미널→시모노세키 약 1시간 40분, 환승 없음.\n대안 3) 모지코 경유: 하카타→고쿠라→모지코(JR) 후 칸몬 연락선으로 가라토항, 관광 겸용.' },
     '하카타역|유후인역': { line: 'JR 특급 유후인노모리', mins: 135, fare: 5690, steps: '하카타역에서 특급 유후인노모리(전석 지정석) 탑승 → 유후인역. 성수기에는 JR 큐슈 온라인 예약 필수.' },
     '하카타역|벳푸역': { line: 'JR 특급 소닉', mins: 120, fare: 6380, steps: '하카타역에서 특급 소닉 탑승 → 벳푸역. 지옥온천 순례는 역 앞 버스 이용.' },
+    '하카타역|구마모토역': { line: '신칸센 사쿠라·미즈호', mins: 40, fare: 5210, steps: '하카타역에서 규슈 신칸센 탑승 → 구마모토역. 구마모토성은 역에서 노면전차 약 15분.' },
+    '구마모토역|벳푸역': { line: 'JR+버스 / 횡단 버스', mins: 240, fare: 4000, steps: '아소 경유 횡단 버스가 편리해요. JR은 오이타 환승이라 시간이 길어요.' },
     '유후인역|벳푸역': { line: '버스 / JR', mins: 60, fare: 1100, steps: '유후인에서 벳푸행 버스 약 1시간이 편리해요. JR은 오이타 환승이라 시간이 더 걸려요.' },
 };
 function routeInfo(fromName, toName) {
