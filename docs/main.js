@@ -509,6 +509,61 @@ function renderPhrases() {
 let activeGenre = '전체';
 let activeFoodSort = 'default';
 let foodSortTouched = false;
+let foodQuery = '';
+let foodFavOnly = false;
+let foodOpenOnly = false;
+// 영업시간 문자열로 지금 영업 중인지 판정 (자정 넘김·요일 표기 대응)
+function isOpenNow(hours) {
+    if (hours.includes('24시간'))
+        return true;
+    const now = new Date();
+    const day = now.getDay(); // 0=일
+    const mins = now.getHours() * 60 + now.getMinutes();
+    const dayIdx = { '일': 0, '월': 1, '화': 2, '수': 3, '목': 4, '금': 5, '토': 6 };
+    for (const seg of hours.split('·')) {
+        const closed = seg.match(/\(([일월화수목금토]) 휴무\)/);
+        if (closed && dayIdx[closed[1]] === day)
+            continue;
+        if (seg.includes('평일') && (day === 0 || day === 6))
+            continue;
+        if (seg.includes('주말') && day !== 0 && day !== 6)
+            continue;
+        const range = seg.match(/([일월화수목금토])~([일월화수목금토])/);
+        if (range) {
+            const a = dayIdx[range[1]], b = dayIdx[range[2]];
+            const inRange = a <= b ? (day >= a && day <= b) : (day >= a || day <= b);
+            if (!inRange)
+                continue;
+        }
+        else {
+            const single = seg.trim().match(/^([일월화수목금토])\s/);
+            if (single && dayIdx[single[1]] !== day)
+                continue;
+        }
+        const m = seg.match(/(\d{1,2}):(\d{2})~(\d{1,2}):(\d{2})/);
+        if (m) {
+            const start = Number(m[1]) * 60 + Number(m[2]);
+            let end = Number(m[3]) * 60 + Number(m[4]);
+            if (end <= start)
+                end += 24 * 60;
+            if ((mins >= start && mins < end) || (mins + 24 * 60 >= start && mins + 24 * 60 < end))
+                return true;
+        }
+        else if (seg.includes('심야')) {
+            const m2 = seg.match(/(\d{1,2}):(\d{2})~심야/);
+            if (m2 && mins >= Number(m2[1]) * 60 + Number(m2[2]))
+                return true;
+        }
+    }
+    return false;
+}
+function visibleRestaurants() {
+    const q = foodQuery.trim().toLowerCase();
+    return RESTAURANTS.filter(r => (activeGenre === '전체' || r.genre === activeGenre) &&
+        (!foodFavOnly || favRestaurants.includes(r.name)) &&
+        (!foodOpenOnly || isOpenNow(r.hours)) &&
+        (!q || [r.name, r.area, r.genre, r.desc, ...(r.menu?.map(m => m[0]) ?? [])].join(' ').toLowerCase().includes(q)));
+}
 function ratingHtml(rest) {
     const r = rest.rating;
     if (!r)
@@ -546,12 +601,33 @@ function renderFood() {
             renderFood();
         };
     }
+    const togglesEl = document.getElementById('foodToggles');
+    if (togglesEl) {
+        togglesEl.innerHTML = `
+      <button class="chip ${foodFavOnly ? 'on' : ''}" data-toggle="fav">♥ 찜만 보기</button>
+      <button class="chip ${foodOpenOnly ? 'on' : ''}" data-toggle="open">지금 영업 중</button>`;
+        togglesEl.onclick = (e) => {
+            const btn = e.target.closest('[data-toggle]');
+            if (!btn)
+                return;
+            if (btn.dataset.toggle === 'fav')
+                foodFavOnly = !foodFavOnly;
+            else
+                foodOpenOnly = !foodOpenOnly;
+            renderFood();
+        };
+    }
+    const searchEl = document.getElementById('foodSearch');
+    if (searchEl && !searchEl.dataset.wired) {
+        searchEl.dataset.wired = '1';
+        searchEl.addEventListener('input', () => { foodQuery = searchEl.value; renderFood(); });
+    }
     list.onclick = (e) => {
         const btn = e.target.closest('[data-fav]');
         if (btn)
             toggleFav(btn.dataset.fav);
     };
-    const sorted = [...RESTAURANTS].sort((a, b) => {
+    const sorted = visibleRestaurants().sort((a, b) => {
         if (effectiveSort === 'rating')
             return (b.rating?.[0] ?? 0) - (a.rating?.[0] ?? 0);
         if (effectiveSort === 'near' && lodging) {
@@ -561,22 +637,23 @@ function renderFood() {
         }
         return 0;
     });
-    list.innerHTML = sorted
-        .filter(r => activeGenre === '전체' || r.genre === activeGenre)
+    list.innerHTML = sorted.length ? sorted
         .map(r => `
       <article class="card" data-food-card="${r.name}" style="padding:0;overflow:hidden">
-        <img src="${r.image || GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}" alt="${r.genre}" loading="lazy" style="width:100%;height:150px;object-fit:cover;display:block">
+        <img src="${r.image || GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}" alt="${r.name}" loading="lazy" onerror="this.onerror=null;this.src='${GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}'" style="width:100%;height:150px;object-fit:cover;display:block">
         <div style="padding:14px;display:flex;flex-direction:column;gap:7px">
         <div class="row"><h3 style="flex:1">${r.name}</h3><button class="icon-btn fav-btn" data-fav="${r.name}" aria-label="찜하기" style="font-size:20px;color:${favRestaurants.includes(r.name) ? '#f472b6' : 'var(--muted)'}">${favRestaurants.includes(r.name) ? '♥' : '♡'}</button></div>
         <div class="meta"><span class="tag">${r.genre}</span><span class="tag">${r.area}</span><span class="tag">${r.price}</span><span class="tag">${r.hours}</span>${r.coords ? lodgingDist(r.coords[0], r.coords[1]) : ''}</div>
         ${ratingHtml(r)}
         <p class="desc">${r.desc}</p>
         ${r.wait ? `<div class="wait">⏱ ${r.wait}</div>` : ''}
-        ${r.menuImage ? `<figure style="margin:0"><img src="${r.menuImage}" alt="${r.name} 대표 메뉴" loading="lazy" style="width:100%;height:120px;object-fit:cover;border-radius:10px;display:block"><figcaption style="font-size:11px;color:var(--muted);margin-top:3px">대표 메뉴 실제 사진</figcaption></figure>` : ''}
+        ${r.menuImage ? `<figure style="margin:0"><img src="${r.menuImage}" alt="${r.name} 대표 메뉴" loading="lazy" onerror="this.closest('figure').remove()" style="width:100%;height:120px;object-fit:cover;border-radius:10px;display:block"><figcaption style="font-size:11px;color:var(--muted);margin-top:3px">대표 메뉴 실제 사진</figcaption></figure>` : ''}
         ${r.menu ? `<div style="font-size:13px;line-height:1.8">${r.menu.map(([m, p]) => `<div style="display:flex;justify-content:space-between"><span>${m}</span><b>${p}</b></div>`).join('')}</div>` : ''}
-        <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.query)}">지도·리뷰 ↗</a> <a class="map" target="_blank" rel="noreferrer" href="https://tabelog.com/fukuoka/rstLst/?vs=1&sk=${encodeURIComponent(r.query)}">타베로그 리뷰 ↗</a>
+        <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.query)}">지도·리뷰 ↗</a> <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/dir/?api=1${lodging ? `&origin=${lodging.lat},${lodging.lng}` : ''}&destination=${encodeURIComponent(r.query)}&travelmode=transit">${lodging ? '숙소에서 길찾기' : '길찾기'} ↗</a> <a class="map" target="_blank" rel="noreferrer" href="https://tabelog.com/fukuoka/rstLst/?vs=1&sk=${encodeURIComponent(r.query)}">타베로그 리뷰 ↗</a>
         </div>
-      </article>`).join('');
+      </article>`).join('')
+        : '<div style="color:var(--muted);padding:20px 4px">조건에 맞는 식당이 없어요. 검색어나 필터를 바꿔보세요.</div>';
+    renderFoodMarkers();
 }
 // ---- 맛집 지도 ----
 function initFoodMap() {
@@ -593,8 +670,7 @@ function renderFoodMarkers() {
         return;
     foodMarkers.forEach(m => m.remove());
     foodMarkerByName = {};
-    foodMarkers = RESTAURANTS
-        .filter(r => activeGenre === '전체' || r.genre === activeGenre)
+    foodMarkers = visibleRestaurants()
         .filter(r => r.coords)
         .map(r => {
         const isFav = favRestaurants.includes(r.name);
@@ -707,7 +783,13 @@ function renderFavList() {
 }
 // 구버전 찜 이름 마이그레이션 (바쿠로 지점 구분)
 function normalizeFavNames(names) {
-    return [...new Set(names.map(n => n === '야키니쿠 바쿠로' ? '야키니쿠 바쿠로 하카타점' : n))];
+    const renamed = {
+        '야키니쿠 바쿠로': '야키니쿠 바쿠로 하카타점',
+        '하카타 모츠나베 야마나카': '모츠나베 야마나카',
+        '카페 레크 커피': 'REC 커피',
+        '함바그 교쿠테이': '극미야',
+    };
+    return [...new Set(names.map(n => renamed[n] ?? n))];
 }
 function toggleFav(name) {
     if (favRestaurants.includes(name))
