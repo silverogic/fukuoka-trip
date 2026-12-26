@@ -638,6 +638,18 @@ const SHOP_IMAGES: Record<string, string> = {
   '하카타 교자 무로': 'https://www.gurumy.info/wp-content/uploads/2019/03/ceb432b0ea25090e3093bb8eb53ffbee.jpg',
   '카페 델 솔': 'https://www.nishitetsu.jp/nishitetsu_news/wp-content/uploads/2026/02/2_sol.jpg',
   'REC 커피': 'https://rec-coffee.com/cdn/shop/files/DSC05014_7620e4c6-2bfa-4f0e-b2ba-cd1c0a0113cd.jpg',
+  '하카타 잇소우': 'https://umaga.net/wp-content/uploads/2022/02/210716_04-15-e1644287276259-1200x904.jpg',
+  '멘야 카네토라': 'https://www.kanetora.co.jp/wp-content/uploads/250623_img003_sp.jpg',
+  '스시 야마나카': 'https://www.fukuoka-navi.jp/wp-content/uploads/2024/02/ef60ddc1a664827280d7b44d774ab568.jpg',
+  '모츠나베 라쿠텐치': 'https://trvimg.r10s.jp/share/image_up/182017/origin/0f26f8d4109f1e497f4f42efb5ce6abe59d0773f.47.9.26.3.jpg?fit=inside%7C2850:1602',
+  '하카타 토리카와 다이진': 'https://hamakore.yokohama/uploads/2025/03/yokohama-takashimaya-kyushu-202503-05.jpg',
+  '야키토리 무사시': 'https://cdn.myfunnow.com/images/bid_3119/ptid_13007/length%2F3%E9%B9%BD%E7%83%A4%E9%9B%9E%E8%85%BF_e899b9.jpg',
+  '우동 타이라': 'https://blog-imgs-91.fc2.com/p/r/o/provisionaldustbox/P1520528_20161227072905b8e.jpg',
+  '소바 무라타': 'https://coconocore.com/post_image/IMG_8457.jpg',
+  '카레 나일': 'https://www.masumasa.jp/nile/wp-content/uploads/2022/03/menu1.jpg',
+  '돈카츠 와카바': 'https://arne.media/uploads/2026/01/DSC05936-675x380.jpg',
+  '파르페 무라카미': 'https://mrs.living.cdn.anymanager.io/wp-content/uploads/2025/07/20250630_191943-2.jpg',
+  '베이커리 아맘 다코탄': 'https://tabidan.tokyo/wp/wp-content/uploads/2023/04/amam-dacotan21.jpg',
 };
 function renderFood(): void {
   const filters = document.getElementById('foodFilters');
