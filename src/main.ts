@@ -379,6 +379,7 @@ function initTabs(): void {
     cacheSet('tab', tab, 30 * 24 * 60 * 60 * 1000);
     if (tab === 'places' && map) setTimeout(() => map.invalidateSize(), 50);
     if (tab === 'food') setTimeout(() => { initFoodMap(); foodMap?.invalidateSize(); }, 50);
+    if (tab === 'conv') setTimeout(() => { initConvMap(); convMap?.invalidateSize(); }, 50);
     if (tab === 'transport') setTimeout(() => { initTransportMap(); transportMap?.invalidateSize(); drawTransportRoute(); }, 50);
     window.scrollTo({ top: 0 });
   }
@@ -448,6 +449,7 @@ async function searchConvenienceTab(): Promise<void> {
       dist: haversineKm({ name: '', lat, lng, query: '' }, { name: '', lat: el.lat, lng: el.lon, query: '' }),
     })).sort((a: any, b: any) => a.dist - b.dist);
     status.textContent = `${items.length}곳을 찾았어요. 가까운 순으로 정렬했어요.`;
+    drawConvMarkers(items, lat, lng);
     list.innerHTML = items.map((it: any) => { const b = convBrand(it.name, it.brand); return `
       <article class="card">
         <div class="row"><span style="background:${b.bg};color:${b.fg};border-radius:8px;padding:5px 10px;font-size:12px;font-weight:800">${b.label}</span><h3 style="flex:1">${it.name}</h3></div>
@@ -951,3 +953,29 @@ document.getElementById('foodList')?.addEventListener('mouseout', (e: Event) => 
   const card = (e.target as HTMLElement).closest<HTMLElement>('[data-food-card]');
   if (card) highlightMarker(foodMarkerByName[card.dataset.foodCard!], false);
 });
+
+// ---- 편의점 지도 ----
+let convMap: any = null;
+let convMapMarkers: any[] = [];
+function initConvMap(): void {
+  if (typeof L === 'undefined' || convMap) return;
+  const el = document.getElementById('convMap');
+  if (!el) return;
+  convMap = L.map('convMap').setView([33.590, 130.420], 14);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors', maxZoom: 18,
+  }).addTo(convMap);
+}
+function drawConvMarkers(items: any[], centerLat: number, centerLng: number): void {
+  initConvMap();
+  if (!convMap) return;
+  convMapMarkers.forEach(m => m.remove());
+  convMapMarkers = items.map((it: any) => {
+    const b = convBrand(it.name, it.brand);
+    const icon = L.divIcon({ className: '', html: `<div style="background:${b.bg};color:${b.fg};border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;border:2px solid #fff">${b.label[0]}</div>`, iconSize: [24, 24] });
+    return L.marker([it.lat, it.lng], { icon }).addTo(convMap)
+      .bindPopup(`<b>${b.label}</b> ${it.name}${it.hours ? '<br>' + it.hours : ''}`);
+  });
+  convMap.setView([centerLat, centerLng], 14);
+  setTimeout(() => convMap.invalidateSize(), 50);
+}
