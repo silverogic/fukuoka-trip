@@ -400,6 +400,9 @@ function initTabs() {
         document.getElementById('tab-conv').hidden = tab !== 'conv';
         document.getElementById('tab-food').hidden = tab !== 'food';
         document.getElementById('tab-etc').hidden = tab !== 'etc';
+        const sv = document.getElementById('tab-souvenir');
+        if (sv)
+            sv.hidden = tab !== 'souvenir';
         buttons.forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
         cacheSet('tab', tab, 30 * 24 * 60 * 60 * 1000);
         if (tab === 'places' && map)
