@@ -538,11 +538,32 @@ const PHRASES: [string, string, string][] = [
   ['두 명이에요', '2人です', '후타리데스'],
   ['감사합니다', 'ありがとうございます', '아리가토- 고자이마스'],
   ['죄송합니다 / 실례합니다', 'すみません', '스미마센'],
+  ['맵지 않게 해주세요', '辛くしないでください', '카라쿠 시나이데 쿠다사이'],
+  ['추천 메뉴 뭐예요?', 'おすすめは何ですか', '오스스메와 난데스카'],
+  ['포장해주세요', '持ち帰りでお願いします', '모치카에리데 오네가이시마스'],
+  ['물 주세요', 'お水をください', '오미즈오 쿠다사이'],
+  ['와이파이 비밀번호 알려주세요', 'Wi-Fiのパスワードを教えてください', '와이파이노 파스와-도오 오시에테 쿠다사이'],
+  ['사진 찍어주세요', '写真を撮ってください', '샤신오 톳테 쿠다사이'],
+  ['역이 어디예요?', '駅はどこですか', '에키와 도코데스카'],
+  ['얼마예요?', 'いくらですか', '이쿠라데스카'],
+  ['면세 돼요?', '免税できますか', '멘제- 데키마스카'],
+  ['봉투 주세요', '袋をください', '후쿠로오 쿠다사이'],
+  ['도와주세요', '助けてください', '타스케테 쿠다사이'],
+  ['천천히 말해주세요', 'ゆっくり話してください', '윳쿠리 하나시테 쿠다사이'],
 ];
 const phrasesEl = document.getElementById('phrases');
 if (phrasesEl) {
   phrasesEl.innerHTML = PHRASES.map(([ko, ja, pron]) => `
-    <div class="info-card"><b style="color:var(--text)">${ko}</b><br><span style="font-size:16px">${ja}</span><br><span style="color:var(--muted)">${pron}</span></div>`).join('');
+    <div class="info-card"><div class="row"><b style="color:var(--text);flex:1">${ko}</b><button class="icon-btn speak-btn" data-speak="${ja}" aria-label="일본어 발음 듣기" style="font-size:20px">🔊</button></div><span style="font-size:16px">${ja}</span><br><span style="color:var(--muted)">${pron}</span></div>`).join('');
+  phrasesEl.onclick = (e: Event) => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-speak]');
+    if (!btn) return;
+    const utter = new SpeechSynthesisUtterance(btn.dataset.speak!);
+    utter.lang = 'ja-JP';
+    utter.rate = 0.85;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(utter);
+  };
 }
 
 // ---- 맛집 탭 ----
