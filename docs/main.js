@@ -646,8 +646,16 @@ function renderFood() {
     }
     list.onclick = (e) => {
         const btn = e.target.closest('[data-fav]');
-        if (btn)
+        if (btn) {
             toggleFav(btn.dataset.fav);
+            return;
+        }
+        if (window.innerWidth <= 640) {
+            const card = e.target.closest('[data-food-card]');
+            const r = card && RESTAURANTS.find(x => x.name === card.dataset.foodCard);
+            if (r)
+                openFoodModal(r);
+        }
     };
     const sorted = visibleRestaurants().sort((a, b) => {
         if (effectiveSort === 'rating')
@@ -1368,3 +1376,22 @@ function init() {
     importFromUrl();
 }
 init();
+function openFoodModal(r) {
+    const modal = document.getElementById('foodModal');
+    const sheet = document.getElementById('foodModalSheet');
+    if (!modal || !sheet)
+        return;
+    sheet.innerHTML = `
+    <div class="row"><h3 style="flex:1">${r.name}</h3><button class="icon-btn" id="foodModalClose" aria-label="닫기">✕</button></div>
+    <img src="${r.image || ''}" alt="${r.name}" style="width:100%;height:200px;object-fit:cover;border-radius:12px;margin:10px 0" onerror="this.remove()">
+    <div class="meta"><span class="tag">${r.genre}</span><span class="tag">${r.area}</span><span class="tag">${r.price}</span><span class="tag">${r.hours}</span></div>
+    ${ratingHtml(r)}
+    <p class="desc">${r.desc}</p>
+    ${r.wait ? `<div class="wait">⏱ ${r.wait}</div>` : ''}
+    ${r.menu ? `<div style="font-size:14px;line-height:1.9;margin-top:8px">${r.menu.map(([m, p]) => `<div style="display:flex;justify-content:space-between"><span>${m}</span><b>${p}</b></div>`).join('')}</div>` : ''}
+    <div style="margin-top:12px"><a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.query)}">지도·리뷰 ↗</a></div>`;
+    modal.classList.add('open');
+    document.getElementById('foodModalClose').onclick = () => modal.classList.remove('open');
+    modal.onclick = (e) => { if (e.target === modal)
+        modal.classList.remove('open'); };
+}
