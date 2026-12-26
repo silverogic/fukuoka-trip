@@ -384,9 +384,12 @@ async function loadConvenience() {
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         });
         const d = await r.json();
-        const icon = L.divIcon({ className: '', html: '<div style="background:#34d399;color:#06281c;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;border:2px solid #fff">편</div>', iconSize: [22, 22] });
-        convMarkers = (d.elements || []).map((el) => L.marker([el.lat, el.lon], { icon }).addTo(map)
-            .bindPopup(`<b>${el.tags?.name || '편의점'}</b>${el.tags?.['opening_hours'] ? '<br>' + el.tags['opening_hours'] : ''}`));
+        convMarkers = (d.elements || []).map((el) => {
+            const b = convBrand(el.tags?.name || '', el.tags?.brand || '');
+            const icon = L.divIcon({ className: '', html: `<div style="background:${b.bg};color:${b.fg};border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;border:2px solid #fff">${b.label[0]}</div>`, iconSize: [24, 24] });
+            return L.marker([el.lat, el.lon], { icon }).addTo(map)
+                .bindPopup(`<b>${b.label}</b> ${el.tags?.name || ''}${el.tags?.['opening_hours'] ? '<br>' + el.tags['opening_hours'] : ''}`);
+        });
         toast(`편의점 ${convMarkers.length}곳을 표시했어요.`);
     }
     catch {
@@ -434,12 +437,15 @@ async function searchConvenienceTab() {
             dist: haversineKm({ name: '', lat, lng, query: '' }, { name: '', lat: el.lat, lng: el.lon, query: '' }),
         })).sort((a, b) => a.dist - b.dist);
         status.textContent = `${items.length}곳을 찾았어요. 가까운 순으로 정렬했어요.`;
-        list.innerHTML = items.map((it) => `
+        list.innerHTML = items.map((it) => {
+            const b = convBrand(it.name, it.brand);
+            return `
       <article class="card">
-        <h3>${it.name}</h3>
+        <div class="row"><span style="background:${b.bg};color:${b.fg};border-radius:8px;padding:5px 10px;font-size:12px;font-weight:800">${b.label}</span><h3 style="flex:1">${it.name}</h3></div>
         <div class="meta"><span class="tag">약 ${it.dist < 1 ? Math.round(it.dist * 1000) + 'm' : it.dist.toFixed(1) + 'km'}</span>${it.hours ? `<span class="tag">${it.hours}</span>` : ''}</div>
         <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${it.lat},${it.lng}">지도에서 보기 ↗</a>
-      </article>`).join('') || '<div class="empty">주변에서 편의점을 찾지 못했어요.</div>';
+      </article>`;
+        }).join('') || '<div class="empty">주변에서 편의점을 찾지 못했어요.</div>';
     }
     catch {
         status.textContent = '편의점 정보를 불러오지 못했어요. 잠시 후 다시 시도해주세요.';
@@ -451,4 +457,19 @@ if (savedConvArea) {
     const sel = document.getElementById('convArea');
     if (sel)
         sel.value = savedConvArea;
+}
+// ---- 편의점 브랜드 배지 ----
+function convBrand(name, brand) {
+    const text = (name + ' ' + brand).toLowerCase();
+    if (text.includes('ローソン') || text.includes('lawson'))
+        return { label: '로손', bg: '#005bac', fg: '#fff' };
+    if (text.includes('セブン') || text.includes('7-eleven') || text.includes('seven'))
+        return { label: '세븐일레븐', bg: '#f26522', fg: '#fff' };
+    if (text.includes('ファミリーマート') || text.includes('family'))
+        return { label: '패밀리마트', bg: '#00a040', fg: '#fff' };
+    if (text.includes('ミニストップ') || text.includes('ministop'))
+        return { label: '미니스톱', bg: '#ffcf00', fg: '#333' };
+    if (text.includes('デイリーヤマザキ') || text.includes('yamazaki'))
+        return { label: '야마자키', bg: '#d40000', fg: '#fff' };
+    return { label: '편의점', bg: '#34d399', fg: '#06281c' };
 }
