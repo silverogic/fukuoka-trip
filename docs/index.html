@@ -102,6 +102,18 @@
 </nav>
 
 <div id="tab-places">
+<section class="info" style="padding-top:18px">
+  <div class="info-card">
+    <h3>내 숙소 위치</h3>
+    <div class="row" style="flex-wrap:wrap">
+      <input id="lodgingInput" type="text" placeholder="호텔 이름·주소 검색 (예: 호텔 센추리 아트)" style="flex:1;min-width:200px;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0d1626;color:var(--text)">
+      <button class="add" id="lodgingSearchBtn" style="flex:0 0 auto;padding:9px 16px">검색</button>
+      <button class="add" id="lodgingHereBtn" style="flex:0 0 auto;padding:9px 16px;background:#1e293b">현재 위치</button>
+    </div>
+    <div id="lodgingStatus" style="margin-top:10px;font-size:13px;color:var(--muted)">숙소를 저장하면 맛집·장소까지 거리와 교통 출발지가 자동으로 연결돼요.</div>
+  </div>
+</section>
+
 <main>
   <div>
     <input id="search" type="search" placeholder="장소 검색 (예: 라멘, 다자이후, 시모노세키)" style="width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:15px;margin-bottom:12px">
@@ -218,7 +230,7 @@
 </div>
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
-<script type="module" src="./main.js?v=20261226-23"></script>
+<script type="module" src="./main.js?v=20261226-24"></script>
 <div id="toast" role="status"></div>
 </body>
 </html>

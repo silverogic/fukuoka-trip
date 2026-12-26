@@ -51,6 +51,7 @@ const FOOD_TIPS = {
 };
 const DAY_COLORS = ['#6366f1', '#38bdf8', '#34d399', '#fbbf24'];
 let jpyRate = 0;
+let lodging = null;
 let foodMap = null;
 let foodMarkers = [];
 let transportMap = null;
@@ -104,7 +105,7 @@ function renderCatalog() {
       <div class="meta">
         <span class="tag">${p.cat}</span><span class="tag">${p.area}</span>
         <span class="tag">약 ${fmtTime(p.mins)}</span>
-        <span class="tag">${p.cost ? '¥' + p.cost.toLocaleString() + '~' : '무료'}</span>
+        <span class="tag">${p.cost ? '¥' + p.cost.toLocaleString() + '~' : '무료'}</span>${lodgingDist(p.lat, p.lng)}
       </div>
       <p class="desc">${p.desc}</p>
       ${FOOD_TIPS[p.id] ? `<div class="wait">⏱ ${FOOD_TIPS[p.id].wait}${FOOD_TIPS[p.id].reserve ? ` <a class="map" target="_blank" rel="noreferrer" href="${FOOD_TIPS[p.id].reserve}">예약 정보 ↗</a>` : ''}</div>` : ''}
@@ -254,6 +255,7 @@ document.getElementById('search').addEventListener('input', (e) => {
     renderCatalog();
     renderMarkers();
 });
+lodging = cacheGet('lodging');
 loadPlan();
 renderFilters();
 renderCatalog();
@@ -280,7 +282,7 @@ function haversineKm(a, b) {
     return 2 * R * Math.asin(Math.sqrt(h));
 }
 function initTransport() {
-    const spots = [...STATIONS, ...PLACES.map(p => ({ name: p.name, lat: p.lat, lng: p.lng, query: p.query }))];
+    const spots = [...(lodging ? [{ name: '내 숙소 (' + lodging.name + ')', lat: lodging.lat, lng: lodging.lng, query: lodging.name }] : []), ...STATIONS, ...PLACES.map(p => ({ name: p.name, lat: p.lat, lng: p.lng, query: p.query }))];
     const fromSel = document.getElementById('fromSel');
     const toSel = document.getElementById('toSel');
     const modeSel = document.getElementById('modeSel');
@@ -729,14 +731,21 @@ function renderFood() {
         renderFood();
         renderFoodMarkers();
     };
-    list.innerHTML = RESTAURANTS
+    const sorted = [...RESTAURANTS].sort((a, b) => {
+        if (!lodging)
+            return 0;
+        const da = FOOD_COORDS[a.name] ? haversineKm({ name: '', lat: lodging.lat, lng: lodging.lng, query: '' }, { name: '', lat: FOOD_COORDS[a.name][0], lng: FOOD_COORDS[a.name][1], query: '' }) : 999;
+        const db = FOOD_COORDS[b.name] ? haversineKm({ name: '', lat: lodging.lat, lng: lodging.lng, query: '' }, { name: '', lat: FOOD_COORDS[b.name][0], lng: FOOD_COORDS[b.name][1], query: '' }) : 999;
+        return da - db;
+    });
+    list.innerHTML = sorted
         .filter(r => activeGenre === '전체' || r.genre === activeGenre)
         .map(r => `
       <article class="card" style="padding:0;overflow:hidden">
         <img src="${SHOP_IMAGES[r.name] || GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}" alt="${r.genre}" loading="lazy" style="width:100%;height:150px;object-fit:cover;display:block">
         <div style="padding:14px;display:flex;flex-direction:column;gap:7px">
         <h3>${r.name}</h3>
-        <div class="meta"><span class="tag">${r.genre}</span><span class="tag">${r.area}</span><span class="tag">${r.price}</span><span class="tag">${r.hours}</span></div>
+        <div class="meta"><span class="tag">${r.genre}</span><span class="tag">${r.area}</span><span class="tag">${r.price}</span><span class="tag">${r.hours}</span>${FOOD_COORDS[r.name] ? lodgingDist(FOOD_COORDS[r.name][0], FOOD_COORDS[r.name][1]) : ''}</div>
         <p class="desc">${r.desc}</p>
         ${r.wait ? `<div class="wait">⏱ ${r.wait}</div>` : ''}
         ${MENUS[r.name] ? `<div style="font-size:13px;line-height:1.8">${MENUS[r.name].map(([m, p]) => `<div style="display:flex;justify-content:space-between"><span>${m}</span><b>${p}</b></div>`).join('')}</div>` : ''}
@@ -808,7 +817,7 @@ function drawTransportRoute() {
     const toSel = document.getElementById('toSel');
     if (!fromSel || !toSel)
         return;
-    const spots = [...STATIONS, ...PLACES.map(p => ({ name: p.name, lat: p.lat, lng: p.lng, query: p.query }))];
+    const spots = [...(lodging ? [{ name: '내 숙소 (' + lodging.name + ')', lat: lodging.lat, lng: lodging.lng, query: lodging.name }] : []), ...STATIONS, ...PLACES.map(p => ({ name: p.name, lat: p.lat, lng: p.lng, query: p.query }))];
     const from = spots[Number(fromSel.value)];
     const to = spots[Number(toSel.value)];
     if (!from || !to)
@@ -825,3 +834,52 @@ function drawTransportRoute() {
 }
 // ---- 식당 메뉴·이미지 ----
 // ---- 식당 실제 사진 ----
+// ---- 숙소 위치 ----
+function lodgingDist(lat, lng) {
+    if (!lodging)
+        return '';
+    const km = haversineKm({ name: '', lat: lodging.lat, lng: lodging.lng, query: '' }, { name: '', lat, lng, query: '' });
+    const walk = Math.round(km * 13);
+    return `<span class="tag" style="color:var(--good);border-color:var(--good)">숙소에서 ${km < 1 ? Math.round(km * 1000) + 'm' : km.toFixed(1) + 'km'} · 도보 약 ${walk}분</span>`;
+}
+function setLodging(l) {
+    lodging = l;
+    cacheSet('lodging', l, 90 * 24 * 60 * 60 * 1000);
+    document.getElementById('lodgingStatus').innerHTML = `저장됨: <b style="color:var(--text)">${l.name}</b> — 맛집·장소 카드에 거리가 표시되고, 교통 출발지로 선택할 수 있어요.`;
+    renderCatalog();
+    renderFood();
+    initTransport();
+    toast('숙소 위치를 저장했어요.');
+}
+async function searchLodging() {
+    const q = document.getElementById('lodgingInput').value.trim();
+    if (!q)
+        return;
+    const status = document.getElementById('lodgingStatus');
+    status.textContent = '검색 중…';
+    try {
+        const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q + ' 후쿠오카')}`);
+        const d = await r.json();
+        if (!d.length) {
+            status.textContent = '찾지 못했어요. 호텔 이름이나 주소를 더 정확히 입력해주세요.';
+            return;
+        }
+        setLodging({ name: q, lat: Number(d[0].lat), lng: Number(d[0].lon) });
+    }
+    catch {
+        status.textContent = '검색에 실패했어요. 잠시 후 다시 시도해주세요.';
+    }
+}
+document.getElementById('lodgingSearchBtn')?.addEventListener('click', searchLodging);
+document.getElementById('lodgingInput')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter')
+        searchLodging();
+});
+document.getElementById('lodgingHereBtn')?.addEventListener('click', () => {
+    navigator.geolocation?.getCurrentPosition((pos) => setLodging({ name: '현재 위치', lat: pos.coords.latitude, lng: pos.coords.longitude }), () => toast('위치 권한이 필요해요.'));
+});
+if (lodging) {
+    const el = document.getElementById('lodgingStatus');
+    if (el)
+        el.innerHTML = `저장됨: <b style="color:var(--text)">${lodging.name}</b> — 맛집·장소 카드에 거리가 표시돼요.`;
+}
