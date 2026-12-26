@@ -383,6 +383,7 @@ function initTabs(): void {
     document.getElementById('tab-food')!.hidden = tab !== 'food';
     document.getElementById('tab-etc')!.hidden = tab !== 'etc';
     const sv = document.getElementById('tab-souvenir'); if (sv) sv.hidden = tab !== 'souvenir';
+    const ev = document.getElementById('tab-events'); if (ev) ev.hidden = tab !== 'events';
     if (tab === 'souvenir') setTimeout(() => { initSouvenirMap(); souvenirMap?.invalidateSize(); }, 60);
     buttons.forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     cacheSet('tab', tab, 30 * 24 * 60 * 60 * 1000);
@@ -1313,3 +1314,30 @@ async function loadRealRoute(fromName: string, toName: string): Promise<void> {
       '</div>';
   } catch { el.innerHTML = ''; }
 }
+
+// ---- 행사 탭 ----
+const MONTHLY_EVENTS: [string, string, string][] = [
+  ['1월', '하카타 십일복 축제 (토오카에비스)', '1월 8~11일, 십일복신사. 상업 번창 기원 축제.'],
+  ['2월', '세츠분 축제', '2월 3일경, 쿠시다신사 등. 콩 뿌리기 행사.'],
+  ['3월', '벚꽃 시즌', '3월 말~4월 초, 마이즈루공원·니시공원 야간 조명.'],
+  ['4월', '후쿠오카 성 벚꽃 축제', '마이즈루공원 일대.'],
+  ['5월', '하카타 돈타쿠 항구 축제', '5월 3~4일, 텐진·하카타 거리 퍼레이드. 일본 최대급 축제.'],
+  ['6월', '수국 시즌', '하코자키궁 수국원.'],
+  ['7월', '하카타 기온 야마카사', '7월 1~15일, 쿠시다신사. 유네스코 무형문화유산.'],
+  ['8월', '오호리 불꽃축제', '8월 초, 오호리공원.'],
+  ['9월', '호조야 축제', '9월 12~18일, 하코자키궁.'],
+  ['10월', '후쿠오카 아시아 파티', '텐진 일대 아시아 문화 행사.'],
+  ['11월', '단풍 시즌', '11월 중순~12월 초, 유센테이·아키즈키.'],
+  ['12월', '크리스마스 마켓', '12월, 하카타역·텐진 중앙공원. 일루미네이션.'],
+];
+function renderEvents(): void {
+  const el = document.getElementById('eventsList');
+  if (!el) return;
+  const nowMonth = new Date().getMonth() + 1;
+  el.innerHTML = MONTHLY_EVENTS.map(([month, name, desc]) => `
+    <article class="card" style="${parseInt(month) === nowMonth ? 'border-color:#38bdf8' : ''}">
+      <div class="tags"><span class="tag">${month}${parseInt(month) === nowMonth ? ' · 이번 달' : ''}</span></div>
+      <h3>${name}</h3><p>${desc}</p>
+    </article>`).join('');
+}
+renderEvents();
