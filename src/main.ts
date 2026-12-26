@@ -571,12 +571,16 @@ function renderFood(): void {
   list.innerHTML = RESTAURANTS
     .filter(r => activeGenre === '전체' || r.genre === activeGenre)
     .map(r => `
-      <article class="card">
+      <article class="card" style="padding:0;overflow:hidden">
+        <img src="${GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}" alt="${r.genre}" loading="lazy" style="width:100%;height:150px;object-fit:cover;display:block">
+        <div style="padding:14px;display:flex;flex-direction:column;gap:7px">
         <h3>${r.name}</h3>
         <div class="meta"><span class="tag">${r.genre}</span><span class="tag">${r.area}</span><span class="tag">${r.price}</span><span class="tag">${r.hours}</span></div>
         <p class="desc">${r.desc}</p>
         ${r.wait ? `<div class="wait">⏱ ${r.wait}</div>` : ''}
+        ${MENUS[r.name] ? `<div style="font-size:13px;line-height:1.8">${MENUS[r.name].map(([m, p]) => `<div style="display:flex;justify-content:space-between"><span>${m}</span><b>${p}</b></div>`).join('')}</div>` : ''}
         <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.query)}">지도에서 보기 ↗</a>
+        </div>
       </article>`).join('');
 }
 renderFood();
@@ -650,3 +654,35 @@ function drawTransportRoute(): void {
   transportLine = L.polyline([[from.lat, from.lng], [to.lat, to.lng]], { color: '#6366f1', weight: 4, dashArray: '6 6' }).addTo(transportMap);
   transportMap.fitBounds(transportLine.getBounds(), { padding: [40, 40] });
 }
+
+// ---- 식당 메뉴·이미지 ----
+const GENRE_IMAGES: Record<string, string> = {
+  '라멘': 'https://images.unsplash.com/photo-1557872943-16a5ac26437e?w=800&q=80&auto=format&fit=crop',
+  '전골': 'https://images.unsplash.com/photo-1547592180-85f173990554?w=800&q=80&auto=format&fit=crop',
+  '스시': 'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?w=800&q=80&auto=format&fit=crop',
+  '장어': 'https://images.unsplash.com/photo-1611143669185-af224c5e3252?w=800&q=80&auto=format&fit=crop',
+  '튀김': 'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=800&q=80&auto=format&fit=crop',
+  '고기': 'https://images.unsplash.com/photo-1544025162-d76694265947?w=800&q=80&auto=format&fit=crop',
+  '야타이': 'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=800&q=80&auto=format&fit=crop',
+  '명란': 'https://images.unsplash.com/photo-1512058564366-18510be2db19?w=800&q=80&auto=format&fit=crop',
+  '교자': 'https://images.unsplash.com/photo-1496116218417-1a781b1c416c?w=800&q=80&auto=format&fit=crop',
+  '카페': 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?w=800&q=80&auto=format&fit=crop',
+};
+const MENUS: Record<string, [string, string][]> = {
+  '이치란 본점': [['돈코츠 라멘', '¥980'], ['추가 면 (카에다마)', '¥210'], ['반숙 계란', '¥140']],
+  '신신 라멘 하카타역점': [['하카타 신신 라멘', '¥820'], ['교자 8개', '¥590'], ['볶음밥', '¥750']],
+  '잇푸도 다이묘 본점': [['시로마루 모토아지', '¥850'], ['아카마루 신아지', '¥900']],
+  '모츠나베 오오야마': [['모츠나베 된장 (1인)', '¥1,680'], ['말고기 사시미', '¥1,480'], ['마무리 짬뽕면', '¥330']],
+  '모츠나베 야마나카': [['모츠나베 간장 (1인)', '¥1,760'], ['명란 계란말이', '¥780']],
+  '미즈타키 하나미도리': [['미즈타키 코스', '¥3,850'], ['닭 가라아게', '¥880']],
+  '효탄스시': [['모듬 스시', '¥2,200'], ['연어 3종', '¥660'], ['성게 군함', '¥880']],
+  '스시 사카바 사시스': [['참치 3종', '¥990'], ['새우 7종', '¥1,290']],
+  '우나기 요시즈카': [['장어덮밥 (우나쥬)', '¥4,400'], ['장어 계란말이', '¥1,100']],
+  '텐푸라 히라오': [['텐푸라 정식', '¥1,050'], ['새우 텐푸라 추가', '¥260']],
+  '야키니쿠 바쿠로': [['와규 모듬', '¥5,500'], ['특상 갈비', '¥2,480']],
+  '나카스 야타이': [['라멘', '¥800'], ['꼬치 모듬', '¥1,200'], ['교자', '¥600']],
+  '멘타이쥬': [['명란 덮밥 세트', '¥2,618'], ['명란 츠케멘', '¥1,980']],
+  '하카타 교자 무로': [['한입 교자 10개', '¥660'], ['생맥주', '¥550']],
+  '카페 델 솔': [['팬케이크', '¥1,320'], ['카페라테', '¥660']],
+  'REC 커피': [['핸드드립 커피', '¥660'], ['카페라테', '¥605']],
+};
