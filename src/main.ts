@@ -75,6 +75,7 @@ interface Lodging { name: string; lat: number; lng: number }
 let lodging: Lodging | null = null;
 let favRestaurants: string[] = [];
 let favPlaces: string[] = [];
+let souvenirMap: any = null;
 let foodMap: any = null;
 let foodMarkers: any[] = [];
 let transportMap: any = null;
@@ -926,8 +927,16 @@ async function loadHotels(): Promise<void> {
   el.innerHTML = '<div style="color:var(--muted);font-size:13px">주변 호텔 불러오는 중…</div>';
   const center = lodging || { lat: 33.590, lng: 130.420 };
   try {
-    const r = await fetch(`${RATINGS_WORKER}?type=overpass&kind=hotel&lat=${center.lat}&lng=${center.lng}`);
-    const d = await r.json();
+    let d: any;
+    try {
+      const r = await fetch(`${RATINGS_WORKER}?type=overpass&kind=hotel&lat=${center.lat}&lng=${center.lng}`);
+      if (!r.ok) throw new Error('worker');
+      d = await r.json();
+    } catch {
+      const query = `[out:json][timeout:20];node["tourism"="hotel"](around:2000,${center.lat},${center.lng});out body 60;`;
+      const r2 = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(query), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+      d = await r2.json();
+    }
     const hotels = (d.elements || [])
       .filter((e: any) => e.tags?.name)
       .map((e: any) => ({ name: e.tags.name, nameEn: e.tags['name:en'] || '', lat: e.lat, lng: e.lon, stars: e.tags.stars || '' }))
@@ -1092,6 +1101,17 @@ const SOUVENIRS = [
 
 ];
 let favSouvenirs: string[] = cacheGet<string[]>('favSouvenirs') || [];
+const SOUVENIR_IMAGES: Record<string, string> = {
+  '멘타이코 (명란젓)': 'https://img.furusato-tax.jp/cdn-cgi/image/width=520,height=323/img/x/product/details/20200722/sd2_545a96fc69443631f7f6144e0fe1abb3c3d52e27.jpg',
+  '하카타 토리몬': 'https://prtimes.jp/i/31382/678/resize/d31382-678-665834-3.jpg',
+  '멘베이': 'https://www.fukutaro-shop.com/Contents/Feature/menbei_top001.jpg',
+  '이치란 라멘 밀키트': 'https://cdn.tsplus.asahi.co.jp/wp-content/uploads/2025/12/%E4%B8%80%E8%98%AD.jpg',
+  '하카타 라멘 세트': 'https://shop.r10s.jp/f402061-tagawashi/cabinet/product/t024/af013_03.jpg',
+  '유자 코스쇼': 'https://image.minne.com/minne/mobile_app_product/600x600cq85/951e665abd08876dd5b29ca4d240e2ac22fdd463.jpeg/productimages/98166485/w1600xh1600/d457194a0ff7477303fe23eb9566f628dcb50884.jpeg?1597566103',
+  '아마오우 딸기 과자': 'https://cdn.macaro-ni.jp/image/summary/137/137704/v39U2t3g0FDawFJsoA1DTcmGAbjGYuPnaWmQlFem.jpg',
+  '돈키호테 간식 모음': 'https://www.japankuru.com/gld-kanri/data/uploads/2026/01/Tokyo_Yeasu_CC33-800x533.jpg',
+  '멘타이 마요네즈': 'https://img.alicdn.com/i3/2218789468139/O1CN01HZaiHK29zijeIpoRD_!!2218789468139.jpg',
+};
 function renderSouvenirs(): void {
   const el = document.getElementById('souvenirList');
   if (!el) return;
@@ -1250,7 +1270,7 @@ const SOUVENIR_SPOTS: [string, number, number][] = [
   ['하카타 전통공예관', 33.592, 130.411],
   ['캐널시티 하카타', 33.589, 130.410],
 ];
-let souvenirMap: any = null;
+
 function initSouvenirMap(): void {
   if (typeof L === 'undefined' || souvenirMap) return;
   const el = document.getElementById('souvenirMap');
@@ -1269,17 +1289,6 @@ function initSouvenirMap(): void {
 document.querySelector<HTMLElement>('[data-tab="souvenir"]')?.addEventListener('click', () => {
   setTimeout(() => { initSouvenirMap(); souvenirMap?.invalidateSize(); }, 50);
 });
-const SOUVENIR_IMAGES: Record<string, string> = {
-  '멘타이코 (명란젓)': 'https://img.furusato-tax.jp/cdn-cgi/image/width=520,height=323/img/x/product/details/20200722/sd2_545a96fc69443631f7f6144e0fe1abb3c3d52e27.jpg',
-  '하카타 토리몬': 'https://prtimes.jp/i/31382/678/resize/d31382-678-665834-3.jpg',
-  '멘베이': 'https://www.fukutaro-shop.com/Contents/Feature/menbei_top001.jpg',
-  '이치란 라멘 밀키트': 'https://cdn.tsplus.asahi.co.jp/wp-content/uploads/2025/12/%E4%B8%80%E8%98%AD.jpg',
-  '하카타 라멘 세트': 'https://shop.r10s.jp/f402061-tagawashi/cabinet/product/t024/af013_03.jpg',
-  '유자 코스쇼': 'https://image.minne.com/minne/mobile_app_product/600x600cq85/951e665abd08876dd5b29ca4d240e2ac22fdd463.jpeg/productimages/98166485/w1600xh1600/d457194a0ff7477303fe23eb9566f628dcb50884.jpeg?1597566103',
-  '아마오우 딸기 과자': 'https://cdn.macaro-ni.jp/image/summary/137/137704/v39U2t3g0FDawFJsoA1DTcmGAbjGYuPnaWmQlFem.jpg',
-  '돈키호테 간식 모음': 'https://www.japankuru.com/gld-kanri/data/uploads/2026/01/Tokyo_Yeasu_CC33-800x533.jpg',
-  '멘타이 마요네즈': 'https://img.alicdn.com/i3/2218789468139/O1CN01HZaiHK29zijeIpoRD_!!2218789468139.jpg',
-};
 document.getElementById('shareSouvenirBtn')?.addEventListener('click', () => {
   if (!favSouvenirs.length) { toast('찜한 기념품이 없어요.'); return; }
   copyShare(shareLink({ favSouvenirs: encodeURIComponent(favSouvenirs.join('|')) }));
