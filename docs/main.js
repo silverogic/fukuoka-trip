@@ -660,6 +660,13 @@ const RESTAURANTS = [
     { name: '우오가시 스시 하카타', genre: '스시', area: '하카타', price: '¥2,000~3,500', hours: '11:00~22:00', desc: '하카타역 회전스시. 신선도 좋음.', query: '魚がし 博多駅' },
     { name: '스시 아오키', genre: '스시', area: '하카타', price: '¥5,000~8,000', hours: '17:00~22:00', desc: '숙성 스시가 특징.', query: '鮨 あおき 博多' },
     { name: '카이센동 히노데', genre: '스시', area: '하카타', price: '¥1,500~2,500', hours: '11:00~21:00', desc: '해산물 덮밥 전문.', query: '海鮮丼 日の出 博多' },
+    { name: '하카타 모츠나베 야마나카', genre: '전골', area: '하카타', price: '¥3,000~4,500', hours: '17:00~23:00', desc: '미소 모츠나베 평점 높은 집.', query: '博多もつ鍋 やま中' },
+    { name: '라멘 스테이지', genre: '라멘', area: '하카타', price: '¥900~1,300', hours: '11:00~23:00', desc: '하카타역 라멘거리 인기점.', query: 'ラーメンステージ 博多' },
+    { name: '스시 후쿠즈시', genre: '스시', area: '하카타', price: '¥4,000~7,000', hours: '11:00~22:00', desc: '가성비 좋은 카운터 스시.', query: '福寿し 博多' },
+    { name: '야키니쿠 바쿠로', genre: '고기', area: '텐진', price: '¥5,000~8,000', hours: '17:00~23:00', desc: '와규 야키니쿠 평점 4.4대.', query: '焼肉 バクロ 天神', wait: '예약 권장' },
+    { name: '교자 테츠나베', genre: '교자', area: '나카스', price: '¥1,500~2,500', hours: '17:00~24:00', desc: '철판 교자 원조격.', query: '鉄なべ餃子 中洲' },
+    { name: '카페 레크 커피', genre: '카페', area: '텐진', price: '¥600~1,200', hours: '10:00~20:00', desc: '스페셜티 커피와 디저트.', query: 'REC COFFEE 天神' },
+    { name: '야타이 코킨짱', genre: '야타이', area: '텐진', price: '¥2,000~3,500', hours: '18:00~24:00', desc: '텐진 야타이 인기 포차.', query: '屋台 こきんちゃん 天神' },
 ];
 const FOOD_GENRES = ['전체', ...new Set(RESTAURANTS.map(r => r.genre))];
 let activeGenre = '전체';
@@ -686,7 +693,6 @@ const MENUS = {
     '스시 사카바 사시스': [['참치 3종', '¥990'], ['새우 7종', '¥1,290'], ['연어알 군함', '¥880'], ['하이볼', '¥550']],
     '우나기 요시즈카': [['장어덮밥 (우나쥬)', '¥4,400'], ['장어 계란말이', '¥1,100'], ['장어 간 구이', '¥880'], ['우나기 오차즈케', '¥3,300']],
     '텐푸라 히라오': [['텐푸라 정식', '¥1,050'], ['새우 텐푸라 추가', '¥260'], ['오징어 텐푸라', '¥220'], ['명란 튀김', '¥330']],
-    '야키니쿠 바쿠로': [['와규 모듬', '¥5,500'], ['특상 갈비', '¥2,480'], ['우설', '¥1,980'], ['냉면', '¥1,100']],
     '나카스 야타이': [['라멘', '¥800'], ['꼬치 모듬', '¥1,200'], ['교자', '¥600'], ['오뎅 모듬', '¥900'], ['명란 구이', '¥800']],
     '멘타이쥬': [['명란 덮밥 세트', '¥2,618'], ['명란 츠케멘', '¥1,980'], ['명란 푸딩', '¥550'], ['명란 스프', '¥660']],
     '하카타 교자 무로': [['한입 교자 10개', '¥660'], ['생맥주', '¥550'], ['명란 교자', '¥770'], ['오이 절임', '¥440']],
@@ -710,6 +716,11 @@ const MENUS = {
     '우오가시 스시 하카타': [['연어 2개', '¥330'], ['참치 2개', '¥440']],
     '스시 아오키': [['오마카세', '¥11,000']],
     '카이센동 히노데': [['특선 해산물덮밥', '¥2,480'], ['연어 덮밥', '¥1,680']],
+    '하카타 모츠나베 야마나카': [['미소 모츠나베', '¥1,980']],
+    '라멘 스테이지': [['돈코츠 라멘', '¥950']],
+    '스시 후쿠즈시': [['런치 모듬', '¥2,750']],
+    '카페 레크 커피': [['라테', '¥650'], ['치즈케이크', '¥550']],
+    '야타이 코킨짱': [['라멘', '¥900'], ['교자', '¥600']],
 };
 const SHOP_IMAGES = {
     '이치란 본점': 'https://cdn.japan-travel-note.com/images/00280/01.jpg',
@@ -759,6 +770,10 @@ const FOOD_COORDS = {
     '스시 사카이': [33.593, 130.405], '타츠미 스시': [33.594, 130.403],
     '스시 코토부키': [33.590, 130.398], '우오가시 스시 하카타': [33.590, 130.420],
     '스시 아오키': [33.589, 130.418], '카이센동 히노데': [33.591, 130.421],
+    '하카타 모츠나베 야마나카': [33.590, 130.417],
+    '라멘 스테이지': [33.590, 130.420], '스시 후쿠즈시': [33.589, 130.419],
+    '카페 레크 커피': [33.590, 130.400],
+    '야타이 코킨짱': [33.591, 130.399],
 };
 function renderFood() {
     const filters = document.getElementById('foodFilters');
@@ -797,7 +812,7 @@ function renderFood() {
         <p class="desc">${r.desc}</p>
         ${r.wait ? `<div class="wait">⏱ ${r.wait}</div>` : ''}
         ${MENUS[r.name] ? `<div style="font-size:13px;line-height:1.8">${MENUS[r.name].map(([m, p]) => `<div style="display:flex;justify-content:space-between"><span>${m}</span><b>${p}</b></div>`).join('')}</div>` : ''}
-        <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.query)}">지도에서 보기 ↗</a>
+        <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.query)}">지도·리뷰 ↗</a> <a class="map" target="_blank" rel="noreferrer" href="https://tabelog.com/fukuoka/rstLst/?vs=1&sk=${encodeURIComponent(r.query)}">타베로그 리뷰 ↗</a>
         </div>
       </article>`).join('');
 }
@@ -1054,13 +1069,16 @@ function drawConvMarkers(items, centerLat, centerLng) {
 }
 // ---- 편의점 로고 아이콘 ----
 function convLogoIcon(label) {
-    const logos = {
-        '세븐일레븐': '<div style="background:#fff;border-radius:6px;width:30px;height:30px;display:flex;flex-direction:column;overflow:hidden;border:1px solid #ccc"><div style="background:#f26522;height:7px"></div><div style="color:#008060;font-weight:900;font-size:13px;text-align:center;line-height:16px">7</div><div style="background:#ed1c24;height:7px"></div></div>',
-        '로손': '<div style="background:#005bac;border-radius:6px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:16px;border:2px solid #fff">L</div>',
-        '패밀리마트': '<div style="background:#fff;border-radius:6px;width:30px;height:30px;display:flex;flex-direction:column;overflow:hidden;border:1px solid #ccc"><div style="background:#00a040;height:10px"></div><div style="background:#005bac;flex:1;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:11px">F</div></div>',
-        '미니스톱': '<div style="background:#ffcf00;border-radius:6px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;color:#333;font-weight:900;font-size:14px;border:2px solid #fff">M</div>',
-        '야마자키': '<div style="background:#d40000;border-radius:6px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:13px;border:2px solid #fff">Y</div>',
+    const domains = {
+        '세븐일레븐': 'sej.co.jp',
+        '로손': 'lawson.co.jp',
+        '패밀리마트': 'family.co.jp',
+        '미니스톱': 'ministop.co.jp',
+        '야마자키': 'yamazakipan.co.jp',
     };
-    const html = logos[label] || '<div style="background:#34d399;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;color:#06281c;font-weight:800;font-size:11px;border:2px solid #fff">편</div>';
-    return L.divIcon({ className: '', html, iconSize: [30, 30], iconAnchor: [15, 15] });
+    const domain = domains[label];
+    const html = domain
+        ? `<div style="background:#fff;border-radius:8px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4)"><img src="https://www.google.com/s2/favicons?domain=${domain}&sz=64" style="width:26px;height:26px" alt="${label}"></div>`
+        : '<div style="background:#34d399;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;color:#06281c;font-weight:800;font-size:11px;border:2px solid #fff">편</div>';
+    return L.divIcon({ className: '', html, iconSize: [32, 32], iconAnchor: [16, 16] });
 }
