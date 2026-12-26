@@ -470,6 +470,8 @@ let foodSortTouched = false;
 let foodQuery = '';
 let foodFavOnly = false;
 let foodOpenOnly = false;
+let foodValueOnly = false;
+function priceMin(price: string): number { const m = price.replace(/,/g, '').match(/\d+/); return m ? Number(m[0]) : 99999; }
 
 // 영업시간 문자열로 지금 영업 중인지 판정 (자정 넘김·요일 표기 대응)
 function isOpenNow(hours: string): boolean {
@@ -512,6 +514,7 @@ function visibleRestaurants(): Restaurant[] {
     (activeGenre === '전체' || r.genre === activeGenre) &&
     (!foodFavOnly || favRestaurants.includes(r.name)) &&
     (!foodOpenOnly || isOpenNow(r.hours)) &&
+    (!foodValueOnly || priceMin(r.price) <= 2000) &&
     (!q || [r.name, r.area, r.genre, r.desc, ...(r.menu?.map(m => m[0]) ?? [])].join(' ').toLowerCase().includes(q))
   );
 }
@@ -553,11 +556,15 @@ function renderFood(): void {
   if (togglesEl) {
     togglesEl.innerHTML = `
       <button class="chip ${foodFavOnly ? 'on' : ''}" data-toggle="fav">♥ 찜만 보기</button>
-      <button class="chip ${foodOpenOnly ? 'on' : ''}" data-toggle="open">지금 영업 중</button>`;
+      <button class="chip ${foodOpenOnly ? 'on' : ''}" data-toggle="open">지금 영업 중</button>
+      <button class="chip ${foodValueOnly ? 'on' : ''}" data-toggle="value">가성비 ¥2,000 이하</button>
+      <button class="chip ${foodValueOnly ? 'on' : ''}" data-toggle="value">가성비</button>`;
     togglesEl.onclick = (e: Event) => {
       const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-toggle]');
       if (!btn) return;
       if (btn.dataset.toggle === 'fav') foodFavOnly = !foodFavOnly;
+      else if (btn.dataset.toggle === 'value') foodValueOnly = !foodValueOnly;
+      else if (btn.dataset.toggle === 'value') foodValueOnly = !foodValueOnly;
       else foodOpenOnly = !foodOpenOnly;
       renderFood();
     };
