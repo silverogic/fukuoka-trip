@@ -870,10 +870,10 @@ async function searchLodging(): Promise<void> {
   const status = document.getElementById('lodgingStatus')!;
   status.textContent = '검색 중…';
   try {
-    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q + ' 후쿠오카')}`);
+    const r = await fetch(`${RATINGS_WORKER}?type=geocode&q=${encodeURIComponent(q + ' 후쿠오카')}`);
     const d = await r.json();
-    if (!d.length) { status.textContent = '찾지 못했어요. 호텔 이름이나 주소를 더 정확히 입력해주세요.'; return; }
-    setLodging({ name: q, lat: Number(d[0].lat), lng: Number(d[0].lon) });
+    if (!d.results?.length) { status.textContent = '찾지 못했어요. 호텔 이름이나 주소를 더 정확히 입력해주세요.'; return; }
+    setLodging({ name: q, lat: d.results[0].lat, lng: d.results[0].lng });
   } catch { status.textContent = '검색에 실패했어요. 잠시 후 다시 시도해주세요.'; }
 }
 document.getElementById('lodgingSearchBtn')?.addEventListener('click', searchLodging);

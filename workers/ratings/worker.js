@@ -38,6 +38,14 @@ export default {
         const d = await res.json();
         return respond({ elements: d.elements || [] }, 86400);
       }
+      if (type === 'geocode') {
+        const q = url.searchParams.get('q') || '';
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(q)}`, {
+          headers: { 'User-Agent': 'fukuoka-trip/1.0 (github.com/silverogic/fukuoka-trip)' },
+        });
+        const d = await res.json();
+        return respond({ results: d.map((x) => ({ name: x.display_name, lat: Number(x.lat), lng: Number(x.lon) })) }, 86400);
+      }
       const q = url.searchParams.get('q');
       if (!q) return new Response(JSON.stringify({ error: 'q or type required' }), { status: 400, headers: cors });
       return respond({ q, rating: null, reviews: null, note: 'source blocked' }, 86400);
