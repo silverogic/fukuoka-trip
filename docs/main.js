@@ -824,8 +824,10 @@ function renderFoodMarkers() {
         .filter(r => activeGenre === '전체' || r.genre === activeGenre)
         .filter(r => FOOD_COORDS[r.name])
         .map(r => {
-        const m = L.marker(FOOD_COORDS[r.name]).addTo(foodMap)
-            .bindPopup(`<b>${r.name}</b><br>${r.genre} · ${r.area} · ${r.price}<br>${r.hours}`);
+        const isFav = favRestaurants.includes(r.name);
+        const icon = isFav ? L.divIcon({ className: '', html: '<div style="background:#ec4899;color:#fff;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:15px;border:2px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.5)">♥</div>', iconSize: [30, 30] }) : undefined;
+        const m = L.marker(FOOD_COORDS[r.name], icon ? { icon } : {}).addTo(foodMap)
+            .bindPopup(`<b>${r.name}</b>${isFav ? ' ♥ 갈 예정' : ''}<br>${r.genre} · ${r.area} · ${r.price}<br>${r.hours}`);
         foodMarkerByName[r.name] = m;
         return m;
     });
@@ -947,6 +949,7 @@ function toggleFav(name) {
     cacheSet('favRestaurants', favRestaurants, 90 * 24 * 60 * 60 * 1000);
     renderFood();
     renderFavList();
+    renderFoodMarkers();
 }
 renderFavList();
 // ---- 호텔 목록 (OpenStreetMap Overpass, 실제 위치 기반) ----
