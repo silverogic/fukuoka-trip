@@ -951,11 +951,11 @@ async function loadHotels() {
         const d = await r.json();
         const hotels = (d.elements || [])
             .filter((e) => e.tags?.name)
-            .map((e) => ({ name: e.tags.name, lat: e.lat, lng: e.lon, stars: e.tags.stars || '' }))
+            .map((e) => ({ name: e.tags.name, nameEn: e.tags['name:en'] || '', lat: e.lat, lng: e.lon, stars: e.tags.stars || '' }))
             .slice(0, 30);
         el.innerHTML = `<div style="font-size:13px;color:var(--muted);margin-bottom:8px">주변 호텔 ${hotels.length}곳 — 누르면 숙소로 저장돼요</div>` +
             '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
-            hotels.map((h) => `<button class="chip hotel-chip" data-hotel="${h.name}" data-lat="${h.lat}" data-lng="${h.lng}">${h.name}${h.stars ? ' ★' + h.stars : ''}</button>`).join('') +
+            hotels.map((h) => `<button class="chip hotel-chip" data-hotel="${h.name}" data-lat="${h.lat}" data-lng="${h.lng}">${h.name}${h.nameEn && h.nameEn !== h.name ? ` <span style="color:var(--muted)">(${h.nameEn})</span>` : ''}${h.stars ? ' ★' + h.stars : ''}</button>`).join('') +
             '</div>';
         el.onclick = (e) => {
             const btn = e.target.closest('[data-hotel]');
