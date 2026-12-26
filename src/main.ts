@@ -660,6 +660,8 @@ const RESTAURANTS: Restaurant[] = [
 ];
 const FOOD_GENRES = ['전체', ...new Set(RESTAURANTS.map(r => r.genre))];
 let activeGenre = '전체';
+let activeFoodSort: 'default' | 'rating' | 'near' = 'default';
+let foodSortTouched = false;
 const GENRE_IMAGES: Record<string, string> = {
   '라멘': 'https://images.unsplash.com/photo-1557872943-16a5ac26437e?w=800&q=80&auto=format&fit=crop',
   '전골': 'https://images.unsplash.com/photo-1547592180-85f173990554?w=800&q=80&auto=format&fit=crop',
@@ -750,8 +752,41 @@ const SHOP_IMAGES: Record<string, string> = {
   '카레 나일': 'https://www.masumasa.jp/nile/wp-content/uploads/2022/03/menu1.jpg',
   '돈카츠 와카바': 'https://arne.media/uploads/2026/01/DSC05936-675x380.jpg',
   '파르페 무라카미': 'https://mrs.living.cdn.anymanager.io/wp-content/uploads/2025/07/20250630_191943-2.jpg',
-  '베이커리 아맘 다코탄': 'https://tabidan.tokyo/wp/wp-content/uploads/2023/04/amam-dacotan21.jpg',
+  '베이커리 아맘 다코탄': 'https://tabidan.tokyo/wp/wp-content/uploads/2023/04/amam-dacotan21.jpg',  '야키니쿠 토라지 텐진점': 'https://miel.tnc.co.jp/wp-content/uploads/DSC09024.jpg',
+  '야키니쿠 얏짱 나카스점': 'https://smokingmap.jp/shop-img/9310/1.jpg',
+  '니쿠덴 (NIKUDEN)': 'https://rimage.gnst.jp/rest/img/ezhznkac0000/s_0n5r.jpg?t=1660826495&g=670',
+  '하카타 야키니쿠 우시노': 'https://fukuoka-guruguru.com/wp-content/uploads/2026/01/ushino1.jpg.webp',
+  '와규 잇토 야키니쿠 보우야': 'https://fukuoka-leapup.jp/app/wp-content/uploads/2025/05/bo_6.jpg',
+  '야키니쿠 코코카라 나카스점': 'https://smokingmap.jp/shop-img/9350/1.jpg',
+  '야키니쿠 규센닌': 'https://gyuusennin.com/wp-content/uploads/2015/12/main03-980x327.png',
+  '니쿠야 니쿠이치 하카타점': 'https://blog.yuyansoftware.com.tw/wp-content/uploads/2025/08/PXL_20250131_072553354-a1-1024x576.jpg',
+  '타이겐 본관': 'https://www.taigen.jp/shared/img/honkan/reserve-photo.jpg',
+  '야키니쿠 스도우 하루요시': 'https://arne.media/uploads/2021/01/1DE26534-0CA9-4004-A5AA-4FB6A3530023-675x675.jpeg',
+  '야키니쿠 조조엔': 'https://stat.ameba.jp/user_images/20220923/10/raycoco/ac/f2/j/o0638063815178480191.jpg?caw=800',
+  '야키니쿠 라이크': 'https://corp.smaregi.jp/news/press/20221021/like4.jpg',
+  '규카츠 모토무라': 'https://hachiku.biz/wp-content/uploads/2017/08/motomura_fku6.jpg',
+  '스테이크 하우스 미야자키': 'https://imgfp.hotp.jp/IMGH/45/27/P026094527/P026094527_1024.jpg',
+  '야키니쿠 후타고': 'https://ftg-company.com/wp-content/uploads/2026/05/yakinikufutago-81-scaled-e1778648745649.jpg',
 };
+// 대표 메뉴 실제 사진 (고기 카테고리)
+const MENU_IMAGES: Record<string, string> = {
+  '야키니쿠 토라지 텐진점': 'https://fukuokahakata.goguynet.jp/wp-content/uploads/sites/276/2025/02/c5b24a0cde72728e5f9fdb15a2638d50.jpg',
+  '야키니쿠 얏짱 나카스점': 'https://ximg.retty.me/crop/s524x524/q80/das/-/retty/img_repo/2l/01/35057095.jpg',
+  '니쿠덴 (NIKUDEN)': 'https://cdn.r-corona.jp/prd.rb.r-corona.jp/assets/site_files/tskimbe0/66318046/p5v6.jpg',
+  '하카타 야키니쿠 우시노': 'https://fukuoka-guruguru.com/wp-content/uploads/2026/01/ushino4.jpg.webp',
+  '와규 잇토 야키니쿠 보우야': 'https://fukuoka-leapup.jp/app/wp-content/uploads/2025/05/bo_107-800x800.jpg',
+  '야키니쿠 코코카라 나카스점': 'https://smokingmap.jp/shop-img/9350/3.jpg',
+  '야키니쿠 규센닌': 'https://lh5.googleusercontent.com/p/AF1QipMWVy147j9MrU41CfARhNVNnti8VTarrwnrITRC=s1600-w800-k-no',
+  '니쿠야 니쿠이치 하카타점': 'https://viablog.okmall.tw/images/product/3118_20191106.jpg',
+  '타이겐 본관': 'https://livedoor.blogimg.jp/mantaro_club/imgs/7/9/796c7d37.jpg',
+  '야키니쿠 스도우 하루요시': 'https://shonokunblog.com/wp-content/uploads/2025/11/IMG_20251122_121519-1024x771.jpg',
+  '야키니쿠 조조엔': 'https://lh3.ggpht.com/p/AF1QipOVjfiTYXG7IDHjsXX6HAIsANfoVRn5qD5s5mU2=s1024',
+  '야키니쿠 라이크': 'https://buffalo-food.co.jp/bfs/wp-content/themes/bfs/img/index/prologue-like.png',
+  '규카츠 모토무라': 'https://www.fukuoka-navi.jp/wp-content/uploads/2022/09/IMG-6370-600x450.jpg',
+  '스테이크 하우스 미야자키': 'https://pds.exblog.jp/pds/1/202012/16/68/d0316868_08364913.jpg',
+  '야키니쿠 후타고': 'https://cdn.r-corona.jp/prd.rb.r-corona.jp/assets/site_files/5dex3gsv/77923290/8df0_.png',
+};
+
 const FOOD_COORDS: Record<string, [number, number]> = {
   '이치란 본점': [33.594, 130.404], '신신 라멘 하카타역점': [33.590, 130.420],
   '잇푸도 다이묘 본점': [33.588, 130.395], '모츠나베 오오야마': [33.590, 130.421],
@@ -838,15 +873,32 @@ function renderFood(): void {
     renderFood();
     renderFoodMarkers();
   };
+  const sortEl = document.getElementById('foodSort');
+  const effectiveSort = foodSortTouched ? activeFoodSort : (lodging ? 'near' : 'default');
+  if (sortEl) {
+    const sorts: [string, string][] = [['default', '기본순'], ['rating', '평점 높은순']];
+    if (lodging) sorts.push(['near', '숙소에서 가까운순']);
+    sortEl.innerHTML = sorts.map(([v, label]) => `<button class="chip ${v === effectiveSort ? 'on' : ''}" data-sort="${v}">${label}</button>`).join('');
+    sortEl.onclick = (e: Event) => {
+      const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-sort]');
+      if (!btn) return;
+      activeFoodSort = btn.dataset.sort as typeof activeFoodSort;
+      foodSortTouched = true;
+      renderFood();
+    };
+  }
   list.onclick = (e: Event) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-fav]');
     if (btn) toggleFav(btn.dataset.fav!);
   };
   const sorted = [...RESTAURANTS].sort((a, b) => {
-    if (!lodging) return 0;
-    const da = FOOD_COORDS[a.name] ? haversineKm({ name: '', lat: lodging.lat, lng: lodging.lng, query: '' }, { name: '', lat: FOOD_COORDS[a.name][0], lng: FOOD_COORDS[a.name][1], query: '' }) : 999;
-    const db = FOOD_COORDS[b.name] ? haversineKm({ name: '', lat: lodging.lat, lng: lodging.lng, query: '' }, { name: '', lat: FOOD_COORDS[b.name][0], lng: FOOD_COORDS[b.name][1], query: '' }) : 999;
-    return da - db;
+    if (effectiveSort === 'rating') return (RATINGS[b.name]?.[0] ?? 0) - (RATINGS[a.name]?.[0] ?? 0);
+    if (effectiveSort === 'near' && lodging) {
+      const da = FOOD_COORDS[a.name] ? haversineKm({ name: '', lat: lodging.lat, lng: lodging.lng, query: '' }, { name: '', lat: FOOD_COORDS[a.name][0], lng: FOOD_COORDS[a.name][1], query: '' }) : 999;
+      const db = FOOD_COORDS[b.name] ? haversineKm({ name: '', lat: lodging.lat, lng: lodging.lng, query: '' }, { name: '', lat: FOOD_COORDS[b.name][0], lng: FOOD_COORDS[b.name][1], query: '' }) : 999;
+      return da - db;
+    }
+    return 0;
   });
   list.innerHTML = sorted
     .filter(r => activeGenre === '전체' || r.genre === activeGenre)
@@ -859,6 +911,7 @@ function renderFood(): void {
         ${ratingHtml(r.name)}
         <p class="desc">${r.desc}</p>
         ${r.wait ? `<div class="wait">⏱ ${r.wait}</div>` : ''}
+        ${MENU_IMAGES[r.name] ? `<figure style="margin:0"><img src="${MENU_IMAGES[r.name]}" alt="${r.name} 대표 메뉴" loading="lazy" style="width:100%;height:120px;object-fit:cover;border-radius:10px;display:block"><figcaption style="font-size:11px;color:var(--muted);margin-top:3px">대표 메뉴 실제 사진</figcaption></figure>` : ''}
         ${MENUS[r.name] ? `<div style="font-size:13px;line-height:1.8">${MENUS[r.name].map(([m, p]) => `<div style="display:flex;justify-content:space-between"><span>${m}</span><b>${p}</b></div>`).join('')}</div>` : ''}
         <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.query)}">지도·리뷰 ↗</a> <a class="map" target="_blank" rel="noreferrer" href="https://tabelog.com/fukuoka/rstLst/?vs=1&sk=${encodeURIComponent(r.query)}">타베로그 리뷰 ↗</a>
         </div>
