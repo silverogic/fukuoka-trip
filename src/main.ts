@@ -859,6 +859,7 @@ function setLodging(l: Lodging): void {
   renderCatalog();
   renderFood();
   initTransport();
+  drawLodgingMarkers();
   toast('숙소 위치를 저장했어요.');
 }
 async function searchLodging(): Promise<void> {
@@ -1058,3 +1059,17 @@ function addAirportMarker(m: any): void {
   L.marker([33.5859, 130.4507], { icon: airportIcon(), zIndexOffset: 900 }).addTo(m)
     .bindPopup('<b>후쿠오카공항</b><br>기준점 · 하카타역 지하철 약 5분');
 }
+
+// ---- 숙소 마커 ----
+let lodgingMarkers: any[] = [];
+function drawLodgingMarkers(): void {
+  lodgingMarkers.forEach(m => m.remove());
+  lodgingMarkers = [];
+  if (!lodging || typeof L === 'undefined') return;
+  const icon = L.divIcon({ className: '', html: '<div style="background:#f97316;color:#fff;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:17px;border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.5)">⌂</div>', iconSize: [36, 36], iconAnchor: [18, 18] });
+  [map, foodMap, convMap].forEach(m => {
+    if (m) lodgingMarkers.push(L.marker([lodging!.lat, lodging!.lng], { icon, zIndexOffset: 950 }).addTo(m)
+      .bindPopup(`<b>내 숙소</b><br>${lodging!.name}`));
+  });
+}
+drawLodgingMarkers();
