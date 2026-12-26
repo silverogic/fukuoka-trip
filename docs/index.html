@@ -271,9 +271,16 @@
 <section class="info">
   <h2>여행 예산</h2>
   <div class="info-card">
-    <div class="row" style="flex-wrap:wrap">
+    <div class="row" style="flex-wrap:wrap;margin-bottom:14px">
+      <label for="budgetCap" style="font-weight:700">총 예산</label>
+      <input id="budgetCap" type="number" inputmode="numeric" placeholder="총 예산 엔 (¥)" style="width:170px;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0d1626;color:var(--text)">
+      <span id="budgetCapKrw" style="color:var(--muted);font-size:13px"></span>
+    </div>
+    <div id="budgetSummary"></div>
+    <div class="row" style="flex-wrap:wrap;margin-top:14px">
+      <input id="budgetDate" type="date" aria-label="지출 날짜" style="padding:10px;border-radius:8px;border:1px solid var(--line);background:#0d1626;color:var(--text);color-scheme:dark">
       <input id="budgetName" type="text" placeholder="항목 (예: 라멘)" style="flex:1;min-width:140px;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0d1626;color:var(--text)">
-      <input id="budgetAmount" type="number" placeholder="엔 (¥)" style="width:130px;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0d1626;color:var(--text)">
+      <input id="budgetAmount" type="number" inputmode="numeric" placeholder="엔 (¥)" style="width:130px;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0d1626;color:var(--text)">
       <button class="add" id="budgetAddBtn" style="flex:0 0 auto;padding:9px 16px">추가</button>
     </div>
     <div id="budgetList" style="margin-top:12px"></div>
@@ -308,8 +315,8 @@
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
 <!-- 버전 올릴 때 main.js와 data.js 쿼리를 같이 올릴 것 -->
-<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261226-76"}}</script>
-<script type="module" src="./main.js?v=20261226-76"></script>
+<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261226-77"}}</script>
+<script type="module" src="./main.js?v=20261226-77"></script>
 <div id="toast" role="status"></div>
 </body>
 </html>

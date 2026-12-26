@@ -1095,30 +1095,91 @@ async function loadLiveEvents() {
     catch { /* 정적 목록 유지 */ }
 }
 let budgetItems = cacheGet('budgetItems') || [];
+let budgetCap = cacheGet('budgetCap') || 0;
+function krwText(yen) {
+    return jpyRate ? ` · 약 ${Math.round(yen * jpyRate).toLocaleString()}원` : '';
+}
 function renderBudget() {
     const list = document.getElementById('budgetList');
     const total = document.getElementById('budgetTotal');
-    if (!list || !total)
+    const summary = document.getElementById('budgetSummary');
+    const capInput = document.getElementById('budgetCap');
+    const capKrw = document.getElementById('budgetCapKrw');
+    const dateInput = document.getElementById('budgetDate');
+    if (!list || !total || !summary)
         return;
-    list.innerHTML = budgetItems.length
-        ? budgetItems.map((b, i) => `<div class="row" style="padding:6px 0"><span style="flex:1">${b.name}</span><span>¥${b.amount.toLocaleString()}</span><button class="icon-btn" data-budget-del="${i}" aria-label="삭제">✕</button></div>`).join('')
-        : '<div style="color:var(--muted)">아직 항목이 없어요. 지출을 추가해보세요.</div>';
+    if (capInput && document.activeElement !== capInput)
+        capInput.value = budgetCap ? String(budgetCap) : '';
+    if (capKrw)
+        capKrw.textContent = budgetCap ? krwText(budgetCap).replace(' · ', '') : '';
+    if (dateInput && !dateInput.value)
+        dateInput.value = new Date().toISOString().slice(0, 10);
     const sum = budgetItems.reduce((a, b) => a + b.amount, 0);
-    total.innerHTML = `합계 ¥${sum.toLocaleString()}${jpyRate ? ` · 약 ${(sum * jpyRate).toLocaleString(undefined, { maximumFractionDigits: 0 })}원` : ''}`;
+    if (budgetCap > 0) {
+        const remain = budgetCap - sum;
+        const pct = Math.min(100, Math.round((sum / budgetCap) * 100));
+        summary.innerHTML = `
+      <div class="row" style="flex-wrap:wrap">
+        <span>사용 <b>¥${sum.toLocaleString()}</b>${krwText(sum)}</span>
+        <span style="flex:1"></span>
+        <span style="color:${remain < 0 ? '#f87171' : 'var(--good)'};font-weight:700">${remain < 0 ? '예산 초과' : '남은 예산'} ¥${Math.abs(remain).toLocaleString()}${krwText(Math.abs(remain))}</span>
+      </div>
+      <div style="height:8px;border-radius:999px;background:#0d1626;margin-top:8px;overflow:hidden">
+        <div style="height:100%;width:${pct}%;background:${remain < 0 ? '#f87171' : 'linear-gradient(90deg,#0068b7,#38bdf8)'};border-radius:999px"></div>
+      </div>
+      <div style="color:var(--muted);font-size:12px;margin-top:4px">총 예산의 ${pct}% 사용</div>`;
+    }
+    else {
+        summary.innerHTML = '<div style="color:var(--muted)">총 예산을 입력하면 남은 금액과 사용률이 표시돼요.</div>';
+    }
+    if (!budgetItems.length) {
+        list.innerHTML = '<div style="color:var(--muted)">아직 항목이 없어요. 날짜별 지출을 추가해보세요.</div>';
+    }
+    else {
+        const byDate = new Map();
+        budgetItems.forEach((item, idx) => {
+            const key = item.date || '날짜 없음';
+            if (!byDate.has(key))
+                byDate.set(key, []);
+            byDate.get(key).push({ item, idx });
+        });
+        const dates = [...byDate.keys()].sort((a, b) => a === '날짜 없음' ? 1 : b === '날짜 없음' ? -1 : a.localeCompare(b));
+        list.innerHTML = dates.map(date => {
+            const rows = byDate.get(date);
+            const daySum = rows.reduce((a, r) => a + r.item.amount, 0);
+            const label = date === '날짜 없음' ? date : (() => {
+                const d = new Date(date + 'T00:00:00');
+                return `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`;
+            })();
+            return `<div style="margin-top:14px">
+        <div class="row" style="border-bottom:1px solid var(--line);padding-bottom:6px">
+          <b style="flex:1">${label}</b><span style="color:var(--accent2);font-weight:700">¥${daySum.toLocaleString()}${krwText(daySum)}</span>
+        </div>
+        ${rows.map(({ item, idx }) => `<div class="row" style="padding:6px 0"><span style="flex:1">${item.name}</span><span>¥${item.amount.toLocaleString()}</span><button class="icon-btn" data-budget-del="${idx}" aria-label="삭제">✕</button></div>`).join('')}
+      </div>`;
+        }).join('');
+    }
+    total.innerHTML = `전체 합계 ¥${sum.toLocaleString()}${krwText(sum)}`;
     list.querySelectorAll('[data-budget-del]').forEach(btn => btn.onclick = () => {
         budgetItems.splice(Number(btn.dataset.budgetDel), 1);
         cacheSet('budgetItems', budgetItems, 90 * 24 * 60 * 60 * 1000);
         renderBudget();
     });
 }
+document.getElementById('budgetCap')?.addEventListener('input', (e) => {
+    budgetCap = Number(e.target.value) || 0;
+    cacheSet('budgetCap', budgetCap, 90 * 24 * 60 * 60 * 1000);
+    renderBudget();
+});
 document.getElementById('budgetAddBtn')?.addEventListener('click', () => {
+    const date = document.getElementById('budgetDate').value;
     const name = document.getElementById('budgetName').value.trim();
     const amount = Number(document.getElementById('budgetAmount').value);
     if (!name || !amount) {
         toast('항목과 금액을 입력해주세요.');
         return;
     }
-    budgetItems.push({ name, amount });
+    budgetItems.push({ name, amount, date: date || undefined });
     cacheSet('budgetItems', budgetItems, 90 * 24 * 60 * 60 * 1000);
     document.getElementById('budgetName').value = '';
     document.getElementById('budgetAmount').value = '';
