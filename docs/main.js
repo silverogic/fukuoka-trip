@@ -53,6 +53,7 @@ const DAY_COLORS = ['#6366f1', '#38bdf8', '#34d399', '#fbbf24'];
 let jpyRate = 0;
 let lodging = null;
 let favRestaurants = [];
+let favPlaces = [];
 let foodMap = null;
 let foodMarkers = [];
 let transportMap = null;
@@ -267,6 +268,7 @@ document.getElementById('search').addEventListener('input', (e) => {
 });
 lodging = cacheGet('lodging');
 favRestaurants = cacheGet('favRestaurants') || [];
+favPlaces = cacheGet('favPlaces') || [];
 loadPlan();
 renderFilters();
 renderCatalog();
@@ -1085,7 +1087,6 @@ function convLogoIcon(label) {
     return L.divIcon({ className: '', html, iconSize: [32, 32], iconAnchor: [16, 16] });
 }
 // ---- 장소 찜하기 ----
-let favPlaces = cacheGet('favPlaces') || [];
 function toggleFavPlace(id) {
     if (favPlaces.includes(id))
         favPlaces = favPlaces.filter(x => x !== id);

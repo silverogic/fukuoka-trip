@@ -73,6 +73,7 @@ let jpyRate = 0;
 interface Lodging { name: string; lat: number; lng: number }
 let lodging: Lodging | null = null;
 let favRestaurants: string[] = [];
+let favPlaces: string[] = [];
 let foodMap: any = null;
 let foodMarkers: any[] = [];
 let transportMap: any = null;
@@ -253,6 +254,7 @@ document.getElementById('search')!.addEventListener('input', (e: Event) => {
 
 lodging = cacheGet<Lodging>('lodging');
 favRestaurants = cacheGet<string[]>('favRestaurants') || [];
+favPlaces = cacheGet<string[]>('favPlaces') || [];
 loadPlan();
 renderFilters();
 renderCatalog();
@@ -1018,7 +1020,7 @@ function convLogoIcon(label: string): any {
 }
 
 // ---- 장소 찜하기 ----
-let favPlaces: string[] = cacheGet<string[]>('favPlaces') || [];
+
 function toggleFavPlace(id: string): void {
   if (favPlaces.includes(id)) favPlaces = favPlaces.filter(x => x !== id);
   else { favPlaces.push(id); const p = PLACES.find(x => x.id === id); toast(`${p?.name || '장소'} 찜했어요.`); }
