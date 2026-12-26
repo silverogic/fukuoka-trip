@@ -110,7 +110,7 @@ function renderCatalog(){
   document.querySelectorAll<HTMLElement>('[data-add]').forEach(b => b.onclick = () => {
     const id = b.dataset.add!;
     const day = Number((document.getElementById('day-'+id) as HTMLSelectElement).value);
-    if(!plan.flat().includes(id)) plan[day].push(id);
+    if(!plan.flat().includes(id)){ plan[day].push(id); toast(`${day+1}일차에 추가했어요.`); }
     savePlan(); renderCatalog(); renderPlanner();
   });
 }
@@ -149,7 +149,7 @@ function renderPlanner(){
 document.getElementById('shareBtn')!.onclick = async () => {
   const encoded = plan.map(ids => ids.join(',')).join('.');
   const url = `${location.origin}${location.pathname}?plan=${encoded}`;
-  try{ await navigator.clipboard.writeText(url); alert('공유 링크를 복사했어요.'); }
+  try{ await navigator.clipboard.writeText(url); toast('공유 링크를 복사했어요.'); }
   catch(e){ prompt('아래 링크를 복사하세요.', url); }
 };
 document.getElementById('printBtn')!.onclick = () => window.print();
@@ -159,6 +159,10 @@ document.getElementById('clearBtn')!.onclick = () => {
 
 const WMO: Record<number, string> = {0:'맑음',1:'대체로 맑음',2:'부분적으로 흐림',3:'흐림',45:'안개',48:'안개',51:'이슬비',53:'이슬비',55:'이슬비',61:'약한 비',63:'비',65:'강한 비',71:'약한 눈',73:'눈',75:'강한 눈',80:'소나기',81:'소나기',82:'강한 소나기',95:'뇌우'};
 async function loadRealtime(){
+  const cachedWeather = cacheGet<string>('weather');
+  if (cachedWeather) document.getElementById('weather')!.innerHTML = cachedWeather;
+  const cachedFx = cacheGet<string>('fx');
+  if (cachedFx) document.getElementById('fx')!.innerHTML = cachedFx;
   const cities: [string, number, number][] = [['후쿠오카',33.59,130.42],['시모노세키',33.96,130.94]];
   try{
     const rows = await Promise.all(cities.map(async ([name,lat,lon]: [string, number, number]) => {
@@ -166,13 +170,17 @@ async function loadRealtime(){
       const d = await r.json();
       return `${name}: <b>${d.current.temperature_2m}°C</b> (체감 ${d.current.apparent_temperature}°C) ${WMO[d.current.weather_code]||''}<br>오늘 ${d.daily.temperature_2m_min[0]}~${d.daily.temperature_2m_max[0]}°C · 강수확률 ${d.daily.precipitation_probability_max[0]}%`;
     }));
-    document.getElementById('weather')!.innerHTML = rows.join('<hr style="border-color:var(--line)">') + '<br><small style="color:var(--muted)">Open-Meteo 실시간 · ' + new Date().toLocaleTimeString('ko-KR') + ' 기준</small>';
+    const weatherHtml = rows.join('<hr style="border-color:var(--line)">') + '<br><small style="color:var(--muted)">Open-Meteo 실시간 · ' + new Date().toLocaleTimeString('ko-KR') + ' 기준</small>';
+    document.getElementById('weather')!.innerHTML = weatherHtml;
+    cacheSet('weather', weatherHtml, 30 * 60 * 1000);
   }catch(e){ document.getElementById('weather')!.textContent = '날씨를 불러오지 못했어요.'; }
   try{
     const r = await fetch('https://open.er-api.com/v6/latest/JPY');
     const d = await r.json();
     const krw100 = d.rates.KRW * 100;
-    document.getElementById('fx')!.innerHTML = `100엔 = <b>${krw100.toLocaleString(undefined,{maximumFractionDigits:1})}원</b><br>1,000엔 = ${Math.round(d.rates.KRW*1000).toLocaleString()}원 · 10,000엔 = ${Math.round(d.rates.KRW*10000).toLocaleString()}원<br><small style="color:var(--muted)">기준 ${d.time_last_update_utc}</small>`;
+    const fxHtml = `100엔 = <b>${krw100.toLocaleString(undefined,{maximumFractionDigits:1})}원</b><br>1,000엔 = ${Math.round(d.rates.KRW*1000).toLocaleString()}원 · 10,000엔 = ${Math.round(d.rates.KRW*10000).toLocaleString()}원<br><small style="color:var(--muted)">기준 ${d.time_last_update_utc}</small>`;
+    document.getElementById('fx')!.innerHTML = fxHtml;
+    cacheSet('fx', fxHtml, 60 * 60 * 1000);
   }catch(e){ document.getElementById('fx')!.textContent = '환율을 불러오지 못했어요.'; }
 }
 loadRealtime();
@@ -239,11 +247,14 @@ function initTransport(): void {
   const options = spots.map((s, i) => `<option value="${i}">${s.name}</option>`).join('');
   fromSel.innerHTML = options;
   toSel.innerHTML = options;
-  fromSel.value = '1'; // 하카타역
-  toSel.value = '0';   // 후쿠오카공항
+  const savedRoute = cacheGet<{from: string, to: string, mode: string}>('route');
+  fromSel.value = savedRoute?.from ?? '1'; // 하카타역
+  toSel.value = savedRoute?.to ?? '0';     // 후쿠오카공항
+  if (savedRoute?.mode) modeSel.value = savedRoute.mode;
   const speeds: Record<string, number> = { transit: 28, walking: 4.5, driving: 32 };
   const modeNames: Record<string, string> = { transit: '대중교통', walking: '도보', driving: '자동차' };
   function search(): void {
+    cacheSet('route', { from: fromSel.value, to: toSel.value, mode: modeSel.value }, 30 * 24 * 60 * 60 * 1000);
     const from = spots[Number(fromSel.value)];
     const to = spots[Number(toSel.value)];
     if (from === to) { result.innerHTML = '출발지와 도착지가 같아요.'; return; }
@@ -264,3 +275,24 @@ function initTransport(): void {
   search();
 }
 initTransport();
+
+// ---- localStorage 캐시 & UX ----
+function cacheGet<T>(key: string): T | null {
+  try {
+    const raw = localStorage.getItem('fukuoka-cache:' + key);
+    if (!raw) return null;
+    const { at, ttl, data } = JSON.parse(raw);
+    if (Date.now() - at > ttl) return null;
+    return data as T;
+  } catch { return null; }
+}
+function cacheSet(key: string, data: unknown, ttlMs: number): void {
+  try { localStorage.setItem('fukuoka-cache:' + key, JSON.stringify({ at: Date.now(), ttl: ttlMs, data })); } catch {}
+}
+function toast(msg: string): void {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2200);
+}
