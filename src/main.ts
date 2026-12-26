@@ -339,6 +339,7 @@ function initTabs(): void {
   function show(tab: string): void {
     document.getElementById('tab-places')!.hidden = tab !== 'places';
     document.getElementById('tab-transport')!.hidden = tab !== 'transport';
+    document.getElementById('tab-conv')!.hidden = tab !== 'conv';
     buttons.forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     cacheSet('tab', tab, 30 * 24 * 60 * 60 * 1000);
     if (tab === 'places' && map) setTimeout(() => map.invalidateSize(), 50);
@@ -383,4 +384,45 @@ document.getElementById('convToggle')?.addEventListener('change', (e: Event) => 
 if (cacheGet<boolean>('conv')) {
   const toggle = document.getElementById('convToggle') as HTMLInputElement | null;
   if (toggle) { toggle.checked = true; setTimeout(loadConvenience, 800); }
+}
+
+// ---- 편의점 탭 ----
+async function searchConvenienceTab(): Promise<void> {
+  const sel = document.getElementById('convArea') as HTMLSelectElement;
+  const status = document.getElementById('convStatus')!;
+  const list = document.getElementById('convList')!;
+  const [lat, lng] = sel.value.split(',').map(Number);
+  cacheSet('convArea', sel.value, 30 * 24 * 60 * 60 * 1000);
+  status.textContent = '검색 중…';
+  const query = `[out:json][timeout:20];node["shop"="convenience"](around:1500,${lat},${lng});out body 100;`;
+  try {
+    const r = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      body: 'data=' + encodeURIComponent(query),
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    });
+    const d = await r.json();
+    const items = (d.elements || []).map((el: any) => ({
+      name: el.tags?.name || '편의점',
+      brand: el.tags?.brand || '',
+      hours: el.tags?.['opening_hours'] || '',
+      lat: el.lat, lng: el.lon,
+      dist: haversineKm({ name: '', lat, lng, query: '' }, { name: '', lat: el.lat, lng: el.lon, query: '' }),
+    })).sort((a: any, b: any) => a.dist - b.dist);
+    status.textContent = `${items.length}곳을 찾았어요. 가까운 순으로 정렬했어요.`;
+    list.innerHTML = items.map((it: any) => `
+      <article class="card">
+        <h3>${it.name}</h3>
+        <div class="meta"><span class="tag">약 ${it.dist < 1 ? Math.round(it.dist * 1000) + 'm' : it.dist.toFixed(1) + 'km'}</span>${it.hours ? `<span class="tag">${it.hours}</span>` : ''}</div>
+        <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${it.lat},${it.lng}">지도에서 보기 ↗</a>
+      </article>`).join('') || '<div class="empty">주변에서 편의점을 찾지 못했어요.</div>';
+  } catch {
+    status.textContent = '편의점 정보를 불러오지 못했어요. 잠시 후 다시 시도해주세요.';
+  }
+}
+document.getElementById('convSearchBtn')?.addEventListener('click', searchConvenienceTab);
+const savedConvArea = cacheGet<string>('convArea');
+if (savedConvArea) {
+  const sel = document.getElementById('convArea') as HTMLSelectElement | null;
+  if (sel) sel.value = savedConvArea;
 }

@@ -68,6 +68,7 @@
 <nav style="position:sticky;top:64px;z-index:9;background:rgba(11,18,32,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 18px;display:flex;gap:8px;justify-content:center">
   <button class="chip on" data-tab="places" style="font-size:15px;padding:10px 22px">장소 · 일정</button>
   <button class="chip" data-tab="transport" style="font-size:15px;padding:10px 22px">교통 · 실시간</button>
+  <button class="chip" data-tab="conv" style="font-size:15px;padding:10px 22px">편의점</button>
 </nav>
 
 <div id="tab-places">
@@ -139,9 +140,30 @@
 </section>
 
 </div>
+
+<div id="tab-conv" hidden>
+<section class="info" style="padding-top:18px">
+  <h2 style="font-size:18px">편의점 찾기</h2>
+  <div class="info-card" style="margin-bottom:14px">
+    <div class="row" style="flex-wrap:wrap">
+      <select id="convArea" aria-label="지역 선택" style="flex:1;min-width:160px">
+        <option value="33.590,130.420">하카타역 주변</option>
+        <option value="33.590,130.399">텐진 주변</option>
+        <option value="33.594,130.406">나카스 주변</option>
+        <option value="33.521,130.535">다자이후 주변</option>
+        <option value="33.957,130.946">시모노세키 가라토 주변</option>
+        <option value="32.803,130.708">구마모토 중심</option>
+      </select>
+      <button class="add" id="convSearchBtn" style="flex:0 0 auto;padding:8px 18px">편의점 검색</button>
+    </div>
+    <div id="convStatus" style="margin-top:10px;color:var(--muted);font-size:13px">지역을 고르고 검색하면 반경 1.5km 안의 편의점을 보여줘요.</div>
+  </div>
+  <div class="grid" id="convList"></div>
+</section>
+</div>
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
-<script type="module" src="./main.js?v=20261226-7"></script>
+<script type="module" src="./main.js?v=20261226-8"></script>
 <div id="toast" role="status"></div>
 </body>
 </html>
