@@ -1402,3 +1402,24 @@ document.getElementById('shareSouvenirBtn')?.addEventListener('click', () => {
     }
     copyShare(shareLink({ favSouvenirs: encodeURIComponent(favSouvenirs.join('|')) }));
 });
+// ---- 실제 노선 안내 (Worker + Yahoo!路線情報) ----
+async function loadRealRoute(fromName, toName) {
+    const el = document.getElementById('realRoute');
+    if (!el)
+        return;
+    el.innerHTML = '<div style="color:var(--muted);font-size:13px;margin-top:10px">실제 노선 조회 중…</div>';
+    try {
+        const r = await fetch(`${RATINGS_WORKER}?type=route&from=${encodeURIComponent(fromName)}&to=${encodeURIComponent(toName)}`);
+        const d = await r.json();
+        if (!d.routes?.length) {
+            el.innerHTML = '';
+            return;
+        }
+        el.innerHTML = `<div class="info-card" style="margin-top:10px"><h3>실제 노선 (Yahoo!路線情報)</h3>` +
+            d.routes.map((x, i) => `<div style="padding:6px 0">루트 ${i + 1}: <b>${x.depart} → ${x.arrive}</b> · ${x.mins}분 · ¥${x.fare} · 환승 ${x.transfers}회${d.line ? ' · ' + d.line : ''}</div>`).join('') +
+            '</div>';
+    }
+    catch {
+        el.innerHTML = '';
+    }
+}

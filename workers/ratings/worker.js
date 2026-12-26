@@ -38,6 +38,23 @@ export default {
         const d = await res.json();
         return respond({ elements: d.elements || [] }, 86400);
       }
+      if (type === 'route') {
+        const from = url.searchParams.get('from') || '';
+        const to = url.searchParams.get('to') || '';
+        const res = await fetch(`https://transit.yahoo.co.jp/search/result?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, {
+          headers: { 'User-Agent': 'Mozilla/5.0' },
+        });
+        const html = await res.text();
+        const text = html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+        const routes = [];
+        const re = /ルート \d+ ([0-9:]+) → ([0-9:]+) ([0-9]+)分 ([0-9,]+) 円 乗換： ([0-9]+) 回/g;
+        let m;
+        while ((m = re.exec(text)) && routes.length < 3) {
+          routes.push({ depart: m[1], arrive: m[2], mins: Number(m[3]), fare: m[4], transfers: Number(m[5]) });
+        }
+        const lineMatch = text.match(/([\u4e00-\u9fffァ-ヶー]+線) [^ ]+行/);
+        return respond({ from, to, routes, line: lineMatch ? lineMatch[1] : null, source: 'yahoo-transit' }, 300);
+      }
       if (type === 'geocode') {
         const q = url.searchParams.get('q') || '';
         const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(q)}`, {
