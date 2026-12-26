@@ -89,6 +89,25 @@
   </aside>
 </main>
 
+
+<section class="info">
+  <h2 style="font-size:18px">교통편 검색</h2>
+  <div class="info-card">
+    <div class="row" style="flex-wrap:wrap">
+      <select id="fromSel" aria-label="출발지" style="flex:1;min-width:160px"></select>
+      <button class="icon-btn" id="swapBtn" aria-label="출발·도착 바꾸기" style="font-size:18px">⇄</button>
+      <select id="toSel" aria-label="도착지" style="flex:1;min-width:160px"></select>
+      <select id="modeSel" aria-label="이동 수단">
+        <option value="transit">대중교통</option>
+        <option value="walking">도보</option>
+        <option value="driving">자동차</option>
+      </select>
+      <button class="add" id="routeBtn" style="flex:0 0 auto;padding:8px 18px">경로 검색</button>
+    </div>
+    <div id="routeResult" style="margin-top:12px"></div>
+  </div>
+</section>
+
 <section class="info">
   <h2 style="font-size:18px">교통 · 실용 정보</h2>
   <div class="info-grid">

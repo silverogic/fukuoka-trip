@@ -209,3 +209,58 @@ renderFilters();
 renderCatalog();
 renderPlanner();
 initMap();
+// ---- 교통편 검색 ----
+interface Spot { name: string; lat: number; lng: number; query: string }
+const STATIONS: Spot[] = [
+  { name: '후쿠오카공항', lat: 33.585, lng: 130.451, query: '福岡空港' },
+  { name: '하카타역', lat: 33.590, lng: 130.420, query: '博多駅' },
+  { name: '텐진역', lat: 33.590, lng: 130.399, query: '天神駅 福岡' },
+  { name: '나카스카와바타역', lat: 33.595, lng: 130.405, query: '中洲川端駅' },
+  { name: '다자이후역', lat: 33.518, lng: 130.534, query: '太宰府駅' },
+  { name: '니시테츠후쓰카이치역', lat: 33.497, lng: 130.515, query: '西鉄二日市駅' },
+  { name: '고쿠라역', lat: 33.887, lng: 130.883, query: '小倉駅' },
+  { name: '모지코역', lat: 33.944, lng: 130.963, query: '門司港駅' },
+  { name: '시모노세키역', lat: 33.950, lng: 130.921, query: '下関駅' },
+  { name: '유후인역', lat: 33.262, lng: 131.355, query: '由布院駅' },
+  { name: '벳푸역', lat: 33.280, lng: 131.501, query: '別府駅' },
+];
+function haversineKm(a: Spot, b: Spot): number {
+  const R = 6371, rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function initTransport(): void {
+  const spots: Spot[] = [...STATIONS, ...PLACES.map(p => ({ name: p.name, lat: p.lat, lng: p.lng, query: p.query }))];
+  const fromSel = document.getElementById('fromSel') as HTMLSelectElement;
+  const toSel = document.getElementById('toSel') as HTMLSelectElement;
+  const modeSel = document.getElementById('modeSel') as HTMLSelectElement;
+  const result = document.getElementById('routeResult')!;
+  const options = spots.map((s, i) => `<option value="${i}">${s.name}</option>`).join('');
+  fromSel.innerHTML = options;
+  toSel.innerHTML = options;
+  fromSel.value = '1'; // 하카타역
+  toSel.value = '0';   // 후쿠오카공항
+  const speeds: Record<string, number> = { transit: 28, walking: 4.5, driving: 32 };
+  const modeNames: Record<string, string> = { transit: '대중교통', walking: '도보', driving: '자동차' };
+  function search(): void {
+    const from = spots[Number(fromSel.value)];
+    const to = spots[Number(toSel.value)];
+    if (from === to) { result.innerHTML = '출발지와 도착지가 같아요.'; return; }
+    const km = haversineKm(from, to);
+    const estMins = Math.max(3, Math.round((km * 1.3 / speeds[modeSel.value]) * 60));
+    const gUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(from.query)}&destination=${encodeURIComponent(to.query)}&travelmode=${modeSel.value}`;
+    const yUrl = `https://transit.yahoo.co.jp/search/result?from=${encodeURIComponent(from.query)}&to=${encodeURIComponent(to.query)}`;
+    result.innerHTML = `<b>${from.name} → ${to.name}</b> · 직선거리 약 ${km.toFixed(1)}km · ${modeNames[modeSel.value]} 예상 약 ${fmtTime(estMins)} (대략치)<br>
+      <a class="map" target="_blank" rel="noreferrer" href="${gUrl}">Google 지도에서 실시간 경로·시간표 보기 ↗</a>
+      ${modeSel.value === 'transit' ? ` · <a class="map" target="_blank" rel="noreferrer" href="${yUrl}">Yahoo! 노선정보에서 환승 검색 ↗</a>` : ''}`;
+  }
+  document.getElementById('routeBtn')!.addEventListener('click', search);
+  document.getElementById('swapBtn')!.addEventListener('click', () => {
+    [fromSel.value, toSel.value] = [toSel.value, fromSel.value];
+    search();
+  });
+  [fromSel, toSel, modeSel].forEach(el => el.addEventListener('change', search));
+  search();
+}
+initTransport();
