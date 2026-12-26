@@ -572,7 +572,7 @@ function renderFood(): void {
     .filter(r => activeGenre === '전체' || r.genre === activeGenre)
     .map(r => `
       <article class="card" style="padding:0;overflow:hidden">
-        <img src="${GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}" alt="${r.genre}" loading="lazy" style="width:100%;height:150px;object-fit:cover;display:block">
+        <img src="${SHOP_IMAGES[r.name] || GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}" alt="${r.genre}" loading="lazy" style="width:100%;height:150px;object-fit:cover;display:block">
         <div style="padding:14px;display:flex;flex-direction:column;gap:7px">
         <h3>${r.name}</h3>
         <div class="meta"><span class="tag">${r.genre}</span><span class="tag">${r.area}</span><span class="tag">${r.price}</span><span class="tag">${r.hours}</span></div>
@@ -685,4 +685,24 @@ const MENUS: Record<string, [string, string][]> = {
   '하카타 교자 무로': [['한입 교자 10개', '¥660'], ['생맥주', '¥550']],
   '카페 델 솔': [['팬케이크', '¥1,320'], ['카페라테', '¥660']],
   'REC 커피': [['핸드드립 커피', '¥660'], ['카페라테', '¥605']],
+};
+
+// ---- 식당 실제 사진 ----
+const SHOP_IMAGES: Record<string, string> = {
+  '이치란 본점': 'https://cdn.japan-travel-note.com/images/00280/01.jpg',
+  '신신 라멘 하카타역점': 'https://ramenblog.info/wp-content/uploads/2022/05/bb366cad8e9a7ea11832160f3daa4795-18.jpg',
+  '잇푸도 다이묘 본점': 'https://prod-staynavi-direct-image.s3.amazonaws.com/ct/gi/ChIJp4jr2YWRQTURlukDn-hRPMc/ChIJp4jr2YWRQTURlukDn-hRPMc_05.jpg',
+  '모츠나베 오오야마': 'https://tblg.k-img.com/restaurant/images/Rvw/106473/320x320_square_106473582.jpg',
+  '모츠나베 야마나카': 'https://www.crossroadfukuoka.jp/storage/special_feature_paragraphs/9389/responsive_images/WVO3yBdYuRrr2EWjilrAdDxWo29YYbf0UdYYvzo9__1714_1143.jpg',
+  '미즈타키 하나미도리': 'https://ubusunasanami.com/wp-content/uploads/2025/05/%E6%B0%B4%E7%82%8A%E3%81%8D_01-1024x683.jpg',
+  '효탄스시': 'https://tenjinsite.jp/img_common/fukae/hyotan/01.jpg',
+  '스시 사카바 사시스': 'https://arne.media/uploads/2022/01/sashisu.jpg',
+  '우나기 요시즈카': 'https://stat.ameba.jp/user_images/20210626/09/922taro/ab/a1/j/o1078144014963062227.jpg?caw=800',
+  '텐푸라 히라오': 'https://1goten.jp/wp-content/uploads/DSC02824.jpg',
+  '야키니쿠 바쿠로': 'https://rimage.gnst.jp/rest/img/fsgv5ke80000/s_0n5q.jpg?t=1785818905',
+  '나카스 야타이': 'https://tabihime.com/media/2026/07/nakasu-yatai-960x640.webp',
+  '멘타이쥬': 'https://img.tabiiro.jp/plans.tabiiro.jp/plans/images/spots/1648610130-53.spot_01_021548829534%402x.jpg',
+  '하카타 교자 무로': 'https://www.gurumy.info/wp-content/uploads/2019/03/ceb432b0ea25090e3093bb8eb53ffbee.jpg',
+  '카페 델 솔': 'https://www.nishitetsu.jp/nishitetsu_news/wp-content/uploads/2026/02/2_sol.jpg',
+  'REC 커피': 'https://rec-coffee.com/cdn/shop/files/DSC05014_7620e4c6-2bfa-4f0e-b2ba-cd1c0a0113cd.jpg',
 };
