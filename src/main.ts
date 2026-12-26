@@ -363,6 +363,7 @@ function initTabs(): void {
     buttons.forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     cacheSet('tab', tab, 30 * 24 * 60 * 60 * 1000);
     if (tab === 'places' && map) setTimeout(() => map.invalidateSize(), 50);
+    if (tab === 'food') setTimeout(() => { initFoodMap(); foodMap?.invalidateSize(); }, 50);
     window.scrollTo({ top: 0 });
   }
   buttons.forEach(b => b.addEventListener('click', () => show(b.dataset.tab!)));
@@ -565,7 +566,7 @@ function renderFood(): void {
   const list = document.getElementById('foodList');
   if (!filters || !list) return;
   filters.innerHTML = FOOD_GENRES.map(g => `<button class="chip ${g === activeGenre ? 'on' : ''}" data-genre="${g}">${g}</button>`).join('');
-  filters.querySelectorAll<HTMLElement>('[data-genre]').forEach(b => b.onclick = () => { activeGenre = b.dataset.genre!; renderFood(); });
+  filters.querySelectorAll<HTMLElement>('[data-genre]').forEach(b => b.onclick = () => { activeGenre = b.dataset.genre!; renderFood(); renderFoodMarkers(); });
   list.innerHTML = RESTAURANTS
     .filter(r => activeGenre === '전체' || r.genre === activeGenre)
     .map(r => `
@@ -578,3 +579,36 @@ function renderFood(): void {
       </article>`).join('');
 }
 renderFood();
+
+// ---- 맛집 지도 ----
+const FOOD_COORDS: Record<string, [number, number]> = {
+  '이치란 본점': [33.594, 130.404], '신신 라멘 하카타역점': [33.590, 130.420],
+  '잇푸도 다이묘 본점': [33.588, 130.395], '모츠나베 오오야마': [33.590, 130.421],
+  '모츠나베 야마나카': [33.585, 130.418], '미즈타키 하나미도리': [33.592, 130.418],
+  '효탄스시': [33.590, 130.398], '스시 사카바 사시스': [33.589, 130.399],
+  '우나기 요시즈카': [33.593, 130.405], '텐푸라 히라오': [33.587, 130.397],
+  '야키니쿠 바쿠로': [33.591, 130.416], '나카스 야타이': [33.594, 130.406],
+  '멘타이쥬': [33.595, 130.403], '하카타 교자 무로': [33.589, 130.419],
+  '카페 델 솔': [33.588, 130.396], 'REC 커피': [33.590, 130.400],
+};
+let foodMap: any = null;
+let foodMarkers: any[] = [];
+function initFoodMap(): void {
+  if (typeof L === 'undefined' || foodMap) return;
+  const el = document.getElementById('foodMap');
+  if (!el) return;
+  foodMap = L.map('foodMap').setView([33.590, 130.408], 13);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors', maxZoom: 18,
+  }).addTo(foodMap);
+  renderFoodMarkers();
+}
+function renderFoodMarkers(): void {
+  if (!foodMap) return;
+  foodMarkers.forEach(m => m.remove());
+  foodMarkers = RESTAURANTS
+    .filter(r => activeGenre === '전체' || r.genre === activeGenre)
+    .filter(r => FOOD_COORDS[r.name])
+    .map(r => L.marker(FOOD_COORDS[r.name]).addTo(foodMap)
+      .bindPopup(`<b>${r.name}</b><br>${r.genre} · ${r.area} · ${r.price}<br>${r.hours}`));
+}
