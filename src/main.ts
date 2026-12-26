@@ -1073,3 +1073,41 @@ function drawLodgingMarkers(): void {
   });
 }
 drawLodgingMarkers();
+
+// ---- 기념품 탭 ----
+const SOUVENIRS = [
+  { name: '멘타이코 (명란젓)', price: '¥1,500~3,000', where: '하카타역·공항 면세', desc: '후쿠오카 대표 명물. 냉장 보관, 보냉백 추천.' },
+  { name: '하카타 토리몬', price: '¥1,080~ (6개)', where: '하카타역·공항', desc: '흰 앙금 만주. 선물용으로 무난.' },
+  { name: '멘베이', price: '¥540~', where: '하카타역·편의점', desc: '명란 센베이 과자. 가볍고 나눠주기 좋음.' },
+  { name: '이치란 라멘 밀키트', price: '¥2,000~ (5식)', where: '이치란 매장·돈키호테', desc: '집에서 만드는 돈코츠 라멘.' },
+  { name: '하카타 라멘 세트', price: '¥1,000~2,000', where: '공항·하카타역', desc: '다양한 가게 맛 비교 세트.' },
+  { name: '유자 코스쇼', price: '¥500~800', where: '슈퍼·공항', desc: '유자 후추 양념. 고기·국물 요리에.' },
+  { name: '아마오우 딸기 과자', price: '¥800~1,500', where: '하카타역·공항', desc: '후쿠오카산 아마오우 딸기 디저트.' },
+  { name: '하카타 오리 (직물) 소품', price: '¥1,000~5,000', where: '하카타 전통공예관', desc: '전통 직물 지갑·파우치.' },
+  { name: '돈키호테 간식 모음', price: '¥100~1,000', where: '돈키호테 텐진·나카스', desc: '킷캣 말차, 포키 등 일본 과자.' },
+  { name: '일본 약·생활용품', price: '¥500~3,000', where: '드럭스토어', desc: '동전파스, 휴족시간, 안약 등.' },
+];
+let favSouvenirs: string[] = cacheGet<string[]>('favSouvenirs') || [];
+function renderSouvenirs(): void {
+  const el = document.getElementById('souvenirList');
+  if (!el) return;
+  el.innerHTML = SOUVENIRS.map(s => `
+    <article class="card">
+      <div class="row"><h3 style="flex:1">${s.name}</h3><button class="icon-btn" data-fav-souvenir="${s.name}" aria-label="찜하기" style="font-size:20px;color:${favSouvenirs.includes(s.name) ? '#f472b6' : 'var(--muted)'}">${favSouvenirs.includes(s.name) ? '♥' : '♡'}</button></div>
+      <p>${s.desc}</p>
+      <div class="tags"><span class="tag">${s.price}</span><span class="tag">${s.where}</span></div>
+    </article>`).join('');
+  const fav = document.getElementById('souvenirFav');
+  if (fav) fav.innerHTML = favSouvenirs.length
+    ? `<div class="info-card"><h3>쇼핑 리스트 (${favSouvenirs.length}개)</h3>${favSouvenirs.map(n => `<div style="padding:4px 0">♥ ${n}</div>`).join('')}</div>`
+    : '';
+}
+document.getElementById('souvenirList')?.addEventListener('click', (e: Event) => {
+  const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-fav-souvenir]');
+  if (!btn) return;
+  const name = btn.dataset.favSouvenir!;
+  favSouvenirs = favSouvenirs.includes(name) ? favSouvenirs.filter(n => n !== name) : [...favSouvenirs, name];
+  cacheSet('favSouvenirs', favSouvenirs, 90 * 24 * 60 * 60 * 1000);
+  renderSouvenirs();
+});
+renderSouvenirs();
