@@ -51,6 +51,7 @@ const FOOD_TIPS = {
 };
 const DAY_COLORS = ['#6366f1', '#38bdf8', '#34d399', '#fbbf24'];
 let jpyRate = 0;
+const RATINGS_WORKER = 'https://fukuoka-ratings.silverogic.workers.dev';
 let lodging = null;
 let favRestaurants = [];
 let favPlaces = [];
@@ -1213,7 +1214,6 @@ function ratingHtml(name) {
     return `<div style="font-size:13px"><span style="color:#fbbf24">${stars}</span> <b>${r[0].toFixed(1)}</b> <span style="color:var(--muted)">“${r[1]}”</span></div>`;
 }
 // ---- 실시간 평점 (Cloudflare Worker) ----
-const RATINGS_WORKER = 'https://fukuoka-ratings.silverogic.workers.dev';
 async function loadLiveRatings() {
     if (!RATINGS_WORKER)
         return;

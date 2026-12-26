@@ -70,6 +70,7 @@ const FOOD_TIPS: Record<string, { wait: string; reserve?: string }> = {
 };
 const DAY_COLORS = ['#6366f1', '#38bdf8', '#34d399', '#fbbf24'];
 let jpyRate = 0;
+const RATINGS_WORKER = 'https://fukuoka-ratings.silverogic.workers.dev';
 interface Lodging { name: string; lat: number; lng: number }
 let lodging: Lodging | null = null;
 let favRestaurants: string[] = [];
@@ -1138,7 +1139,6 @@ function ratingHtml(name: string): string {
 }
 
 // ---- 실시간 평점 (Cloudflare Worker) ----
-const RATINGS_WORKER = 'https://fukuoka-ratings.silverogic.workers.dev';
 async function loadLiveRatings(): Promise<void> {
   if (!RATINGS_WORKER) return;
   for (const r of RESTAURANTS) {
