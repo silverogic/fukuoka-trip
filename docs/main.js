@@ -377,6 +377,7 @@ function initTabs() {
         document.getElementById('tab-places').hidden = tab !== 'places';
         document.getElementById('tab-transport').hidden = tab !== 'transport';
         document.getElementById('tab-conv').hidden = tab !== 'conv';
+        document.getElementById('tab-food').hidden = tab !== 'food';
         buttons.forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
         cacheSet('tab', tab, 30 * 24 * 60 * 60 * 1000);
         if (tab === 'places' && map)
@@ -578,3 +579,42 @@ if (phrasesEl) {
     phrasesEl.innerHTML = PHRASES.map(([ko, ja, pron]) => `
     <div class="info-card"><b style="color:var(--text)">${ko}</b><br><span style="font-size:16px">${ja}</span><br><span style="color:var(--muted)">${pron}</span></div>`).join('');
 }
+const RESTAURANTS = [
+    { name: '이치란 본점', genre: '라멘', area: '나카스', price: '¥1,000~1,500', hours: '24시간', desc: '돈코츠 라멘 대표. 맛 집중 카운터가 특징.', query: '一蘭 本社総本店', wait: '주말 점심 30분~1시간' },
+    { name: '신신 라멘 하카타역점', genre: '라멘', area: '하카타', price: '¥900~1,300', hours: '11:00~24:00', desc: '현지인이 꼽는 하카타 라멘. 교자도 인기.', query: '博多らーめん ShinShin 博多駅', wait: '점심 15~30분' },
+    { name: '잇푸도 다이묘 본점', genre: '라멘', area: '텐진', price: '¥900~1,400', hours: '11:00~23:00', desc: '시로마루·아카마루 두 가지 돈코츠.', query: '一風堂 大名本店' },
+    { name: '모츠나베 오오야마', genre: '전골', area: '하카타', price: '¥3,000~4,500', hours: '17:00~23:00', desc: '곱창 전골 된장 맛이 대표. 예약 권장.', query: 'もつ鍋おおやま', wait: '저녁 예약 권장' },
+    { name: '모츠나베 야마나카', genre: '전골', area: '하카타', price: '¥3,500~5,000', hours: '17:00~23:00', desc: '현지인 단골 모츠나베 전문점.', query: 'もつ鍋 やま中' },
+    { name: '미즈타키 하나미도리', genre: '전골', area: '하카타', price: '¥3,500~5,000', hours: '11:00~23:00', desc: '닭 육수 전골 코스. 담백한 국물.', query: '水炊き 華味鳥' },
+    { name: '효탄스시', genre: '스시', area: '텐진', price: '¥2,500~4,000', hours: '11:00~22:00', desc: '가성비 좋은 스시. 오픈 전 줄 주의.', query: 'ひょうたん寿司 天神', wait: '오픈 직후 추천' },
+    { name: '스시 사카바 사시스', genre: '스시', area: '텐진', price: '¥2,000~3,500', hours: '11:00~23:00', desc: '스시와 술을 가볍게 즐기는 이자카야형.', query: 'すし酒場 さしす 天神' },
+    { name: '우나기 요시즈카', genre: '장어', area: '나카스', price: '¥3,500~6,000', hours: '11:00~21:00', desc: '1873년 창업 장어덮밥 명가.', query: '吉塚うなぎ屋', wait: '주말 웨이팅 길어요' },
+    { name: '텐푸라 히라오', genre: '튀김', area: '텐진', price: '¥1,000~1,800', hours: '11:00~21:00', desc: '갓 튀긴 텐푸라를 하나씩 내주는 스타일.', query: '天麩羅処ひらお' },
+    { name: '야키니쿠 바쿠로', genre: '고기', area: '하카타', price: '¥5,000~8,000', hours: '17:00~23:00', desc: '규슈 와규 야키니쿠. 예약 권장.', query: '焼肉 バクロ 博多' },
+    { name: '나카스 야타이', genre: '야타이', area: '나카스', price: '¥2,500~4,000', hours: '18:00~심야', desc: '강변 포장마차. 라멘·꼬치·교자.', query: '中洲屋台', wait: '금·토 밤 혼잡' },
+    { name: '멘타이쥬', genre: '명란', area: '나카스', price: '¥2,000~3,000', hours: '7:00~22:30', desc: '명란젓 덮밥과 츠케멘 세트.', query: '元祖博多めんたい重' },
+    { name: '하카타 교자 무로', genre: '교자', area: '하카타', price: '¥1,500~2,500', hours: '17:00~24:00', desc: '한입 교자와 맥주 조합.', query: '博多餃子 室' },
+    { name: '카페 델 솔', genre: '카페', area: '텐진', price: '¥1,000~1,800', hours: '10:00~19:00', desc: '라테아트와 팬케이크로 유명한 카페.', query: 'カフェ デル ソル 福岡' },
+    { name: 'REC 커피', genre: '카페', area: '텐진', price: '¥600~1,200', hours: '10:00~22:00', desc: '후쿠오카 대표 스페셜티 커피.', query: 'REC COFFEE 天神' },
+];
+const FOOD_GENRES = ['전체', ...new Set(RESTAURANTS.map(r => r.genre))];
+let activeGenre = '전체';
+function renderFood() {
+    const filters = document.getElementById('foodFilters');
+    const list = document.getElementById('foodList');
+    if (!filters || !list)
+        return;
+    filters.innerHTML = FOOD_GENRES.map(g => `<button class="chip ${g === activeGenre ? 'on' : ''}" data-genre="${g}">${g}</button>`).join('');
+    filters.querySelectorAll('[data-genre]').forEach(b => b.onclick = () => { activeGenre = b.dataset.genre; renderFood(); });
+    list.innerHTML = RESTAURANTS
+        .filter(r => activeGenre === '전체' || r.genre === activeGenre)
+        .map(r => `
+      <article class="card">
+        <h3>${r.name}</h3>
+        <div class="meta"><span class="tag">${r.genre}</span><span class="tag">${r.area}</span><span class="tag">${r.price}</span><span class="tag">${r.hours}</span></div>
+        <p class="desc">${r.desc}</p>
+        ${r.wait ? `<div class="wait">⏱ ${r.wait}</div>` : ''}
+        <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.query)}">지도에서 보기 ↗</a>
+      </article>`).join('');
+}
+renderFood();

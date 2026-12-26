@@ -82,6 +82,7 @@
 <nav style="position:sticky;top:64px;z-index:9;background:rgba(11,18,32,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 18px;display:flex;gap:8px;justify-content:center">
   <button class="chip on" data-tab="places" style="font-size:15px;padding:10px 22px">장소 · 일정</button>
   <button class="chip" data-tab="transport" style="font-size:15px;padding:10px 22px">교통 · 실시간</button>
+  <button class="chip" data-tab="food" style="font-size:15px;padding:10px 22px">맛집</button>
   <button class="chip" data-tab="conv" style="font-size:15px;padding:10px 22px">편의점</button>
 </nav>
 
@@ -168,6 +169,14 @@
   <h2 style="font-size:18px">일본어 한마디</h2>
   <div class="info-grid" id="phrases"></div>
 </section>
+
+<div id="tab-food" hidden>
+<section class="info" style="padding-top:18px">
+  <h2 style="font-size:18px">후쿠오카 맛집</h2>
+  <div class="filters" id="foodFilters"></div>
+  <div class="grid" id="foodList"></div>
+</section>
+</div>
 <div id="tab-conv" hidden>
 <section class="info" style="padding-top:18px">
   <h2 style="font-size:18px">편의점 찾기</h2>
@@ -190,7 +199,7 @@
 </div>
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
-<script type="module" src="./main.js?v=20261226-11"></script>
+<script type="module" src="./main.js?v=20261226-12"></script>
 <div id="toast" role="status"></div>
 </body>
 </html>
