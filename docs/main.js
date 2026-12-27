@@ -827,8 +827,12 @@ function normalizeFavNames(names) {
         '하카타 모츠나베 야마나카': '모츠나베 야마나카',
         '카페 레크 커피': 'REC 커피',
         '함바그 교쿠테이': '극미야',
+        '라멘 스테이지': '라멘 스타디움 (캐널시티)',
+        '야키니쿠 라이크': '야키니쿠 라이크 텐진점',
+        '스테이크 하우스 미야자키': '하카타 미야치쿠',
     };
-    return [...new Set(names.map(n => renamed[n] ?? n))];
+    const removed = ['스시 코토부키', '스시 아오키', '카페 무지 카페', '하카타 교자 무로', '파르페 무라카미'];
+    return [...new Set(names.map(n => renamed[n] ?? n).filter(n => !removed.includes(n)))];
 }
 function toggleFav(name) {
     if (favRestaurants.includes(name))
