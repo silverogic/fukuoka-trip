@@ -137,11 +137,6 @@
   }
 
   /* 교통 탭 모바일 개편 */
-  .status-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:14px}
-  .status-line .dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:0 0 auto}
-  .dot.ok{background:var(--good)} .dot.alert{background:#f87171} .dot.unknown{background:#64748b}
-  .status-item{display:inline-flex;align-items:center;gap:6px}
-  .alert-banner{background:rgba(248,113,113,.14);border:1px solid #f87171;border-radius:14px;padding:14px;font-size:15px;line-height:1.6;margin-bottom:10px}
   .quick-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
   .quick-chips::-webkit-scrollbar{display:none}
   .quick-chips .chip{flex:0 0 auto}
@@ -266,11 +261,6 @@
 <div id="tab-transport" hidden>
 
 <section class="info" style="padding-top:18px">
-  <div id="statusSummary"><div class="status-line">운행 상태를 확인하는 중이에요…</div></div>
-  <div id="trainStatus" hidden style="margin-top:10px"></div>
-</section>
-
-<section class="info">
   <h2 style="font-size:18px">교통편 검색</h2>
   <div class="quick-chips" id="quickRoutes" aria-label="자주 쓰는 구간"></div>
   <div class="info-card">
@@ -308,7 +298,7 @@
       <summary style="cursor:pointer;color:var(--muted);font-size:13px">다른 역 선택</summary>
       <select id="subwayStation" aria-label="지하철 역" style="width:100%;margin-top:8px"></select>
     </details>
-    <div style="color:var(--muted);font-size:12px;margin-top:8px">시간표 기준 안내예요. 지연·운휴는 반영되지 않으니 위 운행 상태를 함께 확인하세요. 출처: 후쿠오카시 교통국 지하철 시간표 오픈데이터 (CC BY 4.0)를 가공</div>
+    <div style="color:var(--muted);font-size:12px;margin-top:8px">시간표 기준 안내예요. 지연·운휴는 반영되지 않아요. 출처: 후쿠오카시 교통국 지하철 시간표 오픈데이터 (CC BY 4.0)를 가공</div>
   </div>
 </section>
 
@@ -463,8 +453,8 @@
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
 <!-- 버전 올릴 때 main.js와 data.js 쿼리를 같이 올릴 것 -->
-<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-105"}}</script>
-<script type="module" src="./main.js?v=20261230-105"></script>
+<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-106"}}</script>
+<script type="module" src="./main.js?v=20261230-106"></script>
 <div id="toast" role="status"></div>
 <div id="foodModal"><div class="sheet" id="foodModalSheet"></div></div>
 <div id="authModal" role="dialog" aria-modal="true" aria-label="로그인"><div class="sheet" id="authModalSheet"></div></div>

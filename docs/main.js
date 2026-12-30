@@ -1506,72 +1506,6 @@ document.getElementById('souvenirList')?.addEventListener('click', (e) => {
     renderSouvenirs();
     renderPlanner();
 });
-const OP_SOURCES = [
-    { key: 'jr', name: 'JR 큐슈', url: 'https://www.jrkyushu.co.jp/trains/info/fukuoka.html' },
-    { key: 'subway', name: '후쿠오카 지하철', url: 'https://unkou.subway.city.fukuoka.lg.jp/unkou/kuhako.html' },
-    { key: 'nishitetsu', name: '니시테츠 전철', url: 'https://www.nishitetsu.jp/train/' },
-];
-function opCard(name, url, s) {
-    const link = `<a class="map" href="${url}" target="_blank" rel="noopener">공식 운행 정보 ↗</a>`;
-    if (!s || s.state === 'unknown') {
-        return `<div class="info-card"><h3>${name}</h3>상태를 확인하지 못했어요${s?.note ? ` (${escapeHtml(s.note)})` : ''}. ${link}에서 확인해주세요.</div>`;
-    }
-    if (s.state === 'alert') {
-        return `<div class="info-card" style="border-color:#f59e0b"><h3>⚠ ${name}</h3>${escapeHtml(s.note || '지연·운휴 공지가 있어요')} ${link}</div>`;
-    }
-    return `<div class="info-card" style="border-color:#34d399"><h3>✓ ${name}</h3>${escapeHtml(s.note || '이상 공지 없음')} ${link}</div>`;
-}
-async function loadTrainStatus() {
-    const el = document.getElementById('trainStatus');
-    if (!el)
-        return;
-    const render = (d) => {
-        const checked = d?.fetchedAt
-            ? new Date(d.fetchedAt).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit' })
-            : null;
-        // 상세 카드 (펼쳤을 때만 보임)
-        el.innerHTML = '<div class="info-grid">' +
-            OP_SOURCES.map(o => opCard(o.name, o.url, d?.[o.key])).join('') +
-            '</div>' + (checked ? `<div style="color:var(--muted);font-size:12px;margin-top:6px">마지막 확인 ${checked} (일본 시간)</div>` : '');
-        // 한 줄 요약: 이상이면 배너, 정상이면 점 3개, 확인 못함은 회색
-        const summary = document.getElementById('statusSummary');
-        if (!summary)
-            return;
-        const alerts = OP_SOURCES.filter(o => d?.[o.key]?.state === 'alert');
-        const dots = OP_SOURCES.map(o => {
-            const st = d?.[o.key]?.state;
-            const cls = st === 'normal' ? 'ok' : st === 'alert' ? 'alert' : 'unknown';
-            const label = st === 'normal' ? '정상' : st === 'alert' ? '이상' : '확인 못함';
-            return `<span class="status-item"><span class="dot ${cls}"></span>${o.name.replace('후쿠오카 ', '').replace(' 전철', '')} ${label}</span>`;
-        }).join('');
-        summary.innerHTML =
-            (alerts.length ? `<div class="alert-banner">⚠ ${alerts.map(o => `<b>${o.name}</b> ${escapeHtml(d[o.key].note || '지연·운휴 공지가 있어요')}`).join('<br>')}</div>` : '') +
-                `<div class="status-line"><b>지금 운행</b>${dots}<span style="flex:1"></span>` +
-                `<button class="chip" id="statusRefresh" style="font-size:12px;padding:4px 10px">새로고침</button>` +
-                `<button class="chip" id="statusToggle" aria-expanded="false" style="font-size:12px;padding:4px 10px">자세히</button></div>`;
-        document.getElementById('statusRefresh').onclick = loadTrainStatus;
-        const toggle = document.getElementById('statusToggle');
-        toggle.onclick = () => {
-            el.hidden = !el.hidden;
-            toggle.textContent = el.hidden ? '자세히' : '접기';
-            toggle.setAttribute('aria-expanded', String(!el.hidden));
-        };
-    };
-    if (!RATINGS_WORKER) {
-        render(null);
-        return;
-    }
-    try {
-        const r = await fetch(`${RATINGS_WORKER}?type=status`);
-        const d = await r.json();
-        if (!d || (!d.jr && !d.subway && !d.nishitetsu))
-            throw new Error('no status');
-        render(d);
-    }
-    catch {
-        render(null);
-    }
-}
 // ---- 지하철 다음 열차 (시간표 오픈데이터, JST 기준) ----
 function decodeTimes(enc) {
     const [first, rest] = enc.split(':');
@@ -2107,8 +2041,6 @@ function init() {
     }
     // 실시간 데이터 (실패해도 정적 값 유지)
     loadRealtime();
-    loadTrainStatus();
-    document.getElementById('statusRefresh')?.addEventListener('click', loadTrainStatus);
     initSubwayNext();
     initSupabase();
     // 공유 링크로 들어온 숙소·북마크 합치기
