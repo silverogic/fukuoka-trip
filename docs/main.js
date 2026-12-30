@@ -41,17 +41,20 @@ function bookmarkIcon(filled, size = 20) {
 function bookmarkPinIcon() {
     return L.divIcon({ className: '', html: '<div style="background:#0068b7;color:#fff;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.5)"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 3h10a1 1 0 0 1 1 1v17l-6-4-6 4V4a1 1 0 0 1 1-1z"/></svg></div>', iconSize: [30, 30] });
 }
-// ---- 후쿠오카시 지하철 노선 색 (공식 라인컬러) ----
-// 공항선 주황 / 하코자키선 파랑 / 나나쿠마선 초록. 색만으로 구분하지 않게 노선명 텍스트를 함께 쓴다.
+// ---- 노선 색 (공식 라인컬러) ----
+// 공항선 주황 / 하코자키선 파랑 / 나나쿠마선 초록 / 산요 신칸센 남색(JR 서일본 블루 계열, 하코자키선과 구분).
+// 색만으로 구분하지 않게 노선명 텍스트를 함께 쓴다.
 const SUBWAY_LINES = [
     { key: '공항선', jp: '空港線', symbol: 'K', color: '#f68b1e' },
     { key: '하코자키선', jp: '箱崎線', symbol: 'H', color: '#0075c2' },
     { key: '나나쿠마선', jp: '七隈線', symbol: 'N', color: '#009944' },
+    { key: '산요 신칸센', jp: '山陽新幹線', symbol: '新', color: '#0b3d91' },
 ];
 function subwayLinesIn(text) {
-    // "공항·하코자키선"처럼 줄여 쓴 표기도 잡는다
+    // "공항·하코자키선"처럼 줄여 쓴 표기와 "신칸센" 단독 표기도 잡는다
     return SUBWAY_LINES.filter(l => text.includes(l.key) || text.includes(l.jp) ||
-        (l.key === '공항선' && /공항[·・]/.test(text)));
+        (l.key === '공항선' && /공항[·・]/.test(text)) ||
+        (l.key === '산요 신칸센' && /신칸센|新幹線/.test(text)));
 }
 function lineBadge(l) {
     return `<span style="display:inline-flex;align-items:center;gap:5px;background:${l.color};color:#fff;border-radius:999px;padding:2px 9px 2px 3px;font-size:12px;font-weight:700;vertical-align:middle"><span style="background:#fff;color:${l.color};border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800">${l.symbol}</span>${l.key}</span>`;
@@ -1018,9 +1021,19 @@ function initTransportMap() {
     if (!transportMap)
         return;
     const stationLines = {
-        '후쿠오카공항': '공항선', '하카타역': '공항선 나나쿠마선', '텐진역': '공항선',
+        '후쿠오카공항': '공항선', '하카타역': '공항선 나나쿠마선 산요 신칸센', '텐진역': '공항선',
         '나카스카와바타역': '공항선 하코자키선',
+        '고쿠라역': '산요 신칸센', '신시모노세키역': '산요 신칸센',
     };
+    // 산요 신칸센 노선 (하카타-고쿠라-신시모노세키, 직선 연결)
+    const shinkansenStops = ['하카타역', '고쿠라역', '신시모노세키역']
+        .map(name => STATIONS.find(st => st.name === name))
+        .filter((st) => !!st);
+    if (shinkansenStops.length > 1) {
+        L.polyline(shinkansenStops.map(st => [st.lat, st.lng]), { color: '#0b3d91', weight: 5, opacity: 0.85 })
+            .addTo(transportMap)
+            .bindPopup(`<b>산요 신칸센</b><br>${lineBadges('산요 신칸센')}<br>하카타 · 고쿠라 · 신시모노세키`);
+    }
     STATIONS.forEach(st => {
         const lines = stationLines[st.name];
         const bg = lines ? subwayLinesIn(lines)[0].color : '#38bdf8';
