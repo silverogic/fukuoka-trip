@@ -19,6 +19,7 @@ let sbClient = null;
 let sbUser = null;
 let reviewsReady = null; // null=확인 중, false=테이블 준비 전/연결 실패
 const reviewStats = new Map();
+let currentReviewRestaurant = null;
 let plan = Array.from({ length: DAYS }, () => []);
 function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, (ch) => (ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '"' ? '&quot;' : '&#39;'));
@@ -1729,38 +1730,41 @@ async function loadReviewStats() {
     }
     refreshOurReviewLines();
 }
-function renderAuthBar() {
-    const bar = document.getElementById('authBar');
-    if (!bar)
+function closeAuthModal() {
+    document.getElementById('authModal')?.classList.remove('open');
+}
+function openAuthModal() {
+    const modal = document.getElementById('authModal');
+    const sheet = document.getElementById('authModalSheet');
+    if (!modal || !sheet)
         return;
-    if (sbUser) {
-        bar.innerHTML = `<div class="row" style="flex-wrap:wrap"><span style="flex:1;font-size:14px">👋 <b>${escapeHtml(sbUser.email || '회원')}</b> 님으로 로그인 중이에요. 맛집 카드에서 리뷰를 남길 수 있어요.</span><button class="chip" id="authLogout">로그아웃</button></div>`;
-        document.getElementById('authLogout').onclick = async () => {
-            try {
-                await sbClient?.auth.signOut();
-            }
-            catch (e) { }
-            sbUser = null;
-            renderAuthBar();
-            toast('로그아웃했어요');
-        };
-        return;
-    }
-    bar.innerHTML = `
-    <div style="font-size:14px;margin-bottom:8px"><b>우리 리뷰 회원</b> <span style="color:var(--muted)">로그인하면 맛집에 별점·한줄평을 남길 수 있어요.</span></div>
-    <div class="row" style="flex-wrap:wrap">
-      <input id="authEmail" type="email" autocomplete="email" placeholder="이메일" aria-label="이메일" style="flex:1;min-width:160px;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0d1626;color:var(--text)">
-      <input id="authPassword" type="password" autocomplete="current-password" placeholder="비밀번호 (6자 이상)" aria-label="비밀번호" style="flex:1;min-width:140px;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0d1626;color:var(--text)">
-      <button class="add" id="authLogin" style="flex:0 0 auto;padding:9px 16px">로그인</button>
-      <button class="chip" id="authSignup">회원가입</button>
+    sheet.innerHTML = `
+    <div class="row" style="margin-bottom:6px"><h3 style="margin:0;flex:1;font-size:18px">우리 리뷰 회원</h3><button class="icon-btn" id="authClose" aria-label="닫기" style="font-size:20px">✕</button></div>
+    <div style="color:var(--muted);font-size:13px;margin-bottom:14px">로그인하면 맛집에 별점·한줄평을 남길 수 있어요.</div>
+    <input id="authEmail" type="email" autocomplete="email" placeholder="이메일" aria-label="이메일">
+    <input id="authPassword" type="password" autocomplete="current-password" placeholder="비밀번호 (6자 이상)" aria-label="비밀번호">
+    <div class="row">
+      <button class="add" id="authLogin" style="padding:11px 16px">로그인</button>
+      <button class="chip" id="authSignup" style="padding:11px 16px">회원가입</button>
     </div>
-    <div id="authMsg" style="font-size:12px;color:var(--muted);margin-top:8px">가입 시 인증 메일이 발송될 수 있어요. 메일의 링크를 누른 뒤 로그인해주세요.</div>`;
+    <div id="authMsg" style="font-size:12px;color:var(--muted);margin-top:10px;line-height:1.6">가입 시 인증 메일이 발송될 수 있어요. 메일의 링크를 누른 뒤 로그인해주세요.</div>`;
+    modal.classList.add('open');
+    modal.onclick = (e) => { if (e.target === modal)
+        closeAuthModal(); };
+    document.getElementById('authClose').onclick = closeAuthModal;
     const creds = () => ({
         email: document.getElementById('authEmail').value.trim(),
         password: document.getElementById('authPassword').value,
     });
     const msg = (t) => { const el = document.getElementById('authMsg'); if (el)
         el.textContent = t; };
+    const afterLogin = () => {
+        closeAuthModal();
+        renderAuthTop();
+        if (currentReviewRestaurant && document.getElementById('reviewSection')) {
+            renderReviewSection(currentReviewRestaurant);
+        }
+    };
     document.getElementById('authLogin').onclick = async () => {
         if (!sbClient) {
             msg('연결 중이에요. 잠시 뒤 다시 시도해주세요.');
@@ -1778,7 +1782,7 @@ function renderAuthBar() {
             return;
         }
         sbUser = data.user;
-        renderAuthBar();
+        afterLogin();
         toast('로그인했어요');
     };
     document.getElementById('authSignup').onclick = async () => {
@@ -1799,15 +1803,41 @@ function renderAuthBar() {
         }
         if (data.session) {
             sbUser = data.user;
-            renderAuthBar();
+            afterLogin();
             toast('가입하고 로그인했어요');
         }
         else {
             msg('인증 메일을 보냈어요. 메일함에서 링크를 눌러 인증한 뒤 로그인해주세요.');
         }
     };
+    document.getElementById('authEmail')?.focus();
+}
+function renderAuthTop() {
+    const top = document.getElementById('authTop');
+    if (!top)
+        return;
+    if (sbUser) {
+        const email = sbUser.email || '회원';
+        top.innerHTML = `<span class="auth-email" title="${escapeHtml(email)}">👋 ${escapeHtml(email)}</span><button id="authLogout">로그아웃</button>`;
+        document.getElementById('authLogout').onclick = async () => {
+            try {
+                await sbClient?.auth.signOut();
+            }
+            catch (e) { }
+            sbUser = null;
+            renderAuthTop();
+            if (currentReviewRestaurant && document.getElementById('reviewSection')) {
+                renderReviewSection(currentReviewRestaurant);
+            }
+            toast('로그아웃했어요');
+        };
+        return;
+    }
+    top.innerHTML = `<button id="authOpen">로그인</button>`;
+    document.getElementById('authOpen').onclick = openAuthModal;
 }
 async function renderReviewSection(r) {
+    currentReviewRestaurant = r;
     const box = document.getElementById('reviewSection');
     if (!box)
         return;
@@ -1852,8 +1882,11 @@ async function renderReviewSection(r) {
       </div>
       <div id="reviewMsg" style="font-size:12px;color:var(--muted);margin-top:6px"></div>
     </div>`
-        : '<div style="color:var(--muted);font-size:13px;margin-top:10px">리뷰를 쓰려면 맛집 탭 상단에서 로그인해주세요.</div>';
+        : '<div style="margin-top:12px"><button class="add" id="reviewLoginBtn" style="padding:10px 16px">로그인하고 리뷰 쓰기</button><div style="color:var(--muted);font-size:12px;margin-top:6px">우상단 로그인 버튼으로도 로그인할 수 있어요.</div></div>';
     box.innerHTML = `<h4 style="margin:0 0 4px">우리 리뷰 ${rows.length ? rows.length + '개' : ''}</h4>${listHtml}${formHtml}`;
+    const reviewLoginBtn = document.getElementById('reviewLoginBtn');
+    if (reviewLoginBtn)
+        reviewLoginBtn.onclick = openAuthModal;
     box.querySelectorAll('[data-review-del]').forEach(btn => {
         btn.onclick = async () => {
             const { error } = await sbClient.from('reviews').delete().eq('id', btn.dataset.reviewDel);
@@ -1891,7 +1924,9 @@ async function renderReviewSection(r) {
     }
 }
 async function initSupabase() {
-    renderAuthBar();
+    renderAuthTop();
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape')
+        closeAuthModal(); });
     try {
         // @ts-ignore CDN ESM 동적 로드 (번들러 없음)
         const mod = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
@@ -1900,9 +1935,9 @@ async function initSupabase() {
         sbUser = data?.session?.user || null;
         sbClient.auth.onAuthStateChange((_event, session) => {
             sbUser = session?.user || null;
-            renderAuthBar();
+            renderAuthTop();
         });
-        renderAuthBar();
+        renderAuthTop();
         await loadReviewStats();
     }
     catch (e) {
