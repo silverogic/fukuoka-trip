@@ -1,4 +1,4 @@
-import { PLACES, PLACE_IMAGES, DAY_COLORS, RATINGS_WORKER, CATS, DAYS, WMO, MAX_DAYS, STATIONS, ROUTES, CHECK_ITEMS, PHRASES, RESTAURANTS, FOOD_GENRES, GENRE_IMAGES, SOUVENIRS, SOUVENIR_IMAGES, SOUVENIR_SPOTS, SUBWAY_TIMETABLE, HOTELS, HOTEL_AREAS, HOTEL_TYPES, } from './data.js';
+import { PLACES, PLACE_IMAGES, DAY_COLORS, RATINGS_WORKER, CATS, DAYS, WMO, MAX_DAYS, STATIONS, ROUTES, CHECK_ITEMS, PHRASES, RESTAURANTS, FOOD_GENRES, GENRE_IMAGES, SOUVENIRS, SOUVENIR_IMAGES, SOUVENIR_SPOTS, SUBWAY_TIMETABLE, SUBWAY_LINES_GEO, HOTELS, HOTEL_AREAS, HOTEL_TYPES, } from './data.js';
 import { escapeHtml, BOOKMARK_COLOR, bookmarkIcon, bookmarkPinIcon, subwayLinesIn, lineBadges, stationLineText, lineDots, fmtTime, metaLine, scrollSelectedChip, haversineKm, cacheGet, cacheSet, toast, priceMin, isOpenNow, starsHtml, decodeTimes, jstNow, subwayDayType, fmtMins, shareLink, copyShare, maskAuthor, rememberLogin, setRememberLogin, authStorage, clearStoredAuthSession, } from './utils.js';
 import { state, SUPABASE_URL, SUPABASE_KEY } from './state.js';
 function loadPlan() {
@@ -995,18 +995,36 @@ function initTransportMap() {
             .addTo(state.transportMap)
             .bindPopup(`<b>가고시마 본선</b><br>${lineBadges('가고시마 본선')}<br>하카타 · 요시즈카 · 가시이 · 아카마 · 오리오 · 구로사키 · 고쿠라 · 모지 · 모지코`);
     }
-    // 지하철 노선 (열차 추정 위치가 이 선 위에 표시됨)
-    const subwayPolylines = [
-        ['공항선', '#f68b1e', ['후쿠오카공항', '하카타', '나카스카와바타', '텐진', '오호리공원', '니시진', '메이노하마']],
-        ['나나쿠마선', '#009944', ['하카타', '텐진미나미', '야쿠인']],
-    ];
-    subwayPolylines.forEach(([name, color, stops]) => {
-        const coords = stops.map(s => TRAIN_STATION_COORDS[s]).filter(Boolean);
-        if (coords.length > 1) {
-            L.polyline(coords, { color, weight: 5, opacity: 0.85 })
-                .addTo(state.transportMap)
-                .bindPopup(`<b>${name}</b><br>${lineBadges(name)}<br>${stops.join(' · ')}`);
-        }
+    // 지하철 3개 노선 실제 선로 (흰색 외곽선 + 공식 라인 컬러) 및 전 역(36개) 표시
+    const drawnStations = new Map();
+    SUBWAY_LINES_GEO.forEach(line => {
+        L.polyline(line.path, { color: '#ffffff', weight: 8, opacity: 0.72, lineCap: 'round', lineJoin: 'round' })
+            .addTo(state.transportMap);
+        L.polyline(line.path, { color: line.color, weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round' })
+            .addTo(state.transportMap)
+            .bindPopup(`<b>${line.name}</b> (${line.stations.length}개 역)<br>${lineBadges(line.name)}<br>${line.stations[0].name} ↔ ${line.stations[line.stations.length - 1].name}`);
+        line.stations.forEach(st => {
+            const prev = drawnStations.get(st.name);
+            if (prev) {
+                prev.code.push(st.code);
+                prev.lines.push(line.name);
+            }
+            else {
+                drawnStations.set(st.name, { code: [st.code], lines: [line.name], jp: st.jp, lat: st.lat, lng: st.lng, color: line.color });
+            }
+        });
+    });
+    drawnStations.forEach((st, name) => {
+        const isTransfer = st.lines.length > 1;
+        L.circleMarker([st.lat, st.lng], {
+            radius: isTransfer ? 6.5 : 4.5,
+            color: st.color,
+            weight: isTransfer ? 3 : 2.5,
+            fillColor: '#ffffff',
+            fillOpacity: 1,
+        })
+            .addTo(state.transportMap)
+            .bindPopup(`<b>${st.code.join(' · ')} ${name}</b> (${st.jp})<br>${lineBadges(st.lines.join(' '))}`);
     });
     STATIONS.forEach(st => {
         const lines = stationLines[st.name];
@@ -1018,11 +1036,116 @@ function initTransportMap() {
     drawTransportRoute();
     startTrainEstimate();
 }
+function nearestPathIndex(path, lat, lng) {
+    let best = 0, bestDist = Infinity;
+    for (let i = 0; i < path.length; i++) {
+        const d = (path[i][0] - lat) ** 2 + (path[i][1] - lng) ** 2;
+        if (d < bestDist) {
+            bestDist = d;
+            best = i;
+        }
+    }
+    return best;
+}
+function sliceLinePath(line, fromName, toName) {
+    const s1 = line.stations.find(s => s.name === fromName);
+    const s2 = line.stations.find(s => s.name === toName);
+    if (!s1 || !s2)
+        return null;
+    const i1 = nearestPathIndex(line.path, s1.lat, s1.lng);
+    const i2 = nearestPathIndex(line.path, s2.lat, s2.lng);
+    return i1 <= i2 ? line.path.slice(i1, i2 + 1) : line.path.slice(i2, i1 + 1).reverse();
+}
+function pointAlongPath(coords, ratio) {
+    if (coords.length < 2)
+        return coords[0];
+    const clamped = Math.max(0, Math.min(1, ratio));
+    const segLens = [];
+    let total = 0;
+    for (let i = 1; i < coords.length; i++) {
+        const len = Math.hypot(coords[i][0] - coords[i - 1][0], coords[i][1] - coords[i - 1][1]);
+        segLens.push(len);
+        total += len;
+    }
+    if (total === 0)
+        return coords[0];
+    let target = total * clamped;
+    for (let i = 0; i < segLens.length; i++) {
+        if (target <= segLens[i] || i === segLens.length - 1) {
+            const t = segLens[i] ? target / segLens[i] : 0;
+            return [
+                coords[i][0] + (coords[i + 1][0] - coords[i][0]) * t,
+                coords[i][1] + (coords[i + 1][1] - coords[i][1]) * t,
+            ];
+        }
+        target -= segLens[i];
+    }
+    return coords[coords.length - 1];
+}
+function matchSubwayStation(spot) {
+    const norm = spot.name.replace(/역$/, '').replace(/\s*\(.*\)$/, '').trim();
+    const byName = [];
+    for (const line of SUBWAY_LINES_GEO) {
+        const hit = line.stations.find(s => s.name === norm);
+        if (hit)
+            byName.push({ line, stationName: hit.name });
+    }
+    if (byName.length)
+        return byName;
+    // 이름이 역명이 아닌 관광지/숙소라도 지하철역 반경 450m 이내면 연결
+    let bestDist = 0.45;
+    let bestName = '';
+    for (const line of SUBWAY_LINES_GEO) {
+        for (const st of line.stations) {
+            const d = haversineKm(spot, { name: st.name, lat: st.lat, lng: st.lng, query: '' });
+            if (d < bestDist) {
+                bestDist = d;
+                bestName = st.name;
+            }
+        }
+    }
+    if (!bestName)
+        return [];
+    return SUBWAY_LINES_GEO
+        .filter(line => line.stations.some(s => s.name === bestName))
+        .map(line => ({ line, stationName: bestName }));
+}
+function findSubwayRoutePath(from, to) {
+    const fromHits = matchSubwayStation(from);
+    const toHits = matchSubwayStation(to);
+    if (!fromHits.length || !toHits.length)
+        return null;
+    // 1) 같은 노선 직통
+    for (const a of fromHits) {
+        const b = toHits.find(x => x.line.name === a.line.name);
+        if (b && a.stationName !== b.stationName) {
+            const coords = sliceLinePath(a.line, a.stationName, b.stationName);
+            if (coords && coords.length > 1)
+                return { coords, color: a.line.color };
+        }
+    }
+    // 2) 1회 환승 (하카타: 공항선↔나나쿠마선, 나카스카와바타: 공항선↔하코자키선)
+    for (const a of fromHits) {
+        for (const b of toHits) {
+            if (a.line.name === b.line.name)
+                continue;
+            const transfer = a.line.stations.find(s => b.line.stations.some(t => t.name === s.name));
+            if (!transfer)
+                continue;
+            const p1 = sliceLinePath(a.line, a.stationName, transfer.name);
+            const p2 = sliceLinePath(b.line, transfer.name, b.stationName);
+            if (p1 && p2)
+                return { coords: [...p1, ...p2.slice(1)], color: '#38bdf8' };
+        }
+    }
+    return null;
+}
 function drawTransportRoute() {
     if (!state.transportMap)
         return;
     const fromSel = document.getElementById('fromSel');
     const toSel = document.getElementById('toSel');
+    const modeSel = document.getElementById('modeSel');
     if (!fromSel || !toSel)
         return;
     const spots = [...(state.lodging ? [{ name: '내 숙소 (' + state.lodging.name + ')', lat: state.lodging.lat, lng: state.lodging.lng, query: state.lodging.name }] : []), ...STATIONS, ...PLACES.map(p => ({ name: p.name, lat: p.lat, lng: p.lng, query: p.query }))];
@@ -1037,20 +1160,20 @@ function drawTransportRoute() {
         L.marker([from.lat, from.lng]).addTo(state.transportMap).bindPopup(`출발: <b>${escapeHtml(from.name)}</b>`),
         L.marker([to.lat, to.lng]).addTo(state.transportMap).bindPopup(`도착: <b>${escapeHtml(to.name)}</b>`),
     ];
-    state.transportLine = L.polyline([[from.lat, from.lng], [to.lat, to.lng]], { color: '#6366f1', weight: 4, dashArray: '6 6' }).addTo(state.transportMap);
+    const subwayRoute = (!modeSel || modeSel.value === 'transit') ? findSubwayRoutePath(from, to) : null;
+    if (subwayRoute) {
+        state.transportLine = L.polyline(subwayRoute.coords, { color: subwayRoute.color, weight: 8, opacity: 0.95, lineCap: 'round', lineJoin: 'round' }).addTo(state.transportMap);
+    }
+    else {
+        state.transportLine = L.polyline([[from.lat, from.lng], [to.lat, to.lng]], { color: '#6366f1', weight: 4, dashArray: '6 6' }).addTo(state.transportMap);
+    }
     state.transportMap.fitBounds(state.transportLine.getBounds(), { padding: [40, 40] });
 }
 // ---- 운행 중 열차 추정 위치 (시간표 기준, 실시간 위치 아님) ----
 // 실시간 열차 위치 공개 API가 없어, 지하철 시간표 오픈데이터로 현재 JST 시각에
-// 역 사이를 달리고 있을 열차를 계산해 위치를 보간한다. 공항선·나나쿠마선만 표시하고
+// 역 사이를 달리고 있을 열차를 계산해 실제 선로 경로 위로 보간한다. 공항선·나나쿠마선만 표시하고
 // 하코자키선(시간표 역이 나카스카와바타 1곳뿐)과 JR·신칸센은 제외한다.
-const TRAIN_STATION_COORDS = {
-    '후쿠오카공항': [33.585, 130.451], '하카타': [33.590, 130.420],
-    '나카스카와바타': [33.595, 130.405], '텐진': [33.590, 130.399],
-    '오호리공원': [33.590, 130.379], '니시진': [33.584, 130.359],
-    '메이노하마': [33.584, 130.325], '텐진미나미': [33.589, 130.403],
-    '야쿠인': [33.581, 130.402],
-};
+const TRAIN_STATION_COORDS = Object.fromEntries(SUBWAY_LINES_GEO.flatMap(line => line.stations.map(st => [st.name, [st.lat, st.lng]])));
 const TRAIN_SEGMENTS = [
     // 공항선 메이노하마 방면
     { line: '공항선', color: '#f68b1e', dest: '메이노하마 방면', from: '후쿠오카공항', to: '하카타', fromMatch: '메이노하마', toMatch: '메이노하마', fallbackMins: 6 },
@@ -1124,19 +1247,22 @@ function updateTrainMarkers() {
     state.trainMarkers.forEach(m => m.remove());
     state.trainMarkers = [];
     for (const seg of TRAIN_SEGMENTS) {
-        const fromCoord = TRAIN_STATION_COORDS[seg.from.replace(/\s*\(.*\)$/, '')];
-        const toCoord = TRAIN_STATION_COORDS[seg.to.replace(/\s*\(.*\)$/, '')];
+        const fromName = seg.from.replace(/\s*\(.*\)$/, '');
+        const toName = seg.to.replace(/\s*\(.*\)$/, '');
+        const fromCoord = TRAIN_STATION_COORDS[fromName];
+        const toCoord = TRAIN_STATION_COORDS[toName];
         if (!fromCoord || !toCoord)
             continue;
+        const lineGeo = SUBWAY_LINES_GEO.find(l => l.name === seg.line);
+        const segPath = lineGeo ? sliceLinePath(lineGeo, fromName, toName) : null;
         const travel = segmentTravelMins(seg, dayType);
         for (const dep of trainStationTimes(seg.from, seg.fromMatch, dayType)) {
             if (dep > nowFloat || nowFloat >= dep + travel)
                 continue;
             const p = (nowFloat - dep) / travel;
-            const lat = fromCoord[0] + (toCoord[0] - fromCoord[0]) * p;
-            const lng = fromCoord[1] + (toCoord[1] - fromCoord[1]) * p;
-            const fromName = seg.from.replace(/\s*\(.*\)$/, '');
-            const toName = seg.to.replace(/\s*\(.*\)$/, '');
+            const [lat, lng] = segPath && segPath.length > 1
+                ? pointAlongPath(segPath, p)
+                : [fromCoord[0] + (toCoord[0] - fromCoord[0]) * p, fromCoord[1] + (toCoord[1] - fromCoord[1]) * p];
             state.trainMarkers.push(L.marker([lat, lng], { icon: trainIcon(seg.color), zIndexOffset: 500 })
                 .addTo(state.transportMap)
                 .bindPopup(`<b>🚇 ${seg.line} ${seg.dest}</b><br>${fromName} → ${toName} 구간<br>${fmtMins(dep)} ${fromName} 출발<br><span style="color:#666">시간표 기준 추정 위치예요 (실시간 아님)</span>`));

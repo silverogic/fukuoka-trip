@@ -354,6 +354,13 @@ console.log('== 교통 ==');
   check('열차 보기 클릭 무에러', true);
   d.querySelector('#quickRoutes [data-quick="2"]')?.click(); await sleep(250);
   check('바로가기 경로 검색', (d.getElementById('routeResult')?.textContent || '').includes('텐진역'));
+
+  const data = await import('../docs/data.js');
+  check('지하철 3개 노선 실제 선로 정의', data.SUBWAY_LINES_GEO.length === 3);
+  const uniqueSubwayStations = new Set(data.SUBWAY_LINES_GEO.flatMap((l) => l.stations.map((s) => s.name)));
+  check('지하철 전 역 36개 정의', uniqueSubwayStations.size === 36, String(uniqueSubwayStations.size));
+  check('모든 지하철 노선 곡선 좌표가 역 수보다 많음',
+    data.SUBWAY_LINES_GEO.every((l) => l.path.length > l.stations.length));
 }
 
 console.log('');
