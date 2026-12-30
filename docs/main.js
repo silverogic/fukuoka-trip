@@ -1,4 +1,4 @@
-import { PLACES, FOOD_TIPS, DAY_COLORS, RATINGS_WORKER, CATS, DAYS, WMO, STATIONS, ROUTES, CHECK_ITEMS, PHRASES, RESTAURANTS, FOOD_GENRES, GENRE_IMAGES, SOUVENIRS, SOUVENIR_IMAGES, SOUVENIR_SPOTS, SUBWAY_TIMETABLE, JP_HOLIDAYS, HOTELS, HOTEL_AREAS, } from './data.js';
+import { PLACES, FOOD_TIPS, DAY_COLORS, RATINGS_WORKER, CATS, DAYS, WMO, STATIONS, ROUTES, CHECK_ITEMS, PHRASES, RESTAURANTS, FOOD_GENRES, GENRE_IMAGES, SOUVENIRS, SOUVENIR_IMAGES, SOUVENIR_SPOTS, SUBWAY_TIMETABLE, JP_HOLIDAYS, HOTELS, HOTEL_AREAS, HOTEL_TYPES, } from './data.js';
 let jpyRate = 0;
 let lodging = null;
 let favRestaurants = [];
@@ -14,6 +14,7 @@ let transportMarkers = [];
 let activeCat = '전체';
 let favHotels = [];
 let activeHotelArea = '전체';
+let activeHotelType = '전체 유형';
 let hotelSearchText = '';
 let hotelMap = null;
 let hotelMarkers = [];
@@ -1212,15 +1213,25 @@ async function loadHotels(targetId = 'hotelList') {
             .filter((e) => e.tags?.name)
             .map((e) => ({ name: e.tags.name, nameEn: e.tags['name:en'] || '', lat: e.lat, lng: e.lon, stars: e.tags.stars || '' }))
             .slice(0, 30);
-        el.innerHTML = `<div style="font-size:13px;color:var(--muted);margin-bottom:8px">주변 호텔 ${hotels.length}곳 — 누르면 숙소로 저장돼요</div>` +
-            '<div style="display:flex;flex-wrap:wrap;gap:8px">' +
-            hotels.map((h) => `<button class="chip hotel-chip" data-hotel="${escapeHtml(h.name)}" data-lat="${h.lat}" data-lng="${h.lng}">${escapeHtml(h.name)}${h.nameEn && h.nameEn !== h.name ? ` <span style="color:var(--muted)">(${escapeHtml(h.nameEn)})</span>` : ''}${h.stars ? ' ★' + escapeHtml(h.stars) : ''}</button>`).join('') +
+        el.innerHTML = `<div style="font-size:13px;color:var(--muted);margin-bottom:8px">주변 호텔 ${hotels.length}곳 (OpenStreetMap)</div>` +
+            '<div class="grid">' +
+            hotels.map((h) => {
+                const isMine = lodging && lodging.name === h.name;
+                return `<article class="card">
+          <h3>${escapeHtml(h.name)}${h.nameEn && h.nameEn !== h.name ? ` <span style="color:var(--muted);font-size:13px">(${escapeHtml(h.nameEn)})</span>` : ''}</h3>
+          <div class="meta"><span class="tag" style="color:var(--sky);border-color:var(--sky)">주변 호텔</span>${h.stars ? `<span class="tag">★${escapeHtml(h.stars)}</span>` : ''}${isMine ? '<span class="tag" style="color:var(--good);border-color:var(--good)">내 숙소로 설정됨</span>' : lodgingDist(h.lat, h.lng)}</div>
+          <div class="row" style="flex-wrap:wrap;gap:8px">
+            <button class="add" data-set-nearby="${escapeHtml(h.name)}" data-lat="${h.lat}" data-lng="${h.lng}" style="flex:0 0 auto;padding:8px 14px">${isMine ? '내 숙소로 설정됨' : '내 숙소로 설정'}</button>
+            <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.name)}">지도·예약 ↗</a>
+          </div>
+        </article>`;
+            }).join('') +
             '</div>';
         el.onclick = (e) => {
-            const btn = e.target.closest('[data-hotel]');
+            const btn = e.target.closest('[data-set-nearby]');
             if (!btn)
                 return;
-            setLodging({ name: btn.dataset.hotel, lat: Number(btn.dataset.lat), lng: Number(btn.dataset.lng) });
+            setLodging({ name: btn.dataset.setNearby, lat: Number(btn.dataset.lat), lng: Number(btn.dataset.lng) });
             loadHotels(targetId);
         };
     }
@@ -1351,15 +1362,22 @@ function drawLodgingMarkers() {
 function visibleHotels() {
     const q = hotelSearchText.trim().toLowerCase();
     return HOTELS.filter(h => (activeHotelArea === '전체' || h.area === activeHotelArea)
-        && (!q || (h.name + h.area + h.tier + h.desc).toLowerCase().includes(q)));
+        && (activeHotelType === '전체 유형' || h.type === activeHotelType)
+        && (!q || (h.name + h.area + h.tier + h.type + h.desc).toLowerCase().includes(q)));
 }
 function renderHotels() {
     const filtersEl = document.getElementById('hotelFilters');
     if (filtersEl) {
         filtersEl.innerHTML = HOTEL_AREAS.map(a => `<button class="chip ${a === activeHotelArea ? 'on' : ''}" data-hotel-area="${a}">${a}</button>`).join('')
             + `<button class="chip ${activeHotelArea === '북마크' ? 'on' : ''}" data-hotel-area="북마크">북마크만 보기</button>`;
+        filtersEl.innerHTML += '<div style="flex-basis:100%;height:0"></div>' + HOTEL_TYPES.map(t => `<button class="chip ${t === activeHotelType ? 'on' : ''}" data-hotel-type="${t}">${t}</button>`).join('');
         filtersEl.querySelectorAll('[data-hotel-area]').forEach(b => b.onclick = () => {
             activeHotelArea = b.dataset.hotelArea;
+            renderHotels();
+            renderHotelMarkers();
+        });
+        filtersEl.querySelectorAll('[data-hotel-type]').forEach(b => b.onclick = () => {
+            activeHotelType = b.dataset.hotelType;
             renderHotels();
             renderHotelMarkers();
         });
@@ -1380,6 +1398,7 @@ function renderHotels() {
             reset.onclick = () => {
                 hotelSearchText = '';
                 activeHotelArea = '전체';
+                activeHotelType = '전체 유형';
                 const input = document.getElementById('hotelSearch');
                 if (input)
                     input.value = '';
@@ -1392,14 +1411,17 @@ function renderHotels() {
         const isFav = favHotels.includes(h.id);
         const isMine = lodging && lodging.name === h.name;
         return `
-    <article class="card" data-hotel-card="${h.id}">
+    <article class="card" data-hotel-card="${h.id}" style="padding:0;overflow:hidden">
+      <div style="position:relative;height:150px;background:linear-gradient(135deg,#0068b7,#38bdf8);display:flex;align-items:center;justify-content:center;font-size:40px" aria-hidden="true">🏨${h.image ? `<img src="${h.image}" alt="${escapeHtml(h.name)} 실제 사진" loading="lazy" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:150px;object-fit:cover;display:block">` : ''}</div>
+      <div style="padding:14px;display:flex;flex-direction:column;gap:7px">
       <div class="row"><h3 style="flex:1">${h.name}</h3><button class="icon-btn" data-fav-hotel="${h.id}" aria-label="북마크하기" style="font-size:20px;color:${isFav ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(isFav)}</button></div>
-      <div class="meta"><span class="tag">${h.area}</span><span class="tag">${h.tier}</span>${isMine ? '<span class="tag" style="color:var(--good);border-color:var(--good)">내 숙소로 설정됨</span>' : lodgingDist(h.lat, h.lng)}</div>
+      <div class="meta"><span class="tag" style="color:var(--sky);border-color:var(--sky)">${h.type}</span><span class="tag">${h.area}</span><span class="tag">${h.tier}</span>${isMine ? '<span class="tag" style="color:var(--good);border-color:var(--good)">내 숙소로 설정됨</span>' : lodgingDist(h.lat, h.lng)}</div>
       <p>${h.desc}</p>
       <div class="row" style="flex-wrap:wrap;gap:8px">
         <button class="add" data-set-lodging="${h.id}" style="flex:0 0 auto;padding:8px 14px">${isMine ? '내 숙소로 설정됨' : '내 숙소로 설정'}</button>
         <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.query)}">지도·예약 ↗</a>
         <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(h.query)}&travelmode=transit">길찾기 ↗</a>
+      </div>
       </div>
     </article>`;
     }).join('');
@@ -1422,7 +1444,7 @@ function renderHotelMarkers() {
         const isFav = favHotels.includes(h.id);
         const icon = isFav ? bookmarkPinIcon() : undefined;
         return L.marker([h.lat, h.lng], icon ? { icon } : {}).addTo(hotelMap)
-            .bindPopup(`<b>${escapeHtml(h.name)}</b><br>${h.area} · ${h.tier}`);
+            .bindPopup(`<b>${escapeHtml(h.name)}</b><br>${h.type} · ${h.area} · ${h.tier}`);
     });
 }
 document.getElementById('hotelCards')?.addEventListener('click', (e) => {
@@ -2088,7 +2110,6 @@ function init() {
     loadTrainStatus();
     document.getElementById('statusRefresh')?.addEventListener('click', loadTrainStatus);
     initSubwayNext();
-    loadHotels();
     initSupabase();
     // 공유 링크로 들어온 숙소·북마크 합치기
     importFromUrl();

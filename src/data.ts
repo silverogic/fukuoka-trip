@@ -314,27 +314,32 @@ export const JP_HOLIDAYS = new Set("2026-01-01 2026-01-12 2026-02-11 2026-02-23 
 
 // ---- 호텔 탭 (대표 호텔, 가격·평점 수치는 넣지 않음) ----
 export interface Hotel {
-  id: string; name: string; area: string; tier: string; desc: string;
-  query: string; lat: number; lng: number;
+  id: string; name: string; area: string; tier: string; type: string; desc: string;
+  query: string; lat: number; lng: number; image?: string;
 }
 export const HOTEL_AREAS = ['전체', '하카타', '텐진', '나카스', '기타'];
+export const HOTEL_TYPES = ['전체 유형', '호텔', '레지던스', '캡슐'];
 export const HOTELS: Hotel[] = [
-  { id: 'blossom-hakata', name: 'JR큐슈 호텔 블라썸 하카타 센트럴', area: '하카타', tier: '중급', desc: '하카타역 하카타구치에서 가까운 JR계열 호텔. 역 이동이 편해요.', query: 'JR九州ホテル ブラッサム博多中央', lat: 33.591, lng: 130.418 },
-  { id: 'nikko-fukuoka', name: '호텔 닛코 후쿠오카', area: '하카타', tier: '프리미엄', desc: '하카타역 앞 대형 호텔. 레스토랑과 연회 시설이 갖춰져 있어요.', query: 'ホテル日航福岡', lat: 33.589, lng: 130.419 },
-  { id: 'miyako-hakata', name: '미야코 호텔 하카타', area: '하카타', tier: '프리미엄', desc: '하카타역 치쿠시구치 바로 앞. 옥상 스파와 수영장이 특징이에요.', query: '都ホテル 博多', lat: 33.590, lng: 130.424 },
-  { id: 'forza-hakata', name: '호텔 포르자 하카타역 치쿠시구치', area: '하카타', tier: '가성비', desc: '하카타역 동쪽 출구 근처 비즈니스 호텔. 가성비로 자주 꼽혀요.', query: 'ホテルフォルツァ博多駅筑紫口', lat: 33.589, lng: 130.423 },
-  { id: 'century-art', name: '호텔 센추리 아트', area: '하카타', tier: '가성비', desc: '하카타역 치쿠시구치에서 도보권. 트윈룸 선택지가 있어요.', query: 'ホテル センチュリーアート 福岡', lat: 33.590, lng: 130.425 },
-  { id: 'sutton-hakata', name: '서튼 호텔 하카타 시티', area: '하카타', tier: '중급', desc: '하카타역과 캐널시티 사이. 대욕장이 있는 호텔이에요.', query: 'Sutton Hotel Hakata City', lat: 33.588, lng: 130.417 },
-  { id: 'dormy-gion', name: '도미인 하카타 기온', area: '하카타', tier: '중급', desc: '기온역 근처, 천연온천 대욕장과 야식 라멘으로 유명해요.', query: 'ドーミーイン博多祇園', lat: 33.592, lng: 130.413 },
-  { id: 'solaria-tenjin', name: '솔라리아 니시테츠 호텔 후쿠오카', area: '텐진', tier: '프리미엄', desc: '텐진 솔라리아 플라자 위층. 쇼핑·맛집 동선이 좋아요.', query: 'ソラリア西鉄ホテル福岡', lat: 33.590, lng: 130.398 },
-  { id: 'resol-tenjin', name: '호텔 리솔 텐진', area: '텐진', tier: '가성비', desc: '텐진역에서 가까운 비즈니스 호텔. 다이묘 거리도 도보권이에요.', query: 'ホテルリソル天神', lat: 33.589, lng: 130.398 },
-  { id: 'jal-city-tenjin', name: '호텔 JAL 시티 후쿠오카 텐진', area: '텐진', tier: '중급', desc: '텐진 중심부, 대욕장이 있는 호텔이에요.', query: 'ホテルJALシティ福岡 天神', lat: 33.588, lng: 130.397 },
-  { id: 'monterey-fukuoka', name: '호텔 몬토레 라 스루 후쿠오카', area: '텐진', tier: '중급', desc: '텐진미나미역 근처, 유럽풍 인테리어와 대욕장이 특징이에요.', query: 'ホテルモントレ ラ・スール福岡', lat: 33.587, lng: 130.401 },
-  { id: 'ritz-fukuoka', name: '리츠칼튼 후쿠오카', area: '텐진', tier: '럭셔리', desc: '다이묘 가든시티 고층의 럭셔리 호텔. 텐진 전망이 좋아요.', query: 'ザ・リッツ・カールトン福岡', lat: 33.589, lng: 130.394 },
-  { id: 'grand-hyatt', name: '그랜드 하얏트 후쿠오카', area: '나카스', tier: '프리미엄', desc: '캐널시티 안에 있어 쇼핑과 야타이 동선이 편해요.', query: 'グランド ハイアット 福岡', lat: 33.590, lng: 130.411 },
-  { id: 'okura-fukuoka', name: '호텔 오쿠라 후쿠오카', area: '나카스', tier: '프리미엄', desc: '나카스카와바타역 직결. 강변 산책과 야타이가 가까워요.', query: 'ホテルオークラ福岡', lat: 33.594, lng: 130.405 },
-  { id: 'resol-trinity', name: '호텔 리솔 트리니티 하카타', area: '나카스', tier: '중급', desc: '나카스카와바타역 근처, 대욕장이 있는 호텔이에요.', query: 'ホテルリソルトリニティ博多', lat: 33.593, lng: 130.408 },
-  { id: 'millennials', name: '더 밀레니얼스 후쿠오카', area: '나카스', tier: '가성비', desc: '나카스의 캡슐형 스마트 스테이. 혼자 여행에 가성비가 좋아요.', query: 'The Millennials Fukuoka', lat: 33.595, lng: 130.405 },
-  { id: 'with-style', name: '위드 더 스타일 후쿠오카', area: '기타', tier: '프리미엄', desc: '하카타역 남쪽의 부티크 호텔. 조용한 분위기가 특징이에요.', query: 'WITH THE STYLE FUKUOKA', lat: 33.584, lng: 130.421 },
-  { id: 'hilton-seahawk', name: '힐튼 후쿠오카 시호크', area: '기타', tier: '프리미엄', desc: '모모치 해변의 대형 리조트 호텔. 후쿠오카 타워와 가까워요.', query: 'ヒルトン福岡シーホーク', lat: 33.595, lng: 130.362 },
+  { id: 'blossom-hakata', name: 'JR큐슈 호텔 블라썸 하카타 센트럴', area: '하카타', tier: '중급', type: '호텔', desc: '하카타역 하카타구치에서 가까운 JR계열 호텔. 역 이동이 편해요.', query: 'JR九州ホテル ブラッサム博多中央', lat: 33.591, lng: 130.418, image: 'https://www.jrhotel-m.jp/hotel/fn03vd00000008ym-img/fn03vd00000008yz.png' },
+  { id: 'nikko-fukuoka', name: '호텔 닛코 후쿠오카', area: '하카타', tier: '프리미엄', type: '호텔', desc: '하카타역 앞 대형 호텔. 레스토랑과 연회 시설이 갖춰져 있어요.', query: 'ホテル日航福岡', lat: 33.589, lng: 130.419, image: 'https://www.crossroadfukuoka.jp/storage/tourism_attractions/10523/responsive_images/tGkAFxT1v4J0wfUIBSFDyybIqxdbHbMpiz2M96GJ__1673_1116.jpg' },
+  { id: 'miyako-hakata', name: '미야코 호텔 하카타', area: '하카타', tier: '프리미엄', type: '호텔', desc: '하카타역 치쿠시구치 바로 앞. 옥상 스파와 수영장이 특징이에요.', query: '都ホテル 博多', lat: 33.590, lng: 130.424, image: 'https://www.city.fukuoka.lg.jp/jutaku-toshi/kaihatsu/toshi/images/miyako_hotel_hakata1.jpg' },
+  { id: 'forza-hakata', name: '호텔 포르자 하카타역 치쿠시구치', area: '하카타', tier: '가성비', type: '호텔', desc: '하카타역 동쪽 출구 근처 비즈니스 호텔. 가성비로 자주 꼽혀요.', query: 'ホテルフォルツァ博多駅筑紫口', lat: 33.589, lng: 130.423, image: 'https://mypage.atpress.ne.jp/attachments/iIEc0m57L8D0APcJhGuX.jpg?w=940&h=940&a=1' },
+  { id: 'century-art', name: '호텔 센추리 아트', area: '하카타', tier: '가성비', type: '호텔', desc: '하카타역 치쿠시구치에서 도보권. 트윈룸 선택지가 있어요.', query: 'ホテル センチュリーアート 福岡', lat: 33.590, lng: 130.425, image: 'https://dom.jtb.co.jp/yado/photo2/XL/8/8115062/81150621000164631.jpg' },
+  { id: 'sutton-hakata', name: '서튼 호텔 하카타 시티', area: '하카타', tier: '중급', type: '호텔', desc: '하카타역과 캐널시티 사이. 대욕장이 있는 호텔이에요.', query: 'Sutton Hotel Hakata City', lat: 33.588, lng: 130.417, image: 'https://cheapstayhotels.com/photo-data/photos/1080x700w//16898/1689843/1689843855.JPEG' },
+  { id: 'dormy-gion', name: '도미인 하카타 기온', area: '하카타', tier: '중급', type: '호텔', desc: '기온역 근처, 천연온천 대욕장과 야식 라멘으로 유명해요.', query: 'ドーミーイン博多祇園', lat: 33.592, lng: 130.413, image: 'https://www.jmf-reit.com/portfolio/l7duob00000009iw-img/l7duob00000009j3.jpg' },
+  { id: 'solaria-tenjin', name: '솔라리아 니시테츠 호텔 후쿠오카', area: '텐진', tier: '프리미엄', type: '호텔', desc: '텐진 솔라리아 플라자 위층. 쇼핑·맛집 동선이 좋아요.', query: 'ソラリア西鉄ホテル福岡', lat: 33.590, lng: 130.398, image: 'https://dom.jtb.co.jp/yado/photo2/XL/8/8115034/81150341300000029.jpg' },
+  { id: 'resol-tenjin', name: '호텔 리솔 텐진', area: '텐진', tier: '가성비', type: '호텔', desc: '텐진역에서 가까운 비즈니스 호텔. 다이묘 거리도 도보권이에요.', query: 'ホテルリソル天神', lat: 33.589, lng: 130.398, image: 'https://nuitee-hotels.b-cdn.net/hotels/26640579.jpg?width=1200&height=800&quality=85&sharpen=true' },
+  { id: 'jal-city-tenjin', name: '호텔 JAL 시티 후쿠오카 텐진', area: '텐진', tier: '중급', type: '호텔', desc: '텐진 중심부, 대욕장이 있는 호텔이에요.', query: 'ホテルJALシティ福岡 天神', lat: 33.588, lng: 130.397, image: 'https://s3-ap-northeast-1.amazonaws.com/l-ey-images/1500/150075/882760_20210608172628644.jpg' },
+  { id: 'monterey-fukuoka', name: '호텔 몬토레 라 스루 후쿠오카', area: '텐진', tier: '중급', type: '호텔', desc: '텐진미나미역 근처, 유럽풍 인테리어와 대욕장이 특징이에요.', query: 'ホテルモントレ ラ・スール福岡', lat: 33.587, lng: 130.401, image: 'https://www.hotelmonterey.co.jp/img/hotelinfo/img_lsf.jpg' },
+  { id: 'ritz-fukuoka', name: '리츠칼튼 후쿠오카', area: '텐진', tier: '럭셔리', type: '호텔', desc: '다이묘 가든시티 고층의 럭셔리 호텔. 텐진 전망이 좋아요.', query: 'ザ・リッツ・カールトン福岡', lat: 33.589, lng: 130.394, image: 'https://precious.ismcdn.jp/mwimgs/c/0/720mw/img_c04a1106bb9cb17d28c1747d2ee1dd8e472700.jpg' },
+  { id: 'grand-hyatt', name: '그랜드 하얏트 후쿠오카', area: '나카스', tier: '프리미엄', type: '호텔', desc: '캐널시티 안에 있어 쇼핑과 야타이 동선이 편해요.', query: 'グランド ハイアット 福岡', lat: 33.590, lng: 130.411, image: 'https://www.rlx.jp/img/hotelpictures/RP24341_1042.jpg' },
+  { id: 'okura-fukuoka', name: '호텔 오쿠라 후쿠오카', area: '나카스', tier: '프리미엄', type: '호텔', desc: '나카스카와바타역 직결. 강변 산책과 야타이가 가까워요.', query: 'ホテルオークラ福岡', lat: 33.594, lng: 130.405, image: 'https://rlx.jp/img/hotelpictures/RP24646_1001.jpg' },
+  { id: 'resol-trinity', name: '호텔 리솔 트리니티 하카타', area: '나카스', tier: '중급', type: '호텔', desc: '나카스카와바타역 근처, 대욕장이 있는 호텔이에요.', query: 'ホテルリソルトリニティ博多', lat: 33.593, lng: 130.408, image: 'https://www.nta.co.jp/gallery/images/9140-710/0101222_l.jpg' },
+  { id: 'millennials', name: '더 밀레니얼스 후쿠오카', area: '나카스', tier: '가성비', type: '캡슐', desc: '나카스의 캡슐형 스마트 스테이. 혼자 여행에 가성비가 좋아요.', query: 'The Millennials Fukuoka', lat: 33.595, lng: 130.405, image: 'https://ak-d.tripcdn.com/images/1mc7112000cz2163gCFA8_R_960_660_R5_D.jpg' },
+  { id: 'with-style', name: '위드 더 스타일 후쿠오카', area: '기타', tier: '프리미엄', type: '호텔', desc: '하카타역 남쪽의 부티크 호텔. 조용한 분위기가 특징이에요.', query: 'WITH THE STYLE FUKUOKA', lat: 33.584, lng: 130.421, image: 'https://www.therealjapan.com/wp-content/uploads/2025/02/with-the-style-fukuoka-1.webp' },
+  { id: 'hilton-seahawk', name: '힐튼 후쿠오카 시호크', area: '기타', tier: '프리미엄', type: '호텔', desc: '모모치 해변의 대형 리조트 호텔. 후쿠오카 타워와 가까워요.', query: 'ヒルトン福岡シーホーク', lat: 33.595, lng: 130.362, image: 'https://images.www.kateigaho.com/media/article/183499/images/editor/66801d4d124b63d3f3f841fdff4621b132b30ccd.jpg?d=820x547' },
+  { id: 'tokyu-stay-tenjin', name: '도큐 스테이 후쿠오카 텐진', area: '텐진', tier: '중급', type: '레지던스', desc: '객실에 세탁기와 미니 주방이 있는 레지던스형 호텔. 장기 숙박에 편해요.', query: '東急ステイ福岡天神', lat: 33.586, lng: 130.397 },
+  { id: 'mimaru-tenjin-south', name: '미마루 후쿠오카 텐진 사우스', area: '텐진', tier: '중급', type: '레지던스', desc: '주방과 거실이 있는 아파트먼트 호텔. 가족·그룹 숙박에 좋아요.', query: 'MIMARU福岡天神SOUTH', lat: 33.585, lng: 130.402 },
+  { id: 'hotel-monte-hermana', name: '호텔 몬테 에르마나 후쿠오카', area: '하카타', tier: '가성비', type: '호텔', desc: '하카타역 근처 비즈니스 호텔. 대욕장이 있어요.', query: 'ホテルモンテエルマーナ福岡', lat: 33.589, lng: 130.421 },
 ];
+
