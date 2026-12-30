@@ -140,7 +140,7 @@ function renderCatalog(){
   const inPlan = new Set(plan.flat());
   const list = visiblePlaces();
   if (!list.length) {
-    document.getElementById('catalog')!.innerHTML = `<div class="info-card" style="color:var(--muted)">조건에 맞는 장소가 없어요. 검색어나 분류를 바꿔보세요.<br><button class="chip" id="catalogReset" type="button" style="margin-top:10px">필터 초기화</button></div>`;
+    document.getElementById('catalog')!.innerHTML = `<div class="info-card" style="color:var(--muted)">조건에 맞는 관광지가 없어요. 검색어나 분류를 바꿔보세요.<br><button class="chip" id="catalogReset" type="button" style="margin-top:10px">필터 초기화</button></div>`;
     document.getElementById('catalogReset')!.onclick = () => {
       searchText = '';
       const input = document.getElementById('search') as HTMLInputElement | null;
@@ -191,7 +191,7 @@ function renderPlanner(){
           <button class="icon-btn" data-move="${d}:${i}:-1" aria-label="위로">↑</button>
           <button class="icon-btn" data-move="${d}:${i}:1" aria-label="아래로">↓</button>
           <button class="icon-btn" data-remove="${d}:${i}" aria-label="삭제">✕</button></div>`;
-      }).join('') : '<div class="empty">아직 비어 있어요. 장소 탭에서 골라 추가해보세요.</div>'}
+      }).join('') : '<div class="empty">아직 비어 있어요. 관광 탭에서 골라 추가해보세요.</div>'}
     </div>`).join('') + (plan.length < MAX_DAYS ? `<button class="chip" id="addDayBtn" type="button" style="width:100%;margin-top:12px;padding:12px">+ 하루 추가 (${plan.length - 1}박 ${plan.length}일 → ${plan.length}박 ${plan.length + 1}일)</button>` : `<div class="empty" style="margin-top:12px">최대 ${MAX_DAYS}일까지 만들 수 있어요.</div>`);
   const addDayBtn = document.getElementById('addDayBtn');
   if (addDayBtn) addDayBtn.onclick = () => { plan.push([]); savePlan(); renderCatalog(); renderPlanner(); toast(`${plan.length}일차를 추가했어요.`); };
@@ -227,7 +227,7 @@ function renderPlanner(){
     ? `총 <b>${all.length}곳</b> · 예상 소요 <b>${fmtTime(totalMins)}</b> (이동 시간 제외)<br>
        예상 비용 <b>¥${totalCost.toLocaleString()}~</b> (1인, 교통·숙박 제외)<br>
        동선 권역: ${areas.join(' · ')}${areas.length>2 ? '<br><span style="color:var(--warn)">권역이 넓어요. 같은 권역끼리 하루에 묶으면 이동이 줄어요.</span>' : ''}`
-    : '장소를 추가하면 총 소요 시간과 예상 비용을 계산해줘요.';
+    : '관광지를 추가하면 총 소요 시간과 예상 비용을 계산해줘요.';
   const planBar = document.getElementById('planBar');
   if (planBar) {
     planBar.innerHTML = all.length
@@ -1007,7 +1007,7 @@ function lodgingDist(lat: number, lng: number): string {
 function setLodging(l: Lodging): void {
   lodging = l;
   cacheSet('lodging', l, 90 * 24 * 60 * 60 * 1000);
-  document.getElementById('lodgingStatus')!.innerHTML = `저장됨: <b style="color:var(--text)">${escapeHtml(l.name)}</b> — 맛집·장소 카드에 거리가 표시되고, 교통 출발지로 선택할 수 있어요.`;
+  document.getElementById('lodgingStatus')!.innerHTML = `저장됨: <b style="color:var(--text)">${escapeHtml(l.name)}</b> — 맛집·관광 카드에 거리가 표시되고, 교통 출발지로 선택할 수 있어요.`;
   renderCatalog();
   renderFood();
   renderHotels();
@@ -1754,7 +1754,7 @@ function init(): void {
 
   if (lodging) {
     const el = document.getElementById('lodgingStatus');
-    if (el) el.innerHTML = `저장됨: <b style="color:var(--text)">${escapeHtml(lodging.name)}</b> — 맛집·장소 카드에 거리가 표시돼요.`;
+    if (el) el.innerHTML = `저장됨: <b style="color:var(--text)">${escapeHtml(lodging.name)}</b> — 맛집·관광 카드에 거리가 표시돼요.`;
   }
 
   // 저장된 토글·선택 복원

@@ -1,4 +1,4 @@
-const CACHE = 'fukuoka-trip-v28';
+const CACHE = 'fukuoka-trip-v29';
 const TILE_CACHE = 'fukuoka-tiles-v1';
 const ASSETS = ['./index.html', './main.js', './data.js', './manifest.json', './images/favicon.png'];
 self.addEventListener('install', (e) => {
