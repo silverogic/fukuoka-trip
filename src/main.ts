@@ -49,6 +49,38 @@ function escapeHtml(s: string): string {
   ));
 }
 
+// ---- 후쿠오카시 지하철 노선 색 (공식 라인컬러) ----
+// 공항선 주황 / 하코자키선 파랑 / 나나쿠마선 초록. 색만으로 구분하지 않게 노선명 텍스트를 함께 쓴다.
+const SUBWAY_LINES = [
+  { key: '공항선', jp: '空港線', symbol: 'K', color: '#f68b1e' },
+  { key: '하코자키선', jp: '箱崎線', symbol: 'H', color: '#0075c2' },
+  { key: '나나쿠마선', jp: '七隈線', symbol: 'N', color: '#009944' },
+] as const;
+function subwayLinesIn(text: string): typeof SUBWAY_LINES[number][] {
+  // "공항·하코자키선"처럼 줄여 쓴 표기도 잡는다
+  return SUBWAY_LINES.filter(l =>
+    text.includes(l.key) || text.includes(l.jp) ||
+    (l.key === '공항선' && /공항[·・]/.test(text)));
+}
+function lineBadge(l: typeof SUBWAY_LINES[number]): string {
+  return `<span style="display:inline-flex;align-items:center;gap:5px;background:${l.color};color:#fff;border-radius:999px;padding:2px 9px 2px 3px;font-size:12px;font-weight:700;vertical-align:middle"><span style="background:#fff;color:${l.color};border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800">${l.symbol}</span>${l.key}</span>`;
+}
+function lineBadges(text: string): string {
+  return subwayLinesIn(text).map(lineBadge).join(' ');
+}
+function stationLineText(stationName: string): string {
+  // 하카타처럼 노선별로 항목이 나뉜 환승역은 모든 노선을 모은다
+  const base = stationName.replace(/\s*\(.*\)$/, '');
+  const lines = SUBWAY_TIMETABLE
+    .filter(s => s.name.replace(/\s*\(.*\)$/, '') === base)
+    .map(s => s.line);
+  return [...new Set(lines)].join(' ');
+}
+function lineDots(text: string): string {
+  return subwayLinesIn(text).map(l =>
+    `<span title="${l.key}" aria-label="${l.key}" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${l.color};margin-right:3px;vertical-align:middle"></span>`).join('');
+}
+
 function loadPlan(){
   try{
     const params = new URLSearchParams(location.search);
@@ -319,7 +351,7 @@ function initTransport(): void {
     const info = modeSel.value === 'transit' ? routeInfo(from.name, to.name) : null;
     const infoHtml = info
       ? `<div style="background:#0d1626;border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0">
-           <b>${info.line}</b> · 약 ${fmtTime(info.mins)} · <b>¥${info.fare.toLocaleString()}</b> (성인 1인 편도)<br>
+           ${lineBadges(info.line) || `<b>${info.line}</b>`} · 약 ${fmtTime(info.mins)} · <b>¥${info.fare.toLocaleString()}</b> (성인 1인 편도)<br>
            <span style="color:#c4d0e4;white-space:pre-line">${info.steps}</span>
          </div>`
       : '';
@@ -808,9 +840,16 @@ function initTransportMap(): void {
   if (transportMap) return;
   transportMap = createMap('transportMap', [33.75, 130.65], 8);
   if (!transportMap) return;
+  const stationLines: Record<string, string> = {
+    '후쿠오카공항': '공항선', '하카타역': '공항선 나나쿠마선', '텐진역': '공항선',
+    '나카스카와바타역': '공항선 하코자키선',
+  };
   STATIONS.forEach(st => {
-    L.marker([st.lat, st.lng], { icon: L.divIcon({ className: '', html: '<div style="background:#38bdf8;color:#04263b;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;border:2px solid #fff">역</div>', iconSize: [22, 22] }) })
-      .addTo(transportMap).bindPopup(`<b>${st.name}</b>`);
+    const lines = stationLines[st.name];
+    const bg = lines ? subwayLinesIn(lines)[0].color : '#38bdf8';
+    const fg = lines ? '#fff' : '#04263b';
+    L.marker([st.lat, st.lng], { icon: L.divIcon({ className: '', html: `<div style="background:${bg};color:${fg};border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;border:2px solid #fff">역</div>`, iconSize: [22, 22] }) })
+      .addTo(transportMap).bindPopup(`<b>${st.name}</b>${lines ? '<br>' + lineBadges(lines) : ''}`);
   });
   drawTransportRoute();
 }
@@ -1291,7 +1330,7 @@ function renderSubwayNext(): void {
   const dayType = subwayDayType(effDate, effDow);
   const dayLabel = { weekday: '평일', friday: '금요일', saturday: '토요일', holiday: '일요일·공휴일' }[dayType];
   const nowMins = now.mins < 180 ? now.mins + 1440 : now.mins;
-  el.innerHTML = `<div style="font-weight:700;margin-bottom:4px">${escapeHtml(st.name)}역 · ${escapeHtml(st.line)}</div>` + st.dirs.map(dir => {
+  el.innerHTML = `<div style="font-weight:700;margin-bottom:4px">${escapeHtml(st.name)}역 ${lineBadges(stationLineText(st.name))}</div>` + st.dirs.map(dir => {
     const times = decodeTimes(dir[dayType]);
     const next = times.filter(t => t >= nowMins).slice(0, 3);
     if (!next.length) return `<div style="padding:8px 0"><span style="color:var(--muted)">${escapeHtml(dir.label)}</span><br>오늘 운행이 끝났어요. 첫차 <b>${fmtMins(times[0])}</b></div>`;
@@ -1315,7 +1354,7 @@ function initSubwayNext(): void {
     const main = ['후쿠오카공항', '하카타', '텐진', '나카스카와바타', '오호리공원', '텐진미나미'];
     chips.innerHTML = main.map(name => {
       const i = SUBWAY_TIMETABLE.findIndex(s => s.name === name);
-      return i >= 0 ? `<button class="chip" data-station="${i}">${name}</button>` : '';
+      return i >= 0 ? `<button class="chip" data-station="${i}">${lineDots(stationLineText(name))}${name}</button>` : '';
     }).join('');
     chips.querySelectorAll<HTMLElement>('[data-station]').forEach(c => c.onclick = () => {
       sel.value = c.dataset.station!;
@@ -1418,7 +1457,7 @@ async function loadRealRoute(fromName: string, toName: string): Promise<void> {
     const r = await fetch(`${RATINGS_WORKER}?type=route&from=${encodeURIComponent(fromName)}&to=${encodeURIComponent(toName)}`);
     const d = await r.json();
     if (!d.routes?.length) { el.innerHTML = ''; return; }
-    const routeLine = (x: any) => `<b>${escapeHtml(x.depart)} → ${escapeHtml(x.arrive)}</b> · ${Number(x.mins)}분 · ¥${escapeHtml(x.fare)} · 환승 ${Number(x.transfers)}회${d.line ? ' · ' + escapeHtml(d.line) : ''}`;
+    const routeLine = (x: any) => `<b>${escapeHtml(x.depart)} → ${escapeHtml(x.arrive)}</b> · ${Number(x.mins)}분 · ¥${escapeHtml(x.fare)} · 환승 ${Number(x.transfers)}회${d.line ? ' · ' + (lineBadges(d.line) || escapeHtml(d.line)) : ''}`;
     const [first, ...rest] = d.routes;
     el.innerHTML = `<div style="background:#0d1626;border:1px solid var(--accent);border-radius:10px;padding:14px;margin-top:10px">
         <div style="color:var(--muted);font-size:12px">실제 노선 (Yahoo!路線情報) · 가장 빠른 경로</div>

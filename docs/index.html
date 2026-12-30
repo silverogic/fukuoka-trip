@@ -304,6 +304,11 @@
 
 <section class="info">
   <h2 style="font-size:18px">지하철 다음 열차</h2>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px" aria-label="지하철 노선 색 범례">
+    <span style="display:inline-flex;align-items:center;gap:5px;background:#f68b1e;color:#fff;border-radius:999px;padding:2px 9px 2px 3px;font-size:12px;font-weight:700"><span style="background:#fff;color:#f68b1e;border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800">K</span>공항선</span>
+    <span style="display:inline-flex;align-items:center;gap:5px;background:#0075c2;color:#fff;border-radius:999px;padding:2px 9px 2px 3px;font-size:12px;font-weight:700"><span style="background:#fff;color:#0075c2;border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800">H</span>하코자키선</span>
+    <span style="display:inline-flex;align-items:center;gap:5px;background:#009944;color:#fff;border-radius:999px;padding:2px 9px 2px 3px;font-size:12px;font-weight:700"><span style="background:#fff;color:#009944;border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800">N</span>나나쿠마선</span>
+  </div>
   <div class="quick-chips" id="subwayChips" aria-label="주요 역"></div>
   <div class="info-card">
     <div id="subwayNext"></div>
@@ -452,8 +457,8 @@
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
 <!-- 버전 올릴 때 main.js와 data.js 쿼리를 같이 올릴 것 -->
-<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-96"}}</script>
-<script type="module" src="./main.js?v=20261230-96"></script>
+<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-97"}}</script>
+<script type="module" src="./main.js?v=20261230-97"></script>
 <div id="toast" role="status"></div>
 <div id="foodModal"><div class="sheet" id="foodModalSheet"></div></div>
 <div id="authModal" role="dialog" aria-modal="true" aria-label="로그인"><div class="sheet" id="authModalSheet"></div></div>
