@@ -1,4 +1,4 @@
-# 후쿠오카 여행 정보
+# 후쿠오카 트립
 
 후쿠오카 관광지·맛집·카페·근교 정보를 골라 나만의 일정을 조합하는 공용 여행 플래너입니다.
 
@@ -15,6 +15,7 @@ TypeScript로 작성되어 있습니다. 정적 데이터(장소·식당·기념
 npm install
 npm run build      # src/main.ts -> docs/main.js
 npm run typecheck  # 타입 검사만
+npm test           # build + jsdom 회귀 테스트 (tests/regression.mjs)
 ```
 
 GitHub Pages는 main 브랜치의 `/docs` 폴더를 배포하도록 설정하세요.

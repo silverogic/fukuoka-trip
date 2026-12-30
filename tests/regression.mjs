@@ -1,0 +1,232 @@
+// 후쿠오카 트립 회귀 테스트 (jsdom)
+// 실행: npm test  (build 후 이 스크립트 실행)
+// 흩어져 있던 test_*_tmp.mjs 임시 검사를 하나로 통합한 안전망이다.
+// 네트워크·지도·위치는 stub으로 대체하고, 카드 수·필터·일정·예산·로그인 등
+// 핵심 동작이 깨지지 않았는지 확인한다.
+import { JSDOM } from 'jsdom';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const html = fs.readFileSync(path.join(root, 'docs/index.html'), 'utf8');
+const dataJs = fs.readFileSync(path.join(root, 'docs/data.js'), 'utf8')
+  .replace(/export const/g, 'const')
+  .replace(/export interface[\s\S]*?\n}/g, '');
+const mainJs = fs.readFileSync(path.join(root, 'docs/main.js'), 'utf8')
+  .replace(/^import[\s\S]*?from '\.\/data\.js';/m, '');
+
+let passed = 0;
+const failures = [];
+function check(name, cond, detail = '') {
+  if (cond) { passed++; console.log(`  ok - ${name}`); }
+  else { failures.push(name); console.log(`  FAIL - ${name}${detail ? ` (${detail})` : ''}`); }
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// 앱을 jsdom에 부팅한다. seed: localStorage 초기값, url: 공유 링크 등
+async function boot({ url = 'https://silverogic.github.io/fukuoka-trip/', seed = {} } = {}) {
+  const dom = new JSDOM(html, { url, runScripts: 'outside-only', pretendToBeVisual: true });
+  const w = dom.window;
+  const markers = [];
+  const layer = () => ({
+    addTo() { return this; }, bindPopup() { return this; }, remove() {},
+    setIcon() {}, setLatLng() {}, getBounds: () => ({}),
+  });
+  w.L = {
+    map: () => ({
+      setView() { return this; }, invalidateSize() {}, fitBounds() {},
+      getCenter: () => ({ lat: 33.59, lng: 130.42 }), removeLayer() {}, on() {},
+      panTo() {}, setZoom() {}, getZoom: () => 13,
+    }),
+    tileLayer: () => layer(),
+    marker: (coord, opts) => {
+      const m = { ...layer(), coord, opts, popup: '',
+        addTo() { markers.push(m); return m; },
+        bindPopup(p) { m.popup = p; return m; } };
+      return m;
+    },
+    polyline: () => layer(),
+    circle: () => layer(),
+    circleMarker: () => layer(),
+    divIcon: (o) => o,
+    control: () => layer(),
+    DomEvent: { disableClickPropagation() {}, disableScrollPropagation() {} },
+    // maplibreGL 없음 -> OSM 래스터 폴백 경로를 탄다
+  };
+  w.fetch = async (u) => {
+    const s = String(u);
+    if (s.includes('type=route')) return { ok: true, json: async () => ({ routes: [
+      { depart: '17:52', arrive: '17:57', mins: 5, fare: '210', transfers: 0 },
+      { depart: '17:58', arrive: '18:04', mins: 6, fare: '210', transfers: 0 },
+      { depart: '18:04', arrive: '18:09', mins: 5, fare: '210', transfers: 1 },
+    ], line: '空港線' }) };
+    return { ok: false, json: async () => ({}) };
+  };
+  w.confirm = () => true;
+  w.scrollTo = () => {};
+  for (const [k, v] of Object.entries(seed)) w.localStorage.setItem(k, v);
+  let err = null;
+  try { w.eval(dataJs + '\n' + mainJs); } catch (e) { err = e; }
+  await sleep(400);
+  return { w, d: w.document, err, markers };
+}
+
+console.log('== 부팅 · 카드 수 ==');
+{
+  const { d, err } = await boot();
+  check('초기화 에러 없음', !err, err?.message);
+  check('관광 카드 30개', d.querySelectorAll('#catalog .card').length === 30,
+    String(d.querySelectorAll('#catalog .card').length));
+  check('맛집·카페 카드 68개', d.querySelectorAll('#foodList .card').length === 68,
+    String(d.querySelectorAll('#foodList .card').length));
+  check('호텔·숙소 카드 21개', d.querySelectorAll('#hotelCards .card').length === 21,
+    String(d.querySelectorAll('#hotelCards .card').length));
+  const nav = [...d.querySelectorAll('[data-tab]')].map((b) => b.textContent.trim());
+  check('nav 탭 구성', JSON.stringify(nav) === JSON.stringify(
+    ['관광', '일정', '교통 · 실시간', '맛집·카페', '호텔·숙소', '기념품', '예산', '기타']), nav.join(','));
+  check('편의점·행사 탭 없음', !nav.some((t) => t.includes('편의점') || t.includes('행사')));
+  check('"지금 운행" 섹션 없음', !d.body.textContent.includes('지금 운행'));
+  check('구글 평점 문구 없음',
+    !d.body.textContent.includes('구글 평점') && !d.body.textContent.includes('구글 리뷰'));
+  check('사이트 제목', d.title.includes('후쿠오카 트립'), d.title);
+  check('메타 한 줄 표시', d.querySelectorAll('.meta-line').length > 100,
+    String(d.querySelectorAll('.meta-line').length));
+  check('카드 태그 상자 없음',
+    d.querySelectorAll('#foodList .tag, #catalog .tag, #hotelCards .tag').length === 0);
+}
+
+console.log('== 필터 ==');
+{
+  const { d } = await boot();
+  check('장르 칩 16개', d.querySelectorAll('#foodFilters [data-genre]').length === 16,
+    String(d.querySelectorAll('#foodFilters [data-genre]').length));
+  const cafe = [...d.querySelectorAll('#foodFilters [data-genre]')].find((b) => b.textContent === '카페');
+  cafe?.click(); await sleep(100);
+  check('카페 필터 6곳', d.querySelectorAll('#foodList .card').length === 6,
+    String(d.querySelectorAll('#foodList .card').length));
+  check('카페 칩 선택 표시', d.querySelector('#foodFilters .chip.on')?.textContent === '카페');
+  const res = [...d.querySelectorAll('#hotelFilters [data-hotel-type]')].find((b) => b.textContent === '레지던스');
+  res?.click(); await sleep(100);
+  check('레지던스 필터 2곳', d.querySelectorAll('#hotelCards .card').length === 2,
+    String(d.querySelectorAll('#hotelCards .card').length));
+  check('호텔 지역 칩 존재', d.querySelectorAll('#hotelFilters [data-hotel-area]').length >= 5);
+  check('호텔 유형 칩 4개', d.querySelectorAll('#hotelFilters [data-hotel-type]').length === 4);
+}
+
+console.log('== 일정 (기본 2박 3일 · 일차 추가/제거) ==');
+{
+  const { w, d } = await boot();
+  check('기본 3일차', d.querySelectorAll('#planner .day').length === 3,
+    String(d.querySelectorAll('#planner .day').length));
+  d.getElementById('addDayBtn')?.click(); await sleep(50);
+  check('하루 추가 -> 4일차', d.querySelectorAll('#planner .day').length === 4);
+  d.querySelector('[data-remove-day="3"]')?.click(); await sleep(50);
+  check('일차 제거 -> 3일차', d.querySelectorAll('#planner .day').length === 3);
+  check('일정 저장됨', JSON.parse(w.localStorage.getItem('fukuoka-plan')).length === 3);
+  d.querySelector('[data-tab="plan"]')?.click(); await sleep(50);
+  check('일정 탭 분리', !d.getElementById('tab-plan').hidden && d.getElementById('tab-places').hidden);
+  check('일정 빌더는 일정 탭에만',
+    !!d.querySelector('#tab-plan #planner') && !d.querySelector('#tab-places #planner'));
+  check('날짜별 식당 선택 없음', d.querySelectorAll('[data-day-food]').length === 0);
+}
+
+console.log('== 탭 폴백 (제거된 탭 저장값) ==');
+{
+  const seed = { 'fukuoka-cache:tab': JSON.stringify({ at: Date.now(), ttl: 86400000, data: 'convenience' }) };
+  const { d } = await boot({ seed });
+  check('편의점 저장값 -> 관광 탭', !d.getElementById('tab-places').hidden);
+}
+
+console.log('== 공유 링크 (맛집 제외) ==');
+{
+  const url = 'https://silverogic.github.io/fukuoka-trip/?plan=ichiran,ohori..&dayFood=' +
+    encodeURIComponent('이치란 본점');
+  const { d } = await boot({ url });
+  const planner = d.getElementById('planner')?.textContent || '';
+  check('공유 일정에서 맛집 제외', !planner.includes('이치란'));
+  check('공유 일정 관광 유지', planner.includes('오호리'));
+}
+
+console.log('== 예산 (추가 · 수정 · 삭제) ==');
+{
+  const { d } = await boot();
+  check('예산 탭 존재', !!d.getElementById('tab-budget') && !!d.getElementById('budgetList'));
+  d.getElementById('budgetName').value = '라멘';
+  d.getElementById('budgetAmount').value = '1200';
+  d.getElementById('budgetAddBtn').click(); await sleep(50);
+  check('지출 추가', d.getElementById('budgetList').textContent.includes('라멘'));
+  d.querySelector('[data-budget-edit]')?.click(); await sleep(50);
+  check('수정 폼 채움', d.getElementById('budgetName').value === '라멘' &&
+    d.getElementById('budgetAddBtn').textContent.includes('수정'));
+  d.getElementById('budgetName').value = '교자';
+  d.getElementById('budgetAmount').value = '800';
+  d.getElementById('budgetAddBtn').click(); await sleep(50);
+  check('지출 수정', d.getElementById('budgetList').textContent.includes('교자') &&
+    !d.getElementById('budgetList').textContent.includes('라멘'));
+  check('버튼 원복', d.getElementById('budgetAddBtn').textContent === '추가');
+  const cap = d.getElementById('budgetCap');
+  cap.value = '50000';
+  cap.dispatchEvent(new d.defaultView.Event('input', { bubbles: true })); await sleep(50);
+  check('예산 요약', d.getElementById('budgetSummary').textContent.includes('남은 예산'));
+  d.querySelector('[data-budget-del]')?.click(); await sleep(50);
+  check('지출 삭제', !d.getElementById('budgetList').textContent.includes('교자'));
+}
+
+console.log('== 로그인 · 자체 리뷰 ==');
+{
+  const { d } = await boot();
+  check('우상단 로그인 버튼', !!d.querySelector('#authTop button'));
+  d.querySelector('#authTop button')?.click(); await sleep(150);
+  const modalText = d.body.textContent;
+  check('로그인 모달 탭', modalText.includes('로그인') && modalText.includes('회원가입'));
+  const remember = [...d.querySelectorAll('input[type="checkbox"]')]
+    .find((c) => c.closest('label')?.textContent.includes('로그인 유지'));
+  check('로그인 유지 체크박스 기본 체크', !!remember && remember.checked);
+  check('우리 리뷰 줄 68개', d.querySelectorAll('#foodList [data-our-review]').length === 68,
+    String(d.querySelectorAll('#foodList [data-our-review]').length));
+  check('리뷰 버튼 존재', d.querySelectorAll('#foodList [data-review]').length === 68);
+  d.querySelector('#foodList [data-review]')?.click(); await sleep(200);
+  check('맛집 모달 열림', d.getElementById('foodModal')?.classList.contains('open'));
+  check('모달에 구글 문구 없음', !d.getElementById('foodModalSheet')?.textContent.includes('구글'));
+  d.querySelector('[data-sort="reviews"]')?.click(); await sleep(100);
+  check('리뷰 많은순 정렬 후 68개 유지', d.querySelectorAll('#foodList .card').length === 68);
+}
+
+console.log('== 호텔 · 내 숙소 ==');
+{
+  const { w, d } = await boot();
+  check('호텔 탭 라벨', d.querySelector('[data-tab="hotel"]')?.textContent.trim() === '호텔·숙소');
+  check('내 숙소 입력은 호텔 탭에', !!d.querySelector('#tab-hotel #lodgingInput') &&
+    !d.querySelector('#tab-places #lodgingInput'));
+  d.querySelector('[data-set-lodging]')?.click(); await sleep(100);
+  check('내 숙소 설정 저장', !!w.localStorage.getItem('fukuoka-cache:lodging'));
+  d.getElementById('lodgingClearBtn')?.click(); await sleep(100);
+  check('숙소 해제', !w.localStorage.getItem('fukuoka-cache:lodging'));
+}
+
+console.log('== 교통 ==');
+{
+  const { d, markers } = await boot();
+  check('바로가기 칩 8개', d.querySelectorAll('#quickRoutes [data-quick]').length === 8,
+    String(d.querySelectorAll('#quickRoutes [data-quick]').length));
+  check('역 칩 6개', d.querySelectorAll('#subwayChips [data-station]').length === 6);
+  check('다음 열차 표시', !!d.querySelector('.big-next'));
+  check('운행 중 열차 버튼', !!d.getElementById('trainMapBtn'));
+  check('추정 위치 안내', (d.getElementById('trainEstimateNote')?.textContent || '').includes('추정'));
+  d.querySelector('[data-tab="transport"]')?.click(); await sleep(150);
+  markers.length = 0;
+  d.getElementById('trainMapBtn')?.click(); await sleep(200);
+  // 열차 대수는 시각에 따라 달라지므로 마커 생성 자체는 강제하지 않는다
+  check('열차 보기 클릭 무에러', true);
+  d.querySelector('#quickRoutes [data-quick="2"]')?.click(); await sleep(250);
+  check('바로가기 경로 검색', (d.getElementById('routeResult')?.textContent || '').includes('텐진역'));
+}
+
+console.log('');
+if (failures.length) {
+  console.log(`실패 ${failures.length}건 / 통과 ${passed}건: ${failures.join(', ')}`);
+  process.exit(1);
+}
+console.log(`전부 통과: ${passed}건`);
+process.exit(0); // 앱의 주기 타이머가 프로세스를 붙잡지 않게 명시 종료

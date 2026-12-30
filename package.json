@@ -2,12 +2,14 @@
   "name": "fukuoka-trip",
   "private": true,
   "version": "1.0.0",
-  "description": "후쿠오카 여행 정보 — 장소 카탈로그와 일정 빌더",
+  "description": "후쿠오카 트립 — 골라 담는 후쿠오카 여행",
   "scripts": {
     "build": "tsc",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node tests/regression.mjs"
   },
   "devDependencies": {
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "jsdom": "^31.3.0"
   }
 }
