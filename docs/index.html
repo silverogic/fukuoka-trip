@@ -226,7 +226,7 @@
   <button class="chip on" data-tab="places" style="font-size:15px;padding:10px 22px">장소 · 일정</button>
   <button class="chip" data-tab="transport" style="font-size:15px;padding:10px 22px">교통 · 실시간</button>
   <button class="chip" data-tab="food" style="font-size:15px;padding:10px 22px">맛집</button>
-  <button class="chip" data-tab="hotel" style="font-size:15px;padding:10px 22px">호텔</button>
+  <button class="chip" data-tab="hotel" style="font-size:15px;padding:10px 22px">호텔·숙소</button>
   <button class="chip" data-tab="conv" style="font-size:15px;padding:10px 22px">편의점</button>
   
   <button class="chip" data-tab="souvenir" style="font-size:15px;padding:10px 22px">기념품</button>
@@ -235,19 +235,6 @@
 </nav>
 
 <div id="tab-places">
-<section class="info" style="padding-top:18px">
-  <div class="info-card">
-    <h3>내 숙소 위치</h3>
-    <div class="row" style="flex-wrap:wrap">
-      <input id="lodgingInput" type="text" placeholder="호텔 이름·주소 검색 (예: 호텔 센추리 아트)" style="flex:1;min-width:200px;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0d1626;color:var(--text)">
-      <button class="add" id="lodgingSearchBtn" style="flex:0 0 auto;padding:9px 16px">검색</button>
-      <button class="add" id="lodgingHereBtn" style="flex:0 0 auto;padding:9px 16px;background:#1e293b">현재 위치</button>
-    </div>
-    <div id="hotelList" style="margin-top:12px"></div>
-    <div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="add" id="shareLodgingBtn" title="숙소 위치가 담긴 링크를 복사해요. 상대가 열면 그 숙소가 저장돼요" style="flex:0 0 auto;padding:8px 14px">숙소 공유 링크 복사</button><button class="add" id="shareFavBtn" title="찜한 식당·장소·기념품이 담긴 링크를 복사해요. 상대 목록에 합쳐져요" style="flex:0 0 auto;padding:8px 14px;background:#1e293b">찜 공유 링크 복사</button></div>
-    <div id="lodgingStatus" style="margin-top:10px;font-size:13px;color:var(--muted)">숙소를 저장하면 맛집·장소까지 거리와 교통 출발지가 자동으로 연결돼요.</div>
-  </div>
-</section>
 
 <main>
   <div>
@@ -358,7 +345,22 @@
 </div>
 <div id="tab-hotel" hidden>
 <section class="info" style="padding-top:18px">
-  <h2 style="font-size:18px">후쿠오카 호텔</h2>
+  <div class="info-card">
+    <h3>🏠 내 숙소</h3>
+    <p style="color:var(--muted);font-size:13px;margin:4px 0 10px">숙소를 정하면 맛집·장소까지 거리와 교통 출발지가 자동으로 연결돼요. 아래 호텔 카드에서 바로 설정하거나, 이름·주소로 검색하세요.</p>
+    <div class="row" style="flex-wrap:wrap">
+      <input id="lodgingInput" type="text" placeholder="호텔 이름·주소 검색 (예: 호텔 센추리 아트)" style="flex:1;min-width:200px;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0d1626;color:var(--text)">
+      <button class="add" id="lodgingSearchBtn" style="flex:0 0 auto;padding:9px 16px">검색</button>
+      <button class="add" id="lodgingHereBtn" style="flex:0 0 auto;padding:9px 16px;background:#1e293b">현재 위치</button>
+      <button class="add" id="lodgingClearBtn" style="flex:0 0 auto;padding:9px 16px;background:#1e293b">숙소 해제</button>
+    </div>
+    <div id="hotelList" style="margin-top:12px"></div>
+    <div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="add" id="shareLodgingBtn" title="숙소 위치가 담긴 링크를 복사해요. 상대가 열면 그 숙소가 저장돼요" style="flex:0 0 auto;padding:8px 14px">숙소 공유 링크 복사</button><button class="add" id="shareFavBtn" title="찜한 식당·장소·기념품이 담긴 링크를 복사해요. 상대 목록에 합쳐져요" style="flex:0 0 auto;padding:8px 14px;background:#1e293b">찜 공유 링크 복사</button></div>
+    <div id="lodgingStatus" style="margin-top:10px;font-size:13px;color:var(--muted)">아직 설정된 숙소가 없어요.</div>
+  </div>
+</section>
+<section class="info" style="padding-top:6px">
+  <h2 style="font-size:18px">후쿠오카 호텔·숙소</h2>
   <p style="color:var(--muted)">지역별 대표 호텔이에요. 가격·평점은 날짜마다 달라 넣지 않았으니 예약 링크에서 확인하세요. "내 숙소로 설정"을 누르면 맛집·장소 거리와 교통 출발지에 반영돼요.</p>
   <div id="hotelFav"></div>
   <button class="chip map-toggle-btn" id="hotelMapToggle" aria-expanded="false">지도 보기</button>
@@ -457,8 +459,8 @@
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
 <!-- 버전 올릴 때 main.js와 data.js 쿼리를 같이 올릴 것 -->
-<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-97"}}</script>
-<script type="module" src="./main.js?v=20261230-97"></script>
+<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-98"}}</script>
+<script type="module" src="./main.js?v=20261230-98"></script>
 <div id="toast" role="status"></div>
 <div id="foodModal"><div class="sheet" id="foodModalSheet"></div></div>
 <div id="authModal" role="dialog" aria-modal="true" aria-label="로그인"><div class="sheet" id="authModalSheet"></div></div>

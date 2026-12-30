@@ -910,6 +910,14 @@ document.getElementById('lodgingSearchBtn')?.addEventListener('click', searchLod
 document.getElementById('lodgingInput')?.addEventListener('keydown', (e: Event) => {
   if ((e as KeyboardEvent).key === 'Enter') searchLodging();
 });
+document.getElementById('lodgingClearBtn')?.addEventListener('click', () => {
+  lodging = null;
+  try { localStorage.removeItem('fukuoka-cache:lodging'); } catch { /* 무시 */ }
+  const el = document.getElementById('lodgingStatus');
+  if (el) el.textContent = '아직 설정된 숙소가 없어요.';
+  renderCatalog(); renderFood(); renderHotels(); initTransport(); drawLodgingMarkers();
+  toast('숙소 설정을 해제했어요.');
+});
 document.getElementById('lodgingHereBtn')?.addEventListener('click', () => {
   navigator.geolocation?.getCurrentPosition(
     (pos) => setLodging({ name: '현재 위치', lat: pos.coords.latitude, lng: pos.coords.longitude }),
