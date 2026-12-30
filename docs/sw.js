@@ -1,4 +1,4 @@
-const CACHE = 'fukuoka-trip-v16';
+const CACHE = 'fukuoka-trip-v17';
 const TILE_CACHE = 'fukuoka-tiles-v1';
 const ASSETS = ['./index.html', './main.js', './data.js', './manifest.json', './images/favicon.png'];
 self.addEventListener('install', (e) => {
@@ -15,7 +15,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith('http')) return;
   if (e.request.url.includes('supabase.co') || e.request.url.includes('jsdelivr.net')) return; // 리뷰·인증은 캐시하지 않음
-  if (e.request.url.includes('tile.openstreetmap.org')) {
+  if (e.request.url.includes('tile.openstreetmap.org') || e.request.url.includes('tiles.openfreemap.org')) {
     e.respondWith(caches.open(TILE_CACHE).then(async (cache) => {
       const hit = await cache.match(e.request);
       if (hit) return hit;

@@ -288,13 +288,45 @@ let map: any = null;
 let markers: any[] = [];
 let markerById: Record<string, any> = {};
 let foodMarkerByName: Record<string, any> = {};
-// 지도 5개(장소·맛집·교통·편의점·기념품) 공통 생성
+// 지도 공통 생성: OpenFreeMap 벡터 타일(MapLibre 브리지) + 한국어 라벨, 실패 시 OSM 래스터 폴백
+let ofmStylePromise: Promise<any> | null = null;
+function loadOfmStyle(): Promise<any> {
+  if (!ofmStylePromise) {
+    ofmStylePromise = fetch('https://tiles.openfreemap.org/styles/liberty')
+      .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(style => {
+        // 라벨 한국어 우선 (name:ko 있으면 한국어, 없으면 현지명)
+        for (const layer of style.layers || []) {
+          if (layer.type === 'symbol' && layer.layout && layer.layout['text-field']) {
+            layer.layout['text-field'] = ['coalesce', ['get', 'name:ko'], ['get', 'name']];
+          }
+        }
+        return style;
+      })
+      .catch(() => null);
+  }
+  return ofmStylePromise;
+}
 function createMap(id: string, center: [number, number], zoom: number): any {
   if (typeof L === 'undefined' || !document.getElementById(id)) return null;
   const m = L.map(id).setView(center, zoom);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '&copy; OpenStreetMap contributors', maxZoom: 18,
-  }).addTo(m);
+  const fallback = () => {
+    if (m._ofmFallback) return;
+    m._ofmFallback = true;
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors', maxZoom: 18,
+    }).addTo(m);
+  };
+  if (typeof L.maplibreGL !== 'function') { fallback(); return m; }
+  loadOfmStyle().then(style => {
+    if (!style) { fallback(); return; }
+    try {
+      const gl = L.maplibreGL({ style, attribution: '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">&copy; OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>' });
+      gl.addTo(m);
+      const glMap = gl.getMaplibreMap && gl.getMaplibreMap();
+      if (glMap && glMap.on) glMap.on('error', () => { try { m.removeLayer(gl); } catch (e) {} fallback(); });
+    } catch (e) { fallback(); }
+  });
   return m;
 }
 function initMap(){
