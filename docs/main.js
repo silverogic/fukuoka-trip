@@ -36,6 +36,14 @@ function saveDaySouvenir() {
     cacheSet('daySouvenir', state.daySouvenir, 90 * 24 * 60 * 60 * 1000);
     scheduleUserSync();
 }
+// 관광·맛집·호텔 공통 정렬 칩 (기본순/평점/리뷰 + 선택적 추가 항목)
+function renderSortChips(el, current, attr, onChange, extra = []) {
+    if (!el)
+        return;
+    const sorts = [['default', '기본순'], ['rating', '우리 평점 높은순'], ['reviews', '리뷰 많은순'], ...extra];
+    el.innerHTML = sorts.map(([v, label]) => `<button class="chip ${v === current ? 'on' : ''}" data-${attr}="${v}">${label}</button>`).join('');
+    el.querySelectorAll(`[data-${attr}]`).forEach(b => b.onclick = () => onChange(b.getAttribute(`data-${attr}`)));
+}
 function renderFilters() {
     const filtersEl = document.getElementById('filters');
     filtersEl.innerHTML = CATS.map(c => `<button class="chip ${c === state.activeCat ? 'on' : ''}" data-cat="${c}">${c}</button>`).join('');
@@ -47,21 +55,16 @@ function visiblePlaces() {
         && (!q || (p.name + p.cat + p.area + p.desc).toLowerCase().includes(q)));
 }
 function renderCatalog() {
-    const sortEl = document.getElementById('placeSort');
-    if (sortEl) {
-        const sorts = [['default', '기본순'], ['rating', '우리 평점 높은순'], ['reviews', '리뷰 많은순']];
-        sortEl.innerHTML = sorts.map(([v, label]) => `<button class="chip ${v === state.activePlaceSort ? 'on' : ''}" data-place-sort="${v}">${label}</button>`).join('');
-        sortEl.querySelectorAll('[data-place-sort]').forEach(b => b.onclick = () => {
-            state.activePlaceSort = b.dataset.placeSort;
-            renderCatalog();
-        });
-    }
+    renderSortChips(document.getElementById('placeSort'), state.activePlaceSort, 'place-sort', v => {
+        state.activePlaceSort = v;
+        renderCatalog();
+    });
     const planDayOf = new Map();
     state.plan.forEach((ids, d) => ids.forEach(id => planDayOf.set(id, d)));
     const list = visiblePlaces().sort((a, b) => {
         if (state.activePlaceSort === 'default')
             return 0;
-        const sa = state.placeReviewStats.get(a.id), sb = state.placeReviewStats.get(b.id);
+        const sa = state.reviewStats.place.get(a.id), sb = state.reviewStats.place.get(b.id);
         if (state.activePlaceSort === 'rating')
             return ((sb?.avg ?? 0) - (sa?.avg ?? 0)) || ((sb?.count ?? 0) - (sa?.count ?? 0));
         return ((sb?.count ?? 0) - (sa?.count ?? 0)) || ((sb?.avg ?? 0) - (sa?.avg ?? 0));
@@ -822,22 +825,12 @@ function renderFood() {
         renderFoodMarkers();
     };
     scrollSelectedChip(filters);
-    const sortEl = document.getElementById('foodSort');
     const effectiveSort = state.foodSortTouched ? state.activeFoodSort : (state.lodging ? 'near' : 'default');
-    if (sortEl) {
-        const sorts = [['default', '기본순'], ['rating', '우리 평점 높은순'], ['reviews', '리뷰 많은순']];
-        if (state.lodging)
-            sorts.push(['near', '숙소에서 가까운순']);
-        sortEl.innerHTML = sorts.map(([v, label]) => `<button class="chip ${v === effectiveSort ? 'on' : ''}" data-sort="${v}">${label}</button>`).join('');
-        sortEl.onclick = (e) => {
-            const btn = e.target.closest('[data-sort]');
-            if (!btn)
-                return;
-            state.activeFoodSort = btn.dataset.sort;
-            state.foodSortTouched = true;
-            renderFood();
-        };
-    }
+    renderSortChips(document.getElementById('foodSort'), effectiveSort, 'sort', v => {
+        state.activeFoodSort = v;
+        state.foodSortTouched = true;
+        renderFood();
+    }, state.lodging ? [['near', '숙소에서 가까운순']] : []);
     const togglesEl = document.getElementById('foodToggles');
     if (togglesEl) {
         togglesEl.innerHTML = `
@@ -912,7 +905,7 @@ function renderFood() {
     };
     const sorted = visibleRestaurants().sort((a, b) => {
         if (effectiveSort === 'rating' || effectiveSort === 'reviews') {
-            const sa = state.reviewStats.get(a.name), sb = state.reviewStats.get(b.name);
+            const sa = state.reviewStats.restaurant.get(a.name), sb = state.reviewStats.restaurant.get(b.name);
             if (effectiveSort === 'rating')
                 return ((sb?.avg ?? 0) - (sa?.avg ?? 0)) || ((sb?.count ?? 0) - (sa?.count ?? 0));
             return ((sb?.count ?? 0) - (sa?.count ?? 0)) || ((sb?.avg ?? 0) - (sa?.avg ?? 0));
@@ -1555,15 +1548,10 @@ function renderHotels() {
         });
         scrollSelectedChip(filtersEl);
     }
-    const sortEl = document.getElementById('hotelSort');
-    if (sortEl) {
-        const sorts = [['default', '기본순'], ['rating', '우리 평점 높은순'], ['reviews', '리뷰 많은순']];
-        sortEl.innerHTML = sorts.map(([v, label]) => `<button class="chip ${v === state.activeHotelSort ? 'on' : ''}" data-hotel-sort="${v}">${label}</button>`).join('');
-        sortEl.querySelectorAll('[data-hotel-sort]').forEach(b => b.onclick = () => {
-            state.activeHotelSort = b.dataset.hotelSort;
-            renderHotels();
-        });
-    }
+    renderSortChips(document.getElementById('hotelSort'), state.activeHotelSort, 'hotel-sort', v => {
+        state.activeHotelSort = v;
+        renderHotels();
+    });
     const fav = document.getElementById('hotelFav');
     if (fav)
         fav.innerHTML = state.favHotels.length
@@ -1576,7 +1564,7 @@ function renderHotels() {
         .sort((a, b) => {
         if (state.activeHotelSort === 'default')
             return 0;
-        const sa = state.hotelReviewStats.get(a.id), sb = state.hotelReviewStats.get(b.id);
+        const sa = state.reviewStats.hotel.get(a.id), sb = state.reviewStats.hotel.get(b.id);
         if (state.activeHotelSort === 'rating')
             return ((sb?.avg ?? 0) - (sa?.avg ?? 0)) || ((sb?.count ?? 0) - (sa?.count ?? 0));
         return ((sb?.count ?? 0) - (sa?.count ?? 0)) || ((sb?.avg ?? 0) - (sa?.avg ?? 0));
@@ -2397,7 +2385,7 @@ function init() {
     importFromUrl();
 }
 init();
-function openFoodModal(r) {
+function openDetailModal(opts) {
     const modal = document.getElementById('foodModal');
     const sheet = document.getElementById('foodModalSheet');
     if (!modal || !sheet)
@@ -2410,14 +2398,46 @@ function openFoodModal(r) {
             state.foodModalEscHandler = null;
         }
     };
-    const renderSheet = () => {
-        const isFav = state.favRestaurants.includes(r.name);
-        sheet.innerHTML = `
+    const isFav = opts.fav?.isFav() ?? false;
+    sheet.innerHTML = `
       <div class="row">
-        <h3 style="flex:1">${r.name}</h3>
-        <button class="icon-btn" id="foodModalFav" aria-label="북마크하기" aria-pressed="${isFav}" style="font-size:22px;color:${isFav ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(isFav)}</button>
-        <button class="icon-btn" id="foodModalClose" aria-label="닫기">✕</button>
+        <h3 style="flex:1">${opts.titleHtml}</h3>
+        ${opts.fav ? `<button class="icon-btn" id="${opts.idPrefix}ModalFav" aria-label="북마크하기" aria-pressed="${isFav}" style="font-size:22px;color:${isFav ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(isFav)}</button>` : ''}
+        <button class="icon-btn" id="${opts.idPrefix}ModalClose" aria-label="닫기">✕</button>
       </div>
+      ${opts.bodyHtml}
+      <div id="reviewSection" style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px"></div>`;
+    document.getElementById(`${opts.idPrefix}ModalClose`).onclick = closeModal;
+    renderReviewSection(opts.reviewTarget);
+    if (opts.fav) {
+        const favBtn = document.getElementById(`${opts.idPrefix}ModalFav`);
+        favBtn.onclick = () => {
+            opts.fav.onToggle();
+            const nextFav = opts.fav.isFav();
+            favBtn.setAttribute('aria-pressed', String(nextFav));
+            favBtn.style.color = nextFav ? BOOKMARK_COLOR : 'var(--muted)';
+            favBtn.innerHTML = bookmarkIcon(nextFav);
+        };
+    }
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    if (state.foodModalEscHandler)
+        document.removeEventListener('keydown', state.foodModalEscHandler);
+    state.foodModalEscHandler = (e) => { if (e.key === 'Escape')
+        closeModal(); };
+    document.addEventListener('keydown', state.foodModalEscHandler);
+    modal.onclick = (e) => { if (e.target === modal)
+        closeModal(); };
+}
+function openFoodModal(r) {
+    openDetailModal({
+        idPrefix: 'food',
+        titleHtml: r.name,
+        fav: { isFav: () => state.favRestaurants.includes(r.name), onToggle: () => toggleFav(r.name) },
+        reviewTarget: { type: 'restaurant', id: r.name, name: r.name },
+        bodyHtml: `
       <img src="${r.image || GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}" alt="${r.name}" style="width:100%;height:200px;object-fit:cover;border-radius:12px;margin:10px 0" onerror="this.onerror=null;this.src='${GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}'">
       ${metaLine([r.genre, r.area, r.price, r.hours, r.coords ? lodgingDist(r.coords[0], r.coords[1]) : ''])}
       <div data-our-review="${escapeHtml(r.name)}" style="font-size:14px;color:var(--muted);margin-top:8px">${ourReviewHtml(r.name)}</div>
@@ -2428,53 +2448,28 @@ function openFoodModal(r) {
         <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.query)}">지도·리뷰 ↗</a>
         <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/dir/?api=1${state.lodging ? `&origin=${state.lodging.lat},${state.lodging.lng}` : ''}&destination=${encodeURIComponent(r.query)}&travelmode=transit">${state.lodging ? '숙소에서 길찾기' : '길찾기'} ↗</a>
         <a class="map" target="_blank" rel="noreferrer" href="https://tabelog.com/fukuoka/rstLst/?vs=1&sk=${encodeURIComponent(r.query)}">타베로그 리뷰 ↗</a>
-      </div>
-      <div id="reviewSection" style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px"></div>`;
-        document.getElementById('foodModalClose').onclick = closeModal;
-        renderReviewSection({ type: 'restaurant', id: r.name, name: r.name });
-        const favBtn = document.getElementById('foodModalFav');
-        favBtn.onclick = () => {
-            toggleFav(r.name);
-            const nextFav = state.favRestaurants.includes(r.name);
-            favBtn.setAttribute('aria-pressed', String(nextFav));
-            favBtn.style.color = nextFav ? BOOKMARK_COLOR : 'var(--muted)';
-            favBtn.innerHTML = bookmarkIcon(nextFav);
-        };
-    };
-    renderSheet();
-    modal.setAttribute('role', 'dialog');
-    modal.setAttribute('aria-modal', 'true');
-    modal.classList.add('open');
-    document.body.style.overflow = 'hidden';
-    if (state.foodModalEscHandler)
-        document.removeEventListener('keydown', state.foodModalEscHandler);
-    state.foodModalEscHandler = (e) => { if (e.key === 'Escape')
-        closeModal(); };
-    document.addEventListener('keydown', state.foodModalEscHandler);
-    modal.onclick = (e) => { if (e.target === modal)
-        closeModal(); };
+      </div>`,
+    });
 }
 function openHotelModal(h) {
-    const modal = document.getElementById('foodModal');
-    const sheet = document.getElementById('foodModalSheet');
-    if (!modal || !sheet)
-        return;
-    const closeModal = () => {
-        modal.classList.remove('open');
-        document.body.style.overflow = '';
-        if (state.foodModalEscHandler) {
-            document.removeEventListener('keydown', state.foodModalEscHandler);
-            state.foodModalEscHandler = null;
-        }
-    };
-    const renderSheet = () => {
-        const isFav = state.favHotels.includes(h.id);
-        sheet.innerHTML = `
-      <div class="row">
-        <h3 style="flex:1">${escapeHtml(h.name)}</h3>
-        <button class="icon-btn" id="hotelModalFav" aria-label="북마크하기" aria-pressed="${isFav}" style="font-size:22px;color:${isFav ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(isFav)}</button>
-        <button class="icon-btn" id="hotelModalClose" aria-label="닫기">✕</button>
-      </div>
+    openDetailModal({
+        idPrefix: 'hotel',
+        titleHtml: escapeHtml(h.name),
+        fav: {
+            isFav: () => state.favHotels.includes(h.id),
+            onToggle: () => {
+                if (state.favHotels.includes(h.id))
+                    state.favHotels = state.favHotels.filter(x => x !== h.id);
+                else
+                    state.favHotels.push(h.id);
+                cacheSet('favHotels', state.favHotels, 90 * 24 * 60 * 60 * 1000);
+                scheduleUserSync();
+                renderHotels();
+                renderHotelMarkers();
+            },
+        },
+        reviewTarget: { type: 'hotel', id: h.id, name: h.name },
+        bodyHtml: `
       ${h.image ? `<img src="${h.image}" alt="${escapeHtml(h.name)} 실제 사진" style="width:100%;height:200px;object-fit:cover;border-radius:12px;margin:10px 0" onerror="this.remove()">` : ''}
       ${metaLine([h.type, h.area, h.tier, lodgingDist(h.lat, h.lng)])}
       <div data-hotel-review="${h.id}" style="font-size:14px;color:var(--muted);margin-top:8px">${ourReviewHtml(h.id, 'hotel')}</div>
@@ -2482,82 +2477,29 @@ function openHotelModal(h) {
       <div class="row" style="margin-top:12px;flex-wrap:wrap;gap:12px">
         <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.query)}">지도·예약 ↗</a>
         <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(h.query)}&travelmode=transit">길찾기 ↗</a>
-      </div>
-      <div id="reviewSection" style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px"></div>`;
-        document.getElementById('hotelModalClose').onclick = closeModal;
-        renderReviewSection({ type: 'hotel', id: h.id, name: h.name });
-        const favBtn = document.getElementById('hotelModalFav');
-        favBtn.onclick = () => {
-            if (state.favHotels.includes(h.id))
-                state.favHotels = state.favHotels.filter(x => x !== h.id);
-            else
-                state.favHotels.push(h.id);
-            cacheSet('favHotels', state.favHotels, 90 * 24 * 60 * 60 * 1000);
-            scheduleUserSync();
-            renderHotels();
-            renderHotelMarkers();
-            const nextFav = state.favHotels.includes(h.id);
-            favBtn.setAttribute('aria-pressed', String(nextFav));
-            favBtn.style.color = nextFav ? BOOKMARK_COLOR : 'var(--muted)';
-            favBtn.innerHTML = bookmarkIcon(nextFav);
-        };
-    };
-    renderSheet();
-    modal.setAttribute('role', 'dialog');
-    modal.setAttribute('aria-modal', 'true');
-    modal.classList.add('open');
-    document.body.style.overflow = 'hidden';
-    if (state.foodModalEscHandler)
-        document.removeEventListener('keydown', state.foodModalEscHandler);
-    state.foodModalEscHandler = (e) => { if (e.key === 'Escape')
-        closeModal(); };
-    document.addEventListener('keydown', state.foodModalEscHandler);
-    modal.onclick = (e) => { if (e.target === modal)
-        closeModal(); };
+      </div>`,
+    });
 }
 function openPlaceModal(p) {
-    const modal = document.getElementById('foodModal');
-    const sheet = document.getElementById('foodModalSheet');
-    if (!modal || !sheet)
-        return;
-    const closeModal = () => {
-        modal.classList.remove('open');
-        document.body.style.overflow = '';
-        if (state.foodModalEscHandler) {
-            document.removeEventListener('keydown', state.foodModalEscHandler);
-            state.foodModalEscHandler = null;
-        }
-    };
-    sheet.innerHTML = `
-    <div class="row"><h3 style="flex:1">${escapeHtml(p.name)}</h3>
-      <button class="icon-btn" id="placeModalClose" aria-label="닫기">✕</button></div>
+    openDetailModal({
+        idPrefix: 'place',
+        titleHtml: escapeHtml(p.name),
+        reviewTarget: { type: 'place', id: p.id, name: p.name },
+        bodyHtml: `
     ${PLACE_IMAGES[p.id] ? `<img src="${PLACE_IMAGES[p.id]}" alt="${escapeHtml(p.name)} 실제 사진" style="width:100%;height:200px;object-fit:cover;border-radius:12px;margin:10px 0" onerror="this.remove()">` : ''}
     ${metaLine([p.cat, p.area, '약 ' + fmtTime(p.mins), p.cost ? '¥' + p.cost.toLocaleString() + '~' : '무료', lodgingDist(p.lat, p.lng)])}
     <div data-place-review="${p.id}" style="font-size:14px;color:var(--muted);margin-top:8px">${ourReviewHtml(p.id, 'place')}</div>
     <p class="desc">${p.desc}</p>
-    <div class="row" style="margin-top:12px"><a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.query)}">지도에서 보기 ↗</a></div>
-    <div id="reviewSection" style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px"></div>`;
-    document.getElementById('placeModalClose').onclick = closeModal;
-    renderReviewSection({ type: 'place', id: p.id, name: p.name });
-    modal.setAttribute('role', 'dialog');
-    modal.setAttribute('aria-modal', 'true');
-    modal.classList.add('open');
-    document.body.style.overflow = 'hidden';
-    if (state.foodModalEscHandler)
-        document.removeEventListener('keydown', state.foodModalEscHandler);
-    state.foodModalEscHandler = (e) => { if (e.key === 'Escape')
-        closeModal(); };
-    document.addEventListener('keydown', state.foodModalEscHandler);
-    modal.onclick = (e) => { if (e.target === modal)
-        closeModal(); };
+    <div class="row" style="margin-top:12px"><a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.query)}">지도에서 보기 ↗</a></div>`,
+    });
 }
 // ---- Supabase 자체 리뷰·회원 ----
 function ourReviewHtml(id, type = 'restaurant') {
-    const st = (type === 'hotel' ? state.hotelReviewStats : type === 'place' ? state.placeReviewStats : state.reviewStats).get(id);
+    const st = state.reviewStats[type].get(id);
     if (st && st.count > 0) {
         return `${starsHtml(st.avg)} <b style="color:var(--text)">${st.avg.toFixed(1)}</b> <span>우리 리뷰 ${st.count}개</span>`;
     }
-    const ready = type === 'hotel' ? state.hotelReviewsReady : type === 'place' ? state.placeReviewsReady : state.reviewsReady;
+    const ready = state.reviewsReady[type];
     if (ready === false)
         return '우리 리뷰 준비 중이에요';
     return '아직 리뷰가 없어요 · 첫 리뷰를 남겨주세요';
@@ -2580,7 +2522,7 @@ async function loadReviewStats() {
         let { data, error } = await state.sbClient.from('reviews').select('restaurant_id,rating,target_type,author_mask');
         if (error) {
             // author_mask/관광 리뷰 SQL 실행 전: 관광 리뷰는 준비 중으로 표시
-            state.placeReviewsReady = false;
+            state.reviewsReady.place = false;
             const mid = await state.sbClient.from('reviews').select('restaurant_id,rating,target_type');
             if (mid.error) {
                 // target_type 컬럼 추가 전: 맛집 리뷰만 동작하고 호텔 리뷰는 준비 중으로 표시
@@ -2588,23 +2530,21 @@ async function loadReviewStats() {
                 if (fallback.error)
                     throw fallback.error;
                 data = (fallback.data || []).map((row) => ({ ...row, target_type: 'restaurant' }));
-                state.hotelReviewsReady = false;
+                state.reviewsReady.hotel = false;
             }
             else {
                 data = mid.data;
-                state.hotelReviewsReady = true;
+                state.reviewsReady.hotel = true;
             }
         }
         else {
-            state.hotelReviewsReady = true;
-            state.placeReviewsReady = true;
+            state.reviewsReady.hotel = true;
+            state.reviewsReady.place = true;
         }
-        state.reviewsReady = true;
-        state.reviewStats.clear();
-        state.hotelReviewStats.clear();
-        state.placeReviewStats.clear();
+        state.reviewsReady.restaurant = true;
+        Object.keys(state.reviewStats).forEach(t => state.reviewStats[t].clear());
         for (const row of data || []) {
-            const stats = row.target_type === 'hotel' ? state.hotelReviewStats : row.target_type === 'place' ? state.placeReviewStats : state.reviewStats;
+            const stats = state.reviewStats[((row.target_type === 'hotel' || row.target_type === 'place') ? row.target_type : 'restaurant')];
             const cur = stats.get(row.restaurant_id) || { avg: 0, count: 0 };
             cur.avg = (cur.avg * cur.count + Number(row.rating)) / (cur.count + 1);
             cur.count += 1;
@@ -2612,9 +2552,8 @@ async function loadReviewStats() {
         }
     }
     catch (e) {
-        state.reviewsReady = false; // 테이블 생성 전 등 — 사이트는 그대로 동작
-        state.hotelReviewsReady = false;
-        state.placeReviewsReady = false;
+        // 테이블 생성 전 등 — 사이트는 그대로 동작
+        Object.keys(state.reviewsReady).forEach(t => { state.reviewsReady[t] = false; });
     }
     refreshOurReviewLines();
     if (state.activeFoodSort === 'rating' || state.activeFoodSort === 'reviews')
@@ -2886,7 +2825,7 @@ async function renderReviewSection(target) {
     if (!box)
         return;
     box.innerHTML = '<h4 style="margin:0 0 8px">우리 리뷰</h4><div style="color:var(--muted);font-size:13px">불러오는 중…</div>';
-    const ready = target.type === 'hotel' ? state.hotelReviewsReady : target.type === 'place' ? state.placeReviewsReady : state.reviewsReady;
+    const ready = state.reviewsReady[target.type];
     if (!state.sbClient || ready === false) {
         box.innerHTML = '<h4 style="margin:0 0 8px">우리 리뷰</h4><div style="color:var(--muted);font-size:13px">리뷰 기능을 준비 중이에요. 조금만 기다려주세요.</div>';
         return;
@@ -2912,12 +2851,7 @@ async function renderReviewSection(target) {
         rows = data || [];
     }
     catch (e) {
-        if (target.type === 'hotel')
-            state.hotelReviewsReady = false;
-        else if (target.type === 'place')
-            state.placeReviewsReady = false;
-        else
-            state.reviewsReady = false;
+        state.reviewsReady[target.type] = false;
         refreshOurReviewLines();
         box.innerHTML = '<h4 style="margin:0 0 8px">우리 리뷰</h4><div style="color:var(--muted);font-size:13px">리뷰 기능을 준비 중이에요. 조금만 기다려주세요.</div>';
         return;
@@ -3051,7 +2985,7 @@ async function initSupabase() {
     catch (e) {
         state.authRestoring = false;
         renderAuthTop();
-        state.reviewsReady = false;
+        state.reviewsReady.restaurant = false;
         refreshOurReviewLines();
     }
 }

@@ -7,6 +7,8 @@ export type Plan = string[][];
 export interface Lodging { name: string; lat: number; lng: number }
 export interface BudgetItem { name: string; amount: number; date?: string }
 export interface MyPos { lat: number; lng: number; accuracy: number }
+export type ReviewTargetType = 'restaurant' | 'hotel' | 'place';
+export interface ReviewStat { avg: number; count: number }
 
 // ---- Supabase 자체 리뷰·회원 ----
 export const SUPABASE_URL = 'https://gimkdvjkkergxojbnjcq.supabase.co';
@@ -36,13 +38,13 @@ export const state = {
   sbClient: null as any,
   sbUser: null as any,
   authRestoring: true,
-  reviewsReady: null as boolean | null,
-  hotelReviewsReady: null as boolean | null,
-  placeReviewsReady: null as boolean | null,
-  reviewStats: new Map<string, { avg: number; count: number }>(),
-  hotelReviewStats: new Map<string, { avg: number; count: number }>(),
-  placeReviewStats: new Map<string, { avg: number; count: number }>(),
-  currentReviewTarget: null as { type: 'restaurant' | 'hotel' | 'place'; id: string; name: string } | null,
+  reviewsReady: { restaurant: null, hotel: null, place: null } as Record<ReviewTargetType, boolean | null>,
+  reviewStats: {
+    restaurant: new Map<string, ReviewStat>(),
+    hotel: new Map<string, ReviewStat>(),
+    place: new Map<string, ReviewStat>(),
+  } as Record<ReviewTargetType, Map<string, ReviewStat>>,
+  currentReviewTarget: null as { type: ReviewTargetType; id: string; name: string } | null,
   activePlaceSort: 'default' as 'default' | 'rating' | 'reviews',
   activeHotelSort: 'default' as 'default' | 'rating' | 'reviews',
   budgetSyncReady: null as boolean | null,
