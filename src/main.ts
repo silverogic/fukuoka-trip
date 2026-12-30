@@ -356,7 +356,7 @@ function initTransport(): void {
     const km = haversineKm(from, to);
     const estMins = Math.max(3, Math.round((km * 1.3 / speeds[modeSel.value]) * 60));
     const gUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(from.query)}&destination=${encodeURIComponent(to.query)}&travelmode=${modeSel.value}`;
-    const yUrl = `https://transit.yahoo.co.jp/search/result?from=${encodeURIComponent(from.query)}&to=${encodeURIComponent(to.query)}`;
+    const yUrl = `https://transit.yahoo.co.jp/search/result?from=${encodeURIComponent(from.query)}&to=${encodeURIComponent(to.query)}&shin=1`;
     const info = modeSel.value === 'transit' ? routeInfo(from.name, to.name) : null;
     const infoHtml = info
       ? `<div style="background:#0d1626;border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0">
@@ -379,7 +379,7 @@ function initTransport(): void {
   // 자주 쓰는 구간 바로가기 칩
   const quick = document.getElementById('quickRoutes');
   if (quick) {
-    const pairs: [string, string][] = [['후쿠오카공항', '하카타역'], ['하카타역', '텐진역'], ['텐진역', '다자이후역'], ['하카타역', '다자이후역'], ['하카타역', '유후인역'], ['하카타역', '벳푸역']];
+    const pairs: [string, string][] = [['후쿠오카공항', '하카타역'], ['하카타역', '텐진역'], ['텐진역', '다자이후역'], ['하카타역', '다자이후역'], ['하카타역', '유후인역'], ['하카타역', '벳푸역'], ['하카타역', '모지코역'], ['하카타역', '신시모노세키역']];
     quick.innerHTML = pairs.map(([a, b], i) => `<button class="chip" data-quick="${i}">${a.replace('역', '')} → ${b.replace('역', '')}</button>`).join('');
     quick.querySelectorAll<HTMLElement>('[data-quick]').forEach(btn => btn.onclick = () => {
       const [a, b] = pairs[Number(btn.dataset.quick)];

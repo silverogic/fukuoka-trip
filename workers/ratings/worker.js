@@ -96,16 +96,16 @@ export default {
       if (type === 'route') {
         const from = url.searchParams.get('from') || '';
         const to = url.searchParams.get('to') || '';
-        const res = await fetch(`https://transit.yahoo.co.jp/search/result?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, {
+        const res = await fetch(`https://transit.yahoo.co.jp/search/result?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&shin=1`, {
           headers: { 'User-Agent': 'Mozilla/5.0' },
         });
         const html = await res.text();
         const text = html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
         const routes = [];
-        const re = /ルート \d+ ([0-9:]+) → ([0-9:]+) ([0-9]+)分 ([0-9,]+) 円 乗換： ([0-9]+) 回/g;
+        const re = /ルート \d+ ([0-9:]+) → ([0-9:]+) (?:([0-9]+)時間)?([0-9]+)分 ([0-9,]+) 円 乗換： ([0-9]+) 回/g;
         let m;
         while ((m = re.exec(text)) && routes.length < 3) {
-          routes.push({ depart: m[1], arrive: m[2], mins: Number(m[3]), fare: m[4], transfers: Number(m[5]), segments: [] });
+          routes.push({ depart: m[1], arrive: m[2], mins: Number(m[3] || 0) * 60 + Number(m[4]), fare: m[5], transfers: Number(m[6]), segments: [] });
         }
         // 상세 구간에서 노선/행선지/출발·도착역과 승강장([発] N番線)을 뽑는다.
         // 승강장 표기가 없는 구간은 null로 두고 프론트에서 숨긴다.
