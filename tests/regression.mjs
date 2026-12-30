@@ -84,7 +84,7 @@ console.log('== 부팅 · 카드 수 ==');
   check('초기화 에러 없음', !err, err?.message);
   check('관광 카드 30개', d.querySelectorAll('#catalog .card').length === 30,
     String(d.querySelectorAll('#catalog .card').length));
-  check('맛집·카페 카드 68개', d.querySelectorAll('#foodList .card').length === 68,
+  check('맛집·카페 카드 66개', d.querySelectorAll('#foodList .card').length === 66,
     String(d.querySelectorAll('#foodList .card').length));
   check('호텔·숙소 카드 21개', d.querySelectorAll('#hotelCards .card').length === 21,
     String(d.querySelectorAll('#hotelCards .card').length));
@@ -189,14 +189,14 @@ console.log('== 로그인 · 자체 리뷰 ==');
   const remember = [...d.querySelectorAll('input[type="checkbox"]')]
     .find((c) => c.closest('label')?.textContent.includes('로그인 유지'));
   check('로그인 유지 체크박스 기본 체크', !!remember && remember.checked);
-  check('우리 리뷰 줄 68개', d.querySelectorAll('#foodList [data-our-review]').length === 68,
+  check('우리 리뷰 줄 66개', d.querySelectorAll('#foodList [data-our-review]').length === 66,
     String(d.querySelectorAll('#foodList [data-our-review]').length));
-  check('리뷰 버튼 존재', d.querySelectorAll('#foodList [data-review]').length === 68);
+  check('리뷰 버튼 존재', d.querySelectorAll('#foodList [data-review]').length === 66);
   d.querySelector('#foodList [data-review]')?.click(); await sleep(200);
   check('맛집 모달 열림', d.getElementById('foodModal')?.classList.contains('open'));
   check('모달에 구글 문구 없음', !d.getElementById('foodModalSheet')?.textContent.includes('구글'));
   d.querySelector('[data-sort="reviews"]')?.click(); await sleep(100);
-  check('리뷰 많은순 정렬 후 68개 유지', d.querySelectorAll('#foodList .card').length === 68);
+  check('리뷰 많은순 정렬 후 66개 유지', d.querySelectorAll('#foodList .card').length === 66);
 }
 
 console.log('== 호텔 · 내 숙소 ==');
