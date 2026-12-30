@@ -231,6 +231,29 @@
     #planBar{bottom:74px;padding:9px 16px}
     #toast{bottom:150px}
   }
+
+  /* 필터 칩 개편 (2026-12-30): 작고 가볍게, 얇은 테두리·선택 채움 */
+  .filters{gap:6px;margin-bottom:10px}
+  .quick-chips{gap:6px;padding:2px 2px 8px}
+  .filters .chip,.quick-chips .chip{
+    display:inline-flex;align-items:center;gap:5px;
+    min-height:36px;padding:6px 12px!important;
+    font-size:13px!important;font-weight:500;line-height:1.2;letter-spacing:-.01em;
+    color:var(--muted);background:rgba(255,255,255,.03);
+    border:1px solid rgba(168,186,212,.28);border-radius:999px;
+    box-shadow:none;transition:background .15s,color .15s,border-color .15s,transform .1s;
+    -webkit-tap-highlight-color:transparent;white-space:nowrap
+  }
+  .filters .chip:hover,.quick-chips .chip:hover{border-color:rgba(56,189,248,.65);color:var(--text);background:rgba(56,189,248,.08)}
+  .filters .chip:active,.quick-chips .chip:active{transform:scale(.96)}
+  .filters .chip.on,.quick-chips .chip.on{
+    background:linear-gradient(135deg,#0068b7,#0284c7);border-color:transparent;
+    color:#fff;font-weight:700;box-shadow:0 3px 10px rgba(0,104,183,.4)
+  }
+  .filters .chip:focus-visible,.quick-chips .chip:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+  @media(max-width:640px){
+    .filters .chip,.quick-chips .chip{min-height:36px;padding:6px 11px!important;font-size:12.5px!important}
+  }
 </style>
 <link rel="icon" type="image/png" href="./images/favicon.png">
 <meta name="theme-color" content="#0068b7">
@@ -460,8 +483,8 @@
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
 <!-- 버전 올릴 때 main.js와 data.js 쿼리를 같이 올릴 것 -->
-<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-117"}}</script>
-<script type="module" src="./main.js?v=20261230-117"></script>
+<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-118"}}</script>
+<script type="module" src="./main.js?v=20261230-118"></script>
 <div id="toast" role="status"></div>
 <div id="foodModal"><div class="sheet" id="foodModalSheet"></div></div>
 <div id="authModal" role="dialog" aria-modal="true" aria-label="로그인"><div class="sheet" id="authModalSheet"></div></div>
