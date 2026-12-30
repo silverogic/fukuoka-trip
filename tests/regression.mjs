@@ -13,8 +13,14 @@ const html = fs.readFileSync(path.join(root, 'docs/index.html'), 'utf8');
 const dataJs = fs.readFileSync(path.join(root, 'docs/data.js'), 'utf8')
   .replace(/export const/g, 'const')
   .replace(/export interface[\s\S]*?\n}/g, '');
-const mainJs = fs.readFileSync(path.join(root, 'docs/main.js'), 'utf8')
-  .replace(/^import[\s\S]*?from '\.\/data\.js';/m, '');
+// 모듈 분리(data/utils/state/main) 후에도 한 스코프에서 평가할 수 있게
+// import/export 구문을 걷어내고 의존 순서대로 이어붙인다.
+const stripModule = (code) => code
+  .replace(/^import[\s\S]*?from '\.\/[a-z]+\.js';/gm, '')
+  .replace(/^export (?=const|function|async function|let)/gm, '');
+const utilsJs = stripModule(fs.readFileSync(path.join(root, 'docs/utils.js'), 'utf8'));
+const stateJs = stripModule(fs.readFileSync(path.join(root, 'docs/state.js'), 'utf8'));
+const mainJs = stripModule(fs.readFileSync(path.join(root, 'docs/main.js'), 'utf8'));
 
 let passed = 0;
 const failures = [];
@@ -67,7 +73,7 @@ async function boot({ url = 'https://silverogic.github.io/fukuoka-trip/', seed =
   w.scrollTo = () => {};
   for (const [k, v] of Object.entries(seed)) w.localStorage.setItem(k, v);
   let err = null;
-  try { w.eval(dataJs + '\n' + mainJs); } catch (e) { err = e; }
+  try { w.eval([dataJs, utilsJs, stateJs, mainJs].join('\n')); } catch (e) { err = e; }
   await sleep(400);
   return { w, d: w.document, err, markers };
 }
