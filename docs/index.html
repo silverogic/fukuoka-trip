@@ -259,6 +259,30 @@
   @media(max-width:640px){
     .filters .chip,.quick-chips .chip{min-height:36px;padding:6px 11px!important;font-size:12.5px!important}
   }
+
+  /* 버튼·입력·셀렉트 높이 통일 */
+  :root{--ctrl-h:42px}
+  .row>input:not([type="checkbox"]):not([type="radio"]),
+  .row>select,
+  .row>.add,
+  .row>.chip,
+  .row>.icon-btn{
+    height:var(--ctrl-h);min-height:var(--ctrl-h);box-sizing:border-box
+  }
+  .row>input:not([type="checkbox"]):not([type="radio"]),
+  .row>select{padding-top:0!important;padding-bottom:0!important;line-height:1.2}
+  .row>.add,
+  .row>.chip,
+  .row>.icon-btn{display:inline-flex;align-items:center;justify-content:center;padding-top:0!important;padding-bottom:0!important;line-height:1.2}
+  .row>.icon-btn{min-width:var(--ctrl-h)}
+  #foodFilterDetails{padding:0 12px}
+  #foodFilterDetails summary{display:flex;align-items:center;justify-content:space-between;min-height:calc(var(--ctrl-h) - 2px);padding:0}
+  #foodFilterDetails summary::after{float:none;margin-left:8px}
+  #foodCount{display:inline-flex;align-items:center;height:var(--ctrl-h);padding-top:0!important}
+  .plan-item select,.plan-item .icon-btn{height:36px;min-height:36px;box-sizing:border-box}
+  .plan-item select{padding:0 8px!important}
+  .plan-item .icon-btn{min-width:36px}
+  .actions button{min-height:var(--ctrl-h);display:inline-flex;align-items:center;justify-content:center}
 </style>
 <link rel="icon" type="image/png" href="./images/favicon.png">
 <meta name="theme-color" content="#0068b7">
