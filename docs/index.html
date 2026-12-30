@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
-  :root{--bg:#0b1220;--card:#111a2e;--line:#22304d;--text:#e8eef8;--muted:#93a4bd;--accent:#0068b7;--accent2:#38bdf8;--good:#34d399;--warn:#fbbf24}
+  :root{--bg:#0b1220;--card:#111a2e;--line:#22304d;--text:#e8eef8;--muted:#a8bad4;--accent:#0068b7;--accent2:#38bdf8;--good:#34d399;--warn:#fbbf24}
   *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--bg);color:var(--text)}
   header{position:sticky;top:0;z-index:10;background:rgba(11,18,32,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:14px 18px}
   header h1{margin:0;font-size:20px} header p{margin:4px 0 0;color:var(--muted);font-size:13px}
@@ -38,7 +38,7 @@
   .day h4{margin:0 0 8px;font-size:14px;color:var(--accent2)}
   .plan-item{display:flex;gap:6px;align-items:center;background:#0d1626;border:1px solid var(--line);border-radius:9px;padding:7px 9px;margin-bottom:6px;font-size:13px}
   .plan-item span{flex:1}
-  .icon-btn{background:none;border:0;color:var(--muted);cursor:pointer;font-size:14px;padding:2px 4px}
+  .icon-btn{background:none;border:0;color:var(--muted);cursor:pointer;font-size:14px;padding:2px 4px;min-width:40px;min-height:40px;display:inline-flex;align-items:center;justify-content:center}
   .empty{color:var(--muted);font-size:12px}
   .summary{font-size:13px;color:#c4d0e4;line-height:1.7;border-top:1px solid var(--line);padding-top:10px}
   .actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
@@ -130,7 +130,7 @@
     #foodList .card>div{padding:10px!important;gap:3px!important;overflow:hidden;flex:1}
     #foodList .card h3{font-size:15px!important}
     #foodList .card .desc,#foodList .card .wait,#foodList .card figure,#foodList .card a.map{display:none!important}
-    #foodList .card .meta .tag{font-size:11px;padding:2px 6px}
+    #foodList .card .meta .tag{font-size:12px;padding:2px 6px}
   }
 
   /* 교통 탭 모바일 개편 */
@@ -190,6 +190,26 @@
     #authModal .sheet{border-radius:16px 16px 0 0;max-width:none;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
     #authModal input{font-size:16px}
   }
+
+  /* UI 개선 (2026-12-30): nav 힌트·지도 접기·일정 바·토스트·필터 접기 */
+  .tag{font-size:12px}
+  .map-toggle-btn{display:none}
+  #planBar{display:none}
+  #foodFilterDetails{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:2px 12px}
+  #foodFilterDetails summary{cursor:pointer;padding:10px 0;font-weight:700;font-size:14px;list-style:none}
+  #foodFilterDetails summary::-webkit-details-marker{display:none}
+  #foodFilterDetails summary::after{content:'▾';float:right;color:var(--muted)}
+  #foodFilterDetails[open] summary::after{content:'▴'}
+  @media(max-width:768px){
+    #mainNav{-webkit-mask-image:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(90deg,transparent,#000 18px,#000 calc(100% - 18px),transparent)}
+    .map-toggle-btn{display:block;width:100%;margin-bottom:12px}
+    .map-wrap{display:none}
+    .map-wrap.open{display:block}
+    #toast{bottom:164px;max-width:calc(100vw - 32px);text-align:center}
+    body{padding-bottom:150px}
+    #planBar{display:flex;position:fixed;left:12px;right:12px;bottom:86px;z-index:39;align-items:center;gap:10px;background:rgba(15,23,42,.95);border:1px solid var(--accent);border-radius:999px;padding:10px 16px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);cursor:pointer;color:var(--text);width:calc(100% - 24px);text-align:left}
+    #planBar b{color:#7dd3fc}
+  }
 </style>
 <link rel="icon" type="image/png" href="./images/favicon.png">
 <meta name="theme-color" content="#0068b7">
@@ -206,9 +226,9 @@
   <button class="chip on" data-tab="places" style="font-size:15px;padding:10px 22px">장소 · 일정</button>
   <button class="chip" data-tab="transport" style="font-size:15px;padding:10px 22px">교통 · 실시간</button>
   <button class="chip" data-tab="food" style="font-size:15px;padding:10px 22px">맛집</button>
+  <button class="chip" data-tab="conv" style="font-size:15px;padding:10px 22px">편의점</button>
   
   <button class="chip" data-tab="souvenir" style="font-size:15px;padding:10px 22px">기념품</button>
-  <button class="chip" data-tab="events" style="font-size:15px;padding:10px 22px">행사</button>
   <button class="chip" data-tab="budget" style="font-size:15px;padding:10px 22px">예산</button>
   <button class="chip" data-tab="etc" style="font-size:15px;padding:10px 22px">기타</button>
 </nav>
@@ -233,12 +253,13 @@
     <input id="search" type="search" placeholder="장소 검색 (예: 라멘, 다자이후, 시모노세키)" style="width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:15px;margin-bottom:12px">
     
     <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;font-size:14px;cursor:pointer"><input type="checkbox" id="routeLineToggle"> 내 일정 동선 표시</label>
-    <div id="map" style="height:380px;border-radius:14px;border:1px solid var(--line);margin-bottom:14px;z-index:0"></div>
+    <button class="chip map-toggle-btn" id="placesMapToggle" aria-expanded="false">지도 보기</button>
+    <div class="map-wrap" id="placesMapWrap"><div id="map" style="height:380px;border-radius:14px;border:1px solid var(--line);margin-bottom:14px;z-index:0"></div></div>
     <div class="filters" id="filters"></div>
     <div class="grid" id="catalog"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
   </div>
 
-  <aside>
+  <aside id="plannerAside">
     <h2>내 일정</h2>
     <div id="planner"></div>
     <div class="summary" id="summary"></div>
@@ -249,6 +270,7 @@
     </div>
   </aside>
 </main>
+<button id="planBar" type="button" aria-label="내 일정 보기"></button>
 </div>
 <div id="tab-transport" hidden>
 
@@ -275,8 +297,8 @@
   <div id="realRoute"></div>
   <div id="routeResult" style="margin-top:12px"></div>
   </div>
-  <button class="chip" id="mapToggle" aria-expanded="false" style="margin-top:12px">지도 보기</button>
-  <div id="transportMapWrap"><div id="transportMap" style="height:340px;border-radius:14px;border:1px solid var(--line);margin-top:12px;z-index:0"></div></div>
+  <button class="chip map-toggle-btn" id="mapToggle" aria-expanded="false" style="margin-top:12px">지도 보기</button>
+  <div class="map-wrap" id="transportMapWrap"><div id="transportMap" style="height:340px;border-radius:14px;border:1px solid var(--line);margin-top:12px;z-index:0"></div></div>
 </section>
 
 <section class="info">
@@ -311,11 +333,19 @@
 <div id="tab-food" hidden>
 <section class="info" style="padding-top:18px">
   <h2 style="font-size:18px">후쿠오카 맛집</h2>
-  <div id="foodMap" style="height:340px;border-radius:14px;border:1px solid var(--line);margin-bottom:14px;z-index:0"></div>
+  <button class="chip map-toggle-btn" id="foodMapToggle" aria-expanded="false">지도 보기</button>
+  <div class="map-wrap" id="foodMapWrap"><div id="foodMap" style="height:340px;border-radius:14px;border:1px solid var(--line);margin-bottom:14px;z-index:0"></div></div>
   <input id="foodSearch" type="search" placeholder="식당 이름·지역·메뉴 검색 (예: 야키니쿠, 텐진)" aria-label="식당 검색" style="width:100%;padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:#0d1626;color:var(--text);margin-bottom:10px">
   <div class="filters" id="foodFilters"></div>
-  <div class="filters" id="foodSort" aria-label="식당 정렬"></div>
-  <div class="filters" id="foodToggles" aria-label="식당 필터"></div>
+  <div class="row" style="align-items:flex-start;margin-bottom:14px">
+    <details id="foodFilterDetails" style="flex:1">
+      <summary>정렬 · 필터</summary>
+      <div class="filters" id="foodSort" aria-label="식당 정렬" style="margin-top:8px"></div>
+      <div class="filters" id="foodToggles" aria-label="식당 필터"></div>
+    </details>
+    <span id="foodCount" style="color:var(--muted);font-size:14px;padding-top:10px;white-space:nowrap"></span>
+    <button class="chip" id="foodReset" type="button">초기화</button>
+  </div>
   <div id="favList" style="margin-bottom:14px"></div>
   <div class="grid" id="foodList"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
 </section>
@@ -346,17 +376,11 @@
 <section class="info">
   <h2>기념품·선물</h2>
   <p style="color:var(--muted)">후쿠오카에서 사갈 만한 대표 상품이에요. 하트로 찜하면 쇼핑 리스트에 모여요.</p>
-  <div id="souvenirMap" style="height:320px;border-radius:14px;border:1px solid var(--line);margin-bottom:14px;z-index:0"></div>
-  <div id="souvenirList" class="grid" style="margin-top:14px"></div>
+  <button class="chip map-toggle-btn" id="souvenirMapToggle" aria-expanded="false">지도 보기</button>
+  <div class="map-wrap" id="souvenirMapWrap"><div id="souvenirMap" style="height:320px;border-radius:14px;border:1px solid var(--line);margin-bottom:14px;z-index:0"></div></div>
+  <div id="souvenirFav"></div>
   <button class="add" id="shareSouvenirBtn" title="찜한 기념품이 담긴 링크를 복사해요. 상대 쇼핑 리스트에 합쳐져요" style="margin-top:14px;padding:9px 16px">기념품 찜 공유 링크 복사</button>
-  <div id="souvenirFav" style="margin-top:14px"></div>
-</section>
-</div>
-
-<div id="tab-events" hidden>
-<section class="info">
-  <h2>후쿠오카 월별 행사</h2>
-  <div id="eventsList" class="grid" style="margin-top:14px"></div>
+  <div id="souvenirList" class="grid" style="margin-top:14px"></div>
 </section>
 </div>
 
@@ -403,14 +427,14 @@
 </section>
 <section class="info">
   <h2 style="font-size:18px">일본어 한마디</h2>
-  <div class="info-grid" id="phrases"></div>
+  <div id="phrases"></div>
 </section>
 </div>
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
 <!-- 버전 올릴 때 main.js와 data.js 쿼리를 같이 올릴 것 -->
-<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-94"}}</script>
-<script type="module" src="./main.js?v=20261230-94"></script>
+<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-95"}}</script>
+<script type="module" src="./main.js?v=20261230-95"></script>
 <div id="toast" role="status"></div>
 <div id="foodModal"><div class="sheet" id="foodModalSheet"></div></div>
 <div id="authModal" role="dialog" aria-modal="true" aria-label="로그인"><div class="sheet" id="authModalSheet"></div></div>

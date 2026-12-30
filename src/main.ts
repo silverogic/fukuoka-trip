@@ -2,7 +2,7 @@ import {
   PLACES, FOOD_TIPS, DAY_COLORS, RATINGS_WORKER, CATS, DAYS, WMO,
   STATIONS, ROUTES, CHECK_ITEMS, PHRASES,
   RESTAURANTS, FOOD_GENRES, GENRE_IMAGES,
-  SOUVENIRS, SOUVENIR_IMAGES, SOUVENIR_SPOTS, MONTHLY_EVENTS,
+  SOUVENIRS, SOUVENIR_IMAGES, SOUVENIR_SPOTS,
   SUBWAY_TIMETABLE, JP_HOLIDAYS,
 } from './data.js';
 import type { Place, Spot, Restaurant, RouteInfo } from './data.js';
@@ -91,7 +91,18 @@ function visiblePlaces(){
 function renderCatalog(){
   const inPlan = new Set(plan.flat());
   const list = visiblePlaces();
-  document.getElementById('catalog')!.innerHTML = (list.length ? list : [])
+  if (!list.length) {
+    document.getElementById('catalog')!.innerHTML = `<div class="info-card" style="color:var(--muted)">조건에 맞는 장소가 없어요. 검색어나 분류를 바꿔보세요.<br><button class="chip" id="catalogReset" type="button" style="margin-top:10px">필터 초기화</button></div>`;
+    document.getElementById('catalogReset')!.onclick = () => {
+      searchText = '';
+      const input = document.getElementById('search') as HTMLInputElement | null;
+      if (input) input.value = '';
+      activeCat = '전체';
+      renderFilters(); renderCatalog(); renderMarkers();
+    };
+    return;
+  }
+  document.getElementById('catalog')!.innerHTML = list
     
     .map(p => `
     <article class="card" data-place-card="${p.id}">
@@ -169,6 +180,13 @@ function renderPlanner(){
        예상 비용 <b>¥${totalCost.toLocaleString()}~</b> (1인, 교통·숙박 제외)<br>
        동선 권역: ${areas.join(' · ')}${areas.length>2 ? '<br><span style="color:var(--warn)">권역이 넓어요. 같은 권역끼리 하루에 묶으면 이동이 줄어요.</span>' : ''}`
     : '장소를 추가하면 총 소요 시간과 예상 비용을 계산해줘요.';
+  const planBar = document.getElementById('planBar');
+  if (planBar) {
+    planBar.innerHTML = all.length
+      ? `<span style="flex:1">내 일정 <b>총 ${all.length}곳</b> · 예상 ¥${totalCost.toLocaleString()}~</span><span>보기 ›</span>`
+      : `<span style="flex:1">내 일정 <b>아직 비어 있어요</b></span><span>보기 ›</span>`;
+    planBar.onclick = () => document.getElementById('plannerAside')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
   if ((document.getElementById('routeLineToggle') as HTMLInputElement | null)?.checked) drawRouteLines();
 }
 document.getElementById('shareBtn')!.onclick = async () => {
@@ -234,6 +252,7 @@ function createMap(id: string, center: [number, number], zoom: number): any {
   return m;
 }
 function initMap(){
+  if (map) return;
   map = createMap('map', [33.62, 130.55], 9);
   if (!map) return;
   renderMarkers();
@@ -363,23 +382,50 @@ function toast(msg: string): void {
   setTimeout(() => el.classList.remove('show'), 2200);
 }
 
+// ---- 지도 접기 (모바일) ----
+function mapWrapVisible(id: string): boolean {
+  const wrap = document.getElementById(id);
+  return !!wrap && getComputedStyle(wrap).display !== 'none';
+}
+function initMapToggles(): void {
+  const configs: [string, string, () => void][] = [
+    ['placesMapToggle', 'placesMapWrap', () => { initMap(); map?.invalidateSize(); renderMarkers(); }],
+    ['foodMapToggle', 'foodMapWrap', () => { initFoodMap(); foodMap?.invalidateSize(); renderFoodMarkers(); }],
+    ['souvenirMapToggle', 'souvenirMapWrap', () => { initSouvenirMap(); souvenirMap?.invalidateSize(); }],
+  ];
+  configs.forEach(([btnId, wrapId, onOpen]) => {
+    const btn = document.getElementById(btnId);
+    const wrap = document.getElementById(wrapId);
+    if (!btn || !wrap) return;
+    btn.onclick = () => {
+      const open = wrap.classList.toggle('open');
+      btn.textContent = open ? '지도 접기' : '지도 보기';
+      btn.setAttribute('aria-expanded', String(open));
+      if (open) setTimeout(onOpen, 50);
+    };
+  });
+}
+
 // ---- 네비게이션 탭 ----
 function initTabs(): void {
   const buttons = document.querySelectorAll<HTMLElement>('[data-tab]');
+  const validTabs = ['places', 'transport', 'food', 'conv', 'souvenir', 'budget', 'etc'];
   function show(tab: string): void {
+    if (!validTabs.includes(tab)) tab = 'places'; // 제거된 행사 탭 등 저장값 폴백
     document.getElementById('tab-places')!.hidden = tab !== 'places';
     document.getElementById('tab-transport')!.hidden = tab !== 'transport';
     document.getElementById('tab-conv')!.hidden = tab !== 'conv';
     document.getElementById('tab-food')!.hidden = tab !== 'food';
     document.getElementById('tab-etc')!.hidden = tab !== 'etc';
     const sv = document.getElementById('tab-souvenir'); if (sv) sv.hidden = tab !== 'souvenir';
-    const ev = document.getElementById('tab-events'); if (ev) ev.hidden = tab !== 'events';
     const bg = document.getElementById('tab-budget'); if (bg) bg.hidden = tab !== 'budget';
-    if (tab === 'souvenir') setTimeout(() => { initSouvenirMap(); souvenirMap?.invalidateSize(); }, 60);
+    if (tab === 'souvenir') setTimeout(() => { if (mapWrapVisible('souvenirMapWrap')) { initSouvenirMap(); souvenirMap?.invalidateSize(); } }, 60);
     buttons.forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    const activeBtn = [...buttons].find(b => b.dataset.tab === tab);
+    try { activeBtn?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch (e) {}
     cacheSet('tab', tab, 30 * 24 * 60 * 60 * 1000);
-    if (tab === 'places' && map) setTimeout(() => map.invalidateSize(), 50);
-    if (tab === 'food') setTimeout(() => { initFoodMap(); foodMap?.invalidateSize(); }, 50);
+    if (tab === 'places') setTimeout(() => { if (mapWrapVisible('placesMapWrap')) { initMap(); map?.invalidateSize(); } }, 50);
+    if (tab === 'food') setTimeout(() => { if (mapWrapVisible('foodMapWrap')) { initFoodMap(); foodMap?.invalidateSize(); } }, 50);
     if (tab === 'conv') setTimeout(() => { initConvMap(); convMap?.invalidateSize(); }, 50);
     if (tab === 'transport') setTimeout(() => {
       const wrap = document.getElementById('transportMapWrap');
@@ -522,8 +568,17 @@ function renderChecklist(): void {
 function renderPhrases(): void {
   const phrasesEl = document.getElementById('phrases');
   if (phrasesEl) {
-    phrasesEl.innerHTML = PHRASES.map(([ko, ja, pron]) => `
-      <div class="info-card"><div class="row"><b style="color:var(--text);flex:1">${ko}</b><button class="icon-btn speak-btn" data-speak="${ja}" aria-label="일본어 발음 듣기" style="font-size:20px">🔊</button></div><span style="font-size:16px">${ja}</span><br><span style="color:var(--muted)">${pron}</span></div>`).join('');
+    const groups: [string, number[]][] = [
+      ['식당에서', [0, 1, 2, 3, 11, 12, 13]],
+      ['길 찾기 · 장소', [4, 5, 15, 16]],
+      ['쇼핑에서', [14, 17, 18]],
+      ['기본 표현 · 도움', [6, 7, 8, 9, 10, 19, 20, 21]],
+    ];
+    const card = ([ko, ja, pron]: [string, string, string]) => `
+      <div class="info-card"><div class="row"><b style="color:var(--text);flex:1">${ko}</b><button class="icon-btn speak-btn" data-speak="${ja}" aria-label="일본어 발음 듣기" style="font-size:20px">🔊</button></div><span style="font-size:16px">${ja}</span><br><span style="color:var(--muted)">${pron}</span></div>`;
+    phrasesEl.innerHTML = groups.map(([title, idxs], gi) => `
+      <details class="acc" ${gi === 0 ? 'open' : ''}><summary>${title} (${idxs.length}개)</summary>
+      <div class="acc-body"><div class="info-grid">${idxs.map(i => card(PHRASES[i])).join('')}</div></div></details>`).join('');
     phrasesEl.onclick = (e: Event) => {
       const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-speak]');
       if (!btn) return;
@@ -652,6 +707,18 @@ function renderFood(): void {
     searchEl.dataset.wired = '1';
     searchEl.addEventListener('input', () => { foodQuery = searchEl.value; renderFood(); });
   }
+  const resetBtn = document.getElementById('foodReset');
+  if (resetBtn && !resetBtn.dataset.wired) {
+    resetBtn.dataset.wired = '1';
+    resetBtn.onclick = () => {
+      activeGenre = '전체'; foodQuery = '';
+      foodFavOnly = false; foodOpenOnly = false; foodValueOnly = false;
+      activeFoodSort = 'default'; foodSortTouched = false;
+      const input = document.getElementById('foodSearch') as HTMLInputElement | null;
+      if (input) input.value = '';
+      renderFood(); renderFoodMarkers();
+    };
+  }
   list.onclick = (e: Event) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-fav]');
     if (btn) { toggleFav(btn.dataset.fav!); return; }
@@ -680,6 +747,8 @@ function renderFood(): void {
     }
     return 0;
   });
+  const countEl = document.getElementById('foodCount');
+  if (countEl) countEl.textContent = `${sorted.length}곳`;
   list.innerHTML = sorted.length ? sorted
     .map(r => `
       <article class="card" data-food-card="${r.name}" style="padding:0;overflow:hidden">
@@ -806,7 +875,7 @@ function renderFavList(): void {
   const el = document.getElementById('favList');
   if (!el) return;
   if (!favRestaurants.length) {
-    el.innerHTML = '<div class="info-card" style="color:var(--muted)">카드의 ♡를 누르면 갈 식당 리스트가 여기에 모여요.</div>';
+    el.innerHTML = '';
     return;
   }
   el.innerHTML = `<div class="info-card"><h3>갈 식당 리스트 (${favRestaurants.length}곳)</h3>` +
@@ -1001,7 +1070,7 @@ function renderSouvenirs(): void {
     </article>`).join('');
   const fav = document.getElementById('souvenirFav');
   if (fav) fav.innerHTML = favSouvenirs.length
-    ? `<div class="info-card"><h3>쇼핑 리스트 (${favSouvenirs.length}개)</h3>${favSouvenirs.map(n => `<div style="padding:4px 0">♥ ${escapeHtml(n)}</div>`).join('')}</div>`
+    ? `<div class="info-card" style="margin-bottom:14px"><h3>쇼핑 리스트 (${favSouvenirs.length}개)</h3>${favSouvenirs.map(n => `<div style="padding:4px 0">♥ ${escapeHtml(n)}</div>`).join('')}</div>`
     : '';
 }
 document.getElementById('souvenirList')?.addEventListener('click', (e: Event) => {
@@ -1234,7 +1303,7 @@ function initSouvenirMap(): void {
   drawLodgingMarkers();
 }
 document.querySelector<HTMLElement>('[data-tab="souvenir"]')?.addEventListener('click', () => {
-  setTimeout(() => { initSouvenirMap(); souvenirMap?.invalidateSize(); }, 50);
+  setTimeout(() => { if (mapWrapVisible('souvenirMapWrap')) { initSouvenirMap(); souvenirMap?.invalidateSize(); } }, 50);
 });
 document.getElementById('shareSouvenirBtn')?.addEventListener('click', () => {
   if (!favSouvenirs.length) { toast('찜한 기념품이 없어요.'); return; }
@@ -1258,27 +1327,6 @@ async function loadRealRoute(fromName: string, toName: string): Promise<void> {
         ${rest.length ? `<details style="margin-top:8px"><summary style="cursor:pointer;color:var(--accent2);font-size:13px">다른 경로 ${rest.length}개 보기</summary>${rest.map((x: any) => `<div style="padding:6px 0;font-size:14px">${routeLine(x)}</div>`).join('')}</details>` : ''}
       </div>`;
   } catch { el.innerHTML = ''; }
-}
-
-// ---- 행사 탭 ----
-function renderEvents(): void {
-  const el = document.getElementById('eventsList');
-  if (!el) return;
-  const nowMonth = new Date().getMonth() + 1;
-  el.innerHTML = MONTHLY_EVENTS.map(([month, name, desc]) => `
-    <article class="card" style="${parseInt(month) === nowMonth ? 'border-color:#38bdf8' : ''}">
-      <div class="tags"><span class="tag">${month}${parseInt(month) === nowMonth ? ' · 이번 달' : ''}</span></div>
-      <h3>${name}</h3><p>${desc}</p>
-    </article>`).join('');
-}
-async function loadLiveEvents(): Promise<void> {
-  try {
-    const r = await fetch(`${RATINGS_WORKER}?type=events`);
-    const d = await r.json();
-    if (!d.events?.length) return;
-    const el = document.getElementById('eventsList');
-    if (el) el.innerHTML += d.events.map((t: string) => `<article class="card"><div class="tags"><span class="tag">실시간</span></div><h3>${escapeHtml(t)}</h3><p>Fukuoka Now에서 가져온 행사 정보예요.</p></article>`).join('');
-  } catch { /* 정적 목록 유지 */ }
 }
 
 // ---- 예산 탭 ----
@@ -1477,7 +1525,8 @@ function init(): void {
   renderFilters();
   renderCatalog();
   renderPlanner();
-  initMap();
+  initMapToggles();
+  if (mapWrapVisible('placesMapWrap')) initMap();
   initTransport();
   initTabs();
   renderFood();
@@ -1485,7 +1534,6 @@ function init(): void {
   renderChecklist();
   renderPhrases();
   renderSouvenirs();
-  renderEvents();
   renderBudget();
   drawLodgingMarkers();
 
@@ -1517,7 +1565,7 @@ function init(): void {
   if (savedTab) document.querySelector<HTMLElement>(`[data-tab="${savedTab}"]`)?.click();
   const topBtn = document.createElement('button');
   topBtn.textContent = '↑ 맨 위';
-  topBtn.style.cssText = 'position:fixed;right:18px;bottom:92px;z-index:60;padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(15,23,42,.92);color:var(--text);cursor:pointer;display:none';
+  topBtn.style.cssText = 'position:fixed;right:18px;bottom:150px;z-index:60;padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(15,23,42,.92);color:var(--text);cursor:pointer;display:none';
   topBtn.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
   document.body.appendChild(topBtn);
   window.addEventListener('scroll', () => { topBtn.style.display = window.scrollY > 600 ? 'block' : 'none'; });
@@ -1532,7 +1580,6 @@ function init(): void {
   loadTrainStatus();
   document.getElementById('statusRefresh')?.addEventListener('click', loadTrainStatus);
   initSubwayNext();
-  loadLiveEvents();
   loadHotels();
   initSupabase();
 
