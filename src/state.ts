@@ -1,7 +1,6 @@
 // 전역 상태·설정 (main.ts에서 분리, 동작 변경 없음)
 // 의존 방향: state -> utils/data, main -> state/utils/data (순환 import 없음)
 import { DAYS } from './data.js';
-import type { Restaurant } from './data.js';
 import { cacheGet } from './utils.js';
 
 export type Plan = string[][];
@@ -38,8 +37,11 @@ export const state = {
   sbUser: null as any,
   authRestoring: true,
   reviewsReady: null as boolean | null,
+  hotelReviewsReady: null as boolean | null,
   reviewStats: new Map<string, { avg: number; count: number }>(),
-  currentReviewRestaurant: null as Restaurant | null,
+  hotelReviewStats: new Map<string, { avg: number; count: number }>(),
+  currentReviewTarget: null as { type: 'restaurant' | 'hotel'; id: string; name: string } | null,
+  activeHotelSort: 'default' as 'default' | 'rating' | 'reviews',
   budgetSyncReady: null as boolean | null,
   budgetSyncNote: '',
   budgetEditIdx: null as number | null,

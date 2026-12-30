@@ -209,6 +209,15 @@ console.log('== 호텔 · 내 숙소 ==');
   check('내 숙소 설정 저장', !!w.localStorage.getItem('fukuoka-cache:lodging'));
   d.getElementById('lodgingClearBtn')?.click(); await sleep(100);
   check('숙소 해제', !w.localStorage.getItem('fukuoka-cache:lodging'));
+  check('호텔 우리 리뷰 줄 21개', d.querySelectorAll('#hotelCards [data-hotel-review]').length === 21,
+    String(d.querySelectorAll('#hotelCards [data-hotel-review]').length));
+  check('호텔 리뷰 버튼 21개', d.querySelectorAll('#hotelCards [data-hotel-review-btn]').length === 21);
+  check('호텔 정렬 칩 3개', d.querySelectorAll('#hotelSort [data-hotel-sort]').length === 3);
+  d.querySelector('[data-hotel-sort="rating"]')?.click(); await sleep(100);
+  check('호텔 평점순 정렬 후 21개 유지', d.querySelectorAll('#hotelCards .card').length === 21);
+  d.querySelector('#hotelCards [data-hotel-review-btn]')?.click(); await sleep(200);
+  check('호텔 리뷰 모달 열림', d.getElementById('foodModal')?.classList.contains('open')
+    && !!d.getElementById('reviewSection'));
 }
 
 console.log('== 교통 ==');

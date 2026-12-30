@@ -76,3 +76,21 @@ create policy "users can delete own budget"
   using (auth.uid() = user_id);
 
 grant select, insert, update, delete on public.budgets to authenticated;
+
+-- fukuoka-trip 호텔·숙소 리뷰: 기존 reviews 테이블 확장 (2026-12-30)
+-- Supabase 대시보드 > SQL Editor에서 한 번 실행하세요. 실행 전에는 호텔 리뷰만 "준비 중"으로 표시되고 맛집 리뷰는 그대로 동작해요.
+alter table public.reviews
+  add column if not exists target_type text not null default 'restaurant';
+
+alter table public.reviews drop constraint if exists reviews_target_type_check;
+alter table public.reviews add constraint reviews_target_type_check
+  check (target_type in ('restaurant', 'hotel'));
+
+-- 한 곳당 한 리뷰: 대상 종류까지 포함해 유일하게
+alter table public.reviews drop constraint if exists reviews_restaurant_id_user_id_key;
+alter table public.reviews drop constraint if exists reviews_target_user_key;
+alter table public.reviews add constraint reviews_target_user_key
+  unique (target_type, restaurant_id, user_id);
+
+grant select on public.reviews to anon, authenticated;
+grant insert, update, delete on public.reviews to authenticated;
