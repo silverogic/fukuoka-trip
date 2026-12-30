@@ -44,6 +44,7 @@ export const state = {
     budgetSyncTimer: null,
     // 일정·북마크·내 숙소·체크리스트 계정 동기화 (public.user_data)
     checklist: [],
+    customChecklist: (cacheGet('customChecklist') || []),
     userSyncReady: null,
     userSyncNote: '',
     userSyncTimer: null,
@@ -65,6 +66,9 @@ export const state = {
     myFollowing: false,
     myLocMaps: [],
     routeLines: [],
+    railLayerGroups: { subway: [], jr: [], shinkansen: [], nishitetsu: [] },
+    railLayersOn: { subway: true, jr: true, shinkansen: true, nishitetsu: true },
+    subwayStationTouched: false,
     activeGenre: '전체',
     activeFoodSort: 'default',
     foodSortTouched: false,

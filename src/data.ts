@@ -96,6 +96,7 @@ export const DAYS = 3; // 기본 폼 2박 3일
 export const MAX_DAYS = 7;
 
 export const WMO: Record<number, string> = {0:'맑음',1:'대체로 맑음',2:'부분적으로 흐림',3:'흐림',45:'안개',48:'안개',51:'이슬비',53:'이슬비',55:'이슬비',61:'약한 비',63:'비',65:'강한 비',71:'약한 눈',73:'눈',75:'강한 눈',80:'소나기',81:'소나기',82:'강한 소나기',95:'뇌우'};
+export const WMO_ICON: Record<number, string> = {0:'☀️',1:'🌤️',2:'⛅',3:'☁️',45:'🌫️',48:'🌫️',51:'🌦️',53:'🌦️',55:'🌦️',61:'🌧️',63:'🌧️',65:'🌧️',71:'🌨️',73:'🌨️',75:'🌨️',80:'🌦️',81:'🌧️',82:'⛈️',95:'⛈️'};
 export interface Spot { name: string; lat: number; lng: number; query: string }
 export const STATIONS: Spot[] = [
   { name: '후쿠오카공항', lat: 33.5973, lng: 130.4482, query: '福岡空港' },
@@ -461,5 +462,106 @@ export const SUBWAY_LINES_GEO: SubwayLineGeo[] = [
     ],
   },
 ];
+
+// ---- JR·신칸센·니시테츠 실제 철도 축 선로 ----
+export interface RailLineGeo {
+  key: 'shinkansen' | 'jr' | 'nishitetsu';
+  name: string;
+  color: string;
+  stops: string[];
+  path: [number, number][];
+}
+
+export const RAIL_LINES_GEO: RailLineGeo[] = [
+  {
+    key: 'shinkansen',
+    name: '산요 신칸센',
+    color: '#0b3d91',
+    stops: ['하카타', '고쿠라', '신시모노세키'],
+    path: [
+      [33.5902, 130.4207], [33.612, 130.442], [33.648, 130.478],
+      [33.695, 130.535], [33.745, 130.610], [33.790, 130.695],
+      [33.835, 130.785], [33.868, 130.845], [33.887, 130.883],
+      [33.918, 130.916], [33.952, 130.942], [34.002, 130.949],
+    ],
+  },
+  {
+    key: 'jr',
+    name: '가고시마 본선',
+    color: '#e60012',
+    stops: ['하카타', '요시즈카', '가시이', '아카마', '오리오', '구로사키', '고쿠라', '모지', '모지코'],
+    path: [
+      [33.5902, 130.4207], [33.606, 130.435], [33.633, 130.441],
+      [33.659, 130.443], [33.702, 130.448], [33.748, 130.486],
+      [33.782, 130.525], [33.805, 130.571], [33.828, 130.625],
+      [33.850, 130.672], [33.865, 130.706], [33.865, 130.766],
+      [33.876, 130.822], [33.887, 130.883], [33.904, 130.928],
+      [33.920, 130.959], [33.934, 130.964], [33.944, 130.963],
+    ],
+  },
+  {
+    key: 'nishitetsu',
+    name: '니시테츠 텐진오무타·다자이후선',
+    color: '#0ea5e9',
+    stops: ['니시테츠후쿠오카(텐진)', '야쿠인', '오하시', '니시테츠후쓰카이치', '다자이후'],
+    path: [
+      [33.5892, 130.3991], [33.5818, 130.4017], [33.5735, 130.4062],
+      [33.5594, 130.4266], [33.5415, 130.4485], [33.5240, 130.4740],
+      [33.5085, 130.4970], [33.4970, 130.5150], [33.5070, 130.5250],
+      [33.5180, 130.5340],
+    ],
+  },
+];
+
+// ---- 추천 일정 프리셋 (1클릭 불러오기) ----
+export interface PlanPreset {
+  id: string;
+  label: string;
+  desc: string;
+  plan: string[][];
+}
+
+export const PLAN_PRESETS: PlanPreset[] = [
+  {
+    id: 'classic-3d',
+    label: '첫 방문 2박 3일',
+    desc: '하카타·텐진·오호리·타워·다자이후 정석 코스',
+    plan: [
+      ['hakata-station', 'kushida', 'canal-city', 'food:신신 라멘 하카타역점', 'food:나카스 야타이'],
+      ['dazaifu', 'tenjin-underground', 'daimyo', 'food:효탄스시', 'food:모츠나베 오오야마'],
+      ['ohori', 'fukuoka-tower', 'food:REC 커피'],
+    ],
+  },
+  {
+    id: 'food-shop-3d',
+    label: '맛집·쇼핑 2박 3일',
+    desc: '텐진·다이묘·하카타 미식과 쇼핑 중심',
+    plan: [
+      ['hakata-station', 'canal-city', 'food:하카타 잇소우', 'food:야키니쿠 바쿠로 하카타점'],
+      ['tenjin-underground', 'daimyo', 'kego-park', 'food:극미야', 'food:카페 델 솔', 'food:스시 사카바 사시스'],
+      ['dessert', 'food:멘타이쥬', 'food:후글렌 후쿠오카'],
+    ],
+  },
+  {
+    id: 'suburb-4d',
+    label: '근교 포함 3박 4일',
+    desc: '시내 + 다자이후 + 유후인 온천 + 모지코',
+    plan: [
+      ['hakata-station', 'kushida', 'canal-city', 'food:모츠나베 오오야마'],
+      ['dazaifu', 'tenjin-underground', 'food:텐푸라 히라오'],
+      ['yufuin'],
+      ['ohori', 'fukuoka-tower', 'food:이치란 본점'],
+    ],
+  },
+  {
+    id: 'mojiko-1d',
+    label: '모지코·시모노세키 당일',
+    desc: '아카마 신궁 · 칸몬 해저터널 · 모지코 레트로',
+    plan: [
+      ['akama', 'kanmon-tunnel', 'mojiko'],
+    ],
+  },
+];
+
 
 

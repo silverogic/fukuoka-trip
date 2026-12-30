@@ -361,6 +361,27 @@ console.log('== 교통 ==');
   check('지하철 전 역 36개 정의', uniqueSubwayStations.size === 36, String(uniqueSubwayStations.size));
   check('모든 지하철 노선 곡선 좌표가 역 수보다 많음',
     data.SUBWAY_LINES_GEO.every((l) => l.path.length > l.stations.length));
+  check('JR·신칸센·니시테츠 실제 선로 3개 정의', data.RAIL_LINES_GEO.length === 3);
+  check('교통 노선 토글 4개', d.querySelectorAll('#railLayerToggles [data-rail-layer]').length === 4,
+    String(d.querySelectorAll('#railLayerToggles [data-rail-layer]').length));
+  check('가까운 역 버튼 존재', !!d.getElementById('subwayNearBtn'));
+  check('날씨 아이콘 WMO 전체 매핑', Object.keys(data.WMO).every((k) => !!data.WMO_ICON[k]));
+
+  check('추천 일정 프리셋 4개', d.querySelectorAll('#planPresets [data-preset]').length === 4);
+  d.querySelector('#planPresets [data-preset="classic-3d"]')?.click(); await sleep(80);
+  check('프리셋 불러오기 반영', (d.getElementById('planner')?.textContent || '').includes('🍽️'));
+
+  d.querySelector('#foodList [data-add-food]')?.click(); await sleep(50);
+  check('맛집 카드 일정 추가', (d.querySelector('#foodList [data-add-food]')?.textContent || '').includes('일차 담김'));
+
+  const cInput = d.getElementById('customCheckInput');
+  if (cInput) {
+    cInput.value = '유후인노모리 예약번호';
+    d.getElementById('customCheckAddBtn')?.click(); await sleep(50);
+  }
+  check('체크리스트 사용자 항목 추가', (d.getElementById('checklist')?.textContent || '').includes('유후인노모리 예약번호'));
+  d.querySelector('[data-custom-check-del="0"]')?.click(); await sleep(50);
+  check('체크리스트 사용자 항목 삭제', !(d.getElementById('checklist')?.textContent || '').includes('유후인노모리 예약번호'));
 }
 
 console.log('');

@@ -1,9 +1,10 @@
 import {
-  PLACES, PLACE_IMAGES, DAY_COLORS, RATINGS_WORKER, CATS, DAYS, WMO,
+  PLACES, PLACE_IMAGES, DAY_COLORS, RATINGS_WORKER, CATS, DAYS, WMO, WMO_ICON,
   MAX_DAYS, STATIONS, ROUTES, CHECK_ITEMS, PHRASES,
   RESTAURANTS, FOOD_GENRES, GENRE_IMAGES,
   SOUVENIRS, SOUVENIR_IMAGES, SOUVENIR_SPOTS,
-  SUBWAY_TIMETABLE, SUBWAY_LINES_GEO, JP_HOLIDAYS, HOTELS, HOTEL_AREAS, HOTEL_TYPES,
+  SUBWAY_TIMETABLE, SUBWAY_LINES_GEO, RAIL_LINES_GEO, PLAN_PRESETS,
+  JP_HOLIDAYS, HOTELS, HOTEL_AREAS, HOTEL_TYPES,
 } from './data.js';
 import type { Spot, Restaurant, RouteInfo, Hotel, SubwayLineGeo } from './data.js';
 
@@ -19,13 +20,37 @@ import type { Lodging, BudgetItem, ReviewTargetType } from './state.js';
 
 declare const L: any;
 
+interface PlanEntry {
+  id: string;
+  kind: 'place' | 'food';
+  name: string;
+  area: string;
+  mins: number;
+  cost: number;
+  lat?: number;
+  lng?: number;
+}
+function resolvePlanEntry(id: string): PlanEntry | null {
+  if (id.startsWith('food:')) {
+    const name = id.slice(5);
+    const r = RESTAURANTS.find(x => x.name === name);
+    if (!r) return null;
+    const minP = priceMin(r.price);
+    return { id, kind: 'food', name: r.name, area: r.area, mins: 60, cost: minP < 99999 ? minP : 1500, lat: r.coords?.[0], lng: r.coords?.[1] };
+  }
+  const p = PLACES.find(x => x.id === id);
+  if (!p) return null;
+  return { id: p.id, kind: 'place', name: p.name, area: p.area, mins: p.mins, cost: p.cost, lat: p.lat, lng: p.lng };
+}
+function isValidPlanId(id: string): boolean { return resolvePlanEntry(id) !== null; }
+
 function loadPlan(){
   try{
     const params = new URLSearchParams(location.search);
     const fromUrl = params.get('plan');
     if(fromUrl){
-      const ids = fromUrl.split('.').map(s => s ? s.split(',') : []);
-      state.plan = ids.slice(0, MAX_DAYS).map(day => day.filter((id: string) => PLACES.some(p=>p.id===id)));
+      const ids = fromUrl.split('.').map(s => s ? s.split(',').map(x => { try { return decodeURIComponent(x); } catch { return x; } }) : []);
+      state.plan = ids.slice(0, MAX_DAYS).map(day => day.filter((id: string) => isValidPlanId(id)));
       if (!state.plan.length) state.plan = Array.from({length: DAYS}, () => []);
       const sharedSouvenir = params.get('daySouvenir');
       if (sharedSouvenir) {
@@ -36,7 +61,7 @@ function loadPlan(){
       return;
     }
     const saved = JSON.parse(localStorage.getItem('fukuoka-plan') || 'null');
-    if(Array.isArray(saved) && saved.length) state.plan = saved.slice(0, MAX_DAYS).map((day: any) => (Array.isArray(day)?day:[]).filter((id: string) => PLACES.some(p=>p.id===id)));
+    if(Array.isArray(saved) && saved.length) state.plan = saved.slice(0, MAX_DAYS).map((day: any) => (Array.isArray(day)?day:[]).filter((id: string) => isValidPlanId(id)));
   }catch(e){}
 }
 function savePlan(){
@@ -70,11 +95,12 @@ function visiblePlaces(){
 function renderCatalog(){
   renderSortChips(document.getElementById('placeSort'), state.activePlaceSort, 'place-sort', v => {
     state.activePlaceSort = v as typeof state.activePlaceSort; renderCatalog();
-  });
+  }, state.myPos ? [['near_me', '내 위치 가까운순']] : []);
   const planDayOf = new Map<string, number>();
   state.plan.forEach((ids, d) => ids.forEach(id => planDayOf.set(id, d)));
   const list = visiblePlaces().sort((a, b) => {
     if (state.activePlaceSort === 'default') return 0;
+    if (state.activePlaceSort === 'near_me' && state.myPos) return myDistKm(a.lat, a.lng) - myDistKm(b.lat, b.lng);
     const sa = state.reviewStats.place.get(a.id), sb = state.reviewStats.place.get(b.id);
     if (state.activePlaceSort === 'rating') return ((sb?.avg ?? 0) - (sa?.avg ?? 0)) || ((sb?.count ?? 0) - (sa?.count ?? 0));
     return ((sb?.count ?? 0) - (sa?.count ?? 0)) || ((sb?.avg ?? 0) - (sa?.avg ?? 0));
@@ -100,7 +126,7 @@ function renderCatalog(){
     <article class="card" data-place-card="${p.id}">
       <div class="place-img" style="position:relative;height:140px;border-radius:14px 14px 0 0;overflow:hidden;background:linear-gradient(135deg,#0068b7,#38bdf8);display:flex;align-items:center;justify-content:center;font-size:36px" aria-hidden="true">📍${PLACE_IMAGES[p.id] ? `<img src="${PLACE_IMAGES[p.id]}" alt="${escapeHtml(p.name)} 실제 사진" loading="lazy" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:140px;object-fit:cover;display:block">` : ''}</div>
       <div class="row"><h3 style="flex:1">${p.name}</h3><button class="icon-btn" data-fav-place="${p.id}" aria-label="북마크하기" aria-pressed="${isFav}" style="font-size:20px;color:${isFav ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(isFav)}</button></div>
-      ${metaLine([p.cat, p.area, '약 ' + fmtTime(p.mins), p.cost ? '¥' + p.cost.toLocaleString() + '~' : '무료', lodgingDist(p.lat, p.lng)])}
+      ${metaLine([p.cat, p.area, '약 ' + fmtTime(p.mins), p.cost ? '¥' + p.cost.toLocaleString() + '~' : '무료', myDistText(p.lat, p.lng), lodgingDist(p.lat, p.lng)])}
       <div data-place-review="${p.id}" style="font-size:13px;color:var(--muted)">${ourReviewHtml(p.id, 'place')}</div>
       <p class="desc">${p.desc}</p>
       <button class="chip" data-place-review-btn="${p.id}" style="align-self:flex-start">우리 리뷰 보기·쓰기</button>
@@ -135,13 +161,32 @@ function renderCatalog(){
     savePlan(); renderCatalog(); renderPlanner();
   });
 }
+function renderPlanPresets(): void {
+  const el = document.getElementById('planPresets');
+  if (!el) return;
+  el.innerHTML = PLAN_PRESETS.map(pr =>
+    `<button class="chip" type="button" data-preset="${pr.id}" title="${escapeHtml(pr.desc)}">✨ ${escapeHtml(pr.label)}</button>`
+  ).join('');
+  el.querySelectorAll<HTMLElement>('[data-preset]').forEach(btn => btn.onclick = () => {
+    const preset = PLAN_PRESETS.find(p => p.id === btn.dataset.preset);
+    if (!preset) return;
+    const hasAny = state.plan.some(day => day.length > 0);
+    if (hasAny && !confirm(`현재 일정을 "${preset.label}" 추천 코스로 바꿀까요?`)) return;
+    state.plan = preset.plan.map(day => day.filter(id => isValidPlanId(id)));
+    state.daySouvenir = [];
+    saveDaySouvenir();
+    savePlan(); renderCatalog(); renderFood(); renderPlanner();
+    toast(`"${preset.label}" 추천 코스를 불러왔어요.`);
+  });
+}
 function renderPlanner(){
+  renderPlanPresets();
   document.getElementById('planner')!.innerHTML = state.plan.map((ids, d) => {
-    const dayPlaces = ids.map(id => PLACES.find(x => x.id === id)).filter(Boolean) as typeof PLACES;
-    const dayMins = dayPlaces.reduce((s, p) => s + p.mins, 0);
-    const dayCost = dayPlaces.reduce((s, p) => s + p.cost, 0);
-    const daySub = dayPlaces.length
-      ? `<small style="color:var(--muted);font-weight:500">${dayPlaces.length}곳 · 약 ${fmtTime(dayMins)}${dayCost ? ' · ¥' + dayCost.toLocaleString() + '~' : ''}</small>`
+    const dayEntries = ids.map(resolvePlanEntry).filter((x): x is PlanEntry => !!x);
+    const dayMins = dayEntries.reduce((s, p) => s + p.mins, 0);
+    const dayCost = dayEntries.reduce((s, p) => s + p.cost, 0);
+    const daySub = dayEntries.length
+      ? `<small style="color:var(--muted);font-weight:500">${dayEntries.length}곳 · 약 ${fmtTime(dayMins)}${dayCost ? ' · ¥' + dayCost.toLocaleString() + '~' : ''}</small>`
       : '';
     return `
     <div class="day"><h4 style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="day-dot" style="background:${DAY_COLORS[d % DAY_COLORS.length]}"></span><span style="flex:1">${d+1}일차 ${daySub}</span>${state.plan.length > 1 ? `<button class="icon-btn" data-remove-day="${d}" aria-label="${d+1}일차 제거" title="이 날 제거">🗑</button>` : ''}</h4>
@@ -150,25 +195,23 @@ function renderPlanner(){
           <option value="">북마크한 기념품 선택</option>
           ${state.favSouvenirs.map(n => `<option value="${escapeHtml(n)}" ${state.daySouvenir[d] === n ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('')}
         </select></div>
-      ${ids.length ? ids.map((id, i) => {
-        const p = PLACES.find(x=>x.id===id)!;
-        return `<div class="plan-item"><span>${p.name} <small style="color:var(--muted)">${p.area} · ${fmtTime(p.mins)}</small></span>
+      ${dayEntries.length ? dayEntries.map((entry, i) => `
+        <div class="plan-item"><span>${entry.kind === 'food' ? '🍽️ ' : ''}${escapeHtml(entry.name)} <small style="color:var(--muted)">${escapeHtml(entry.area)} · ${fmtTime(entry.mins)}</small></span>
           ${state.plan.length > 1 ? `<select data-move-day="${d}:${i}" aria-label="일차 이동" style="padding:4px 6px;font-size:12px">${state.plan.map((_, td) => `<option value="${td}" ${td === d ? 'selected' : ''}>${td + 1}일차</option>`).join('')}</select>` : ''}
           <button class="icon-btn" data-move="${d}:${i}:-1" aria-label="위로">↑</button>
           <button class="icon-btn" data-move="${d}:${i}:1" aria-label="아래로">↓</button>
-          <button class="icon-btn" data-remove="${d}:${i}" aria-label="삭제">✕</button></div>`;
-      }).join('') : '<div class="empty">아직 비어 있어요. 관광 탭에서 골라 추가해보세요.</div>'}
+          <button class="icon-btn" data-remove="${d}:${i}" aria-label="삭제">✕</button></div>`).join('') : '<div class="empty">아직 비어 있어요. 관광·맛집 탭에서 골라 추가하거나 위 추천 코스를 불러와보세요.</div>'}
     </div>`;
   }).join('') + (state.plan.length < MAX_DAYS ? `<button class="chip" id="addDayBtn" type="button" style="width:100%;margin-top:12px;padding:12px">+ 하루 추가 (${state.plan.length - 1}박 ${state.plan.length}일 → ${state.plan.length}박 ${state.plan.length + 1}일)</button>` : `<div class="empty" style="margin-top:12px">최대 ${MAX_DAYS}일까지 만들 수 있어요.</div>`);
   const addDayBtn = document.getElementById('addDayBtn');
-  if (addDayBtn) addDayBtn.onclick = () => { state.plan.push([]); savePlan(); renderCatalog(); renderPlanner(); toast(`${state.plan.length}일차를 추가했어요.`); };
+  if (addDayBtn) addDayBtn.onclick = () => { state.plan.push([]); savePlan(); renderCatalog(); renderFood(); renderPlanner(); toast(`${state.plan.length}일차를 추가했어요.`); };
   document.querySelectorAll<HTMLElement>('[data-remove-day]').forEach(b => b.onclick = () => {
     const d = Number(b.dataset.removeDay);
     if (state.plan.length <= 1) return;
     if (state.plan[d].length && !confirm(`${d + 1}일차 일정 ${state.plan[d].length}곳을 함께 지울까요?`)) return;
     state.plan.splice(d, 1); state.daySouvenir.splice(d, 1);
     saveDaySouvenir();
-    savePlan(); renderCatalog(); renderPlanner(); toast(`${d + 1}일차를 제거했어요.`);
+    savePlan(); renderCatalog(); renderFood(); renderPlanner(); toast(`${d + 1}일차를 제거했어요.`);
   });
   document.querySelectorAll<HTMLSelectElement>('[data-day-souvenir]').forEach(sel => sel.onchange = () => {
     state.daySouvenir[Number(sel.dataset.daySouvenir)] = sel.value;
@@ -181,12 +224,12 @@ function renderPlanner(){
     if (fromDay === toDay || toDay < 0 || toDay >= state.plan.length) return;
     const [moved] = state.plan[fromDay].splice(idx, 1);
     if (moved) state.plan[toDay].push(moved);
-    savePlan(); renderCatalog(); renderPlanner();
+    savePlan(); renderCatalog(); renderFood(); renderPlanner();
     toast(`${toDay + 1}일차로 옮겼어요.`);
   });
   document.querySelectorAll<HTMLElement>('[data-remove]').forEach(b => b.onclick = () => {
     const [d,i] = b.dataset.remove!.split(':').map(Number);
-    state.plan[d].splice(i,1); savePlan(); renderCatalog(); renderPlanner();
+    state.plan[d].splice(i,1); savePlan(); renderCatalog(); renderFood(); renderPlanner();
   });
   document.querySelectorAll<HTMLElement>('[data-move]').forEach(b => b.onclick = () => {
     const [d,i,dir] = b.dataset.move!.split(':').map(Number);
@@ -195,7 +238,7 @@ function renderPlanner(){
     [state.plan[d][i],state.plan[d][j]] = [state.plan[d][j],state.plan[d][i]];
     savePlan(); renderPlanner();
   });
-  const all = state.plan.flat().map(id => PLACES.find(p=>p.id===id)!);
+  const all = state.plan.flat().map(resolvePlanEntry).filter((x): x is PlanEntry => !!x);
   const totalMins = all.reduce((s,p)=>s+p.mins,0);
   const totalCost = all.reduce((s,p)=>s+p.cost,0);
   const areas = [...new Set(all.map(p=>p.area))];
@@ -203,7 +246,7 @@ function renderPlanner(){
     ? `총 <b>${all.length}곳</b> · 예상 소요 <b>${fmtTime(totalMins)}</b> (이동 시간 제외)<br>
        예상 비용 <b>¥${totalCost.toLocaleString()}~</b> (1인, 교통·숙박 제외)<br>
        동선 권역: ${areas.join(' · ')}${areas.length>2 ? '<br><span style="color:var(--warn)">권역이 넓어요. 같은 권역끼리 하루에 묶으면 이동이 줄어요.</span>' : ''}`
-    : '관광지를 추가하면 총 소요 시간과 예상 비용을 계산해줘요.';
+    : '관광지·맛집을 추가하면 총 소요 시간과 예상 비용을 계산해줘요.';
   const planBar = document.getElementById('planBar');
   if (planBar) {
     planBar.hidden = all.length === 0;
@@ -216,7 +259,7 @@ function renderPlanner(){
 }
 document.getElementById('shareBtn')!.onclick = async () => {
   const u = new URL(`${location.origin}${location.pathname}`);
-  u.searchParams.set('plan', state.plan.map(ids => ids.join(',')).join('.'));
+  u.searchParams.set('plan', state.plan.map(ids => ids.map(id => encodeURIComponent(id)).join(',')).join('.'));
   if (state.daySouvenir.some(Boolean)) u.searchParams.set('daySouvenir', Array.from({ length: state.plan.length }, (_, i) => state.daySouvenir[i] || '').join('|'));
   const url = u.toString();
   try{ await navigator.clipboard.writeText(url); toast('공유 링크를 복사했어요.'); }
@@ -228,7 +271,7 @@ document.getElementById('clearBtn')!.onclick = () => {
     state.plan = Array.from({length:DAYS},()=>[]);
     state.daySouvenir = [];
     saveDaySouvenir();
-    savePlan(); renderCatalog(); renderPlanner();
+    savePlan(); renderCatalog(); renderFood(); renderPlanner();
   }
 };
 
@@ -239,12 +282,26 @@ async function loadRealtime(){
   if (cachedFx) document.getElementById('fx')!.innerHTML = cachedFx;
   const cities: [string, number, number][] = [['후쿠오카',33.59,130.42],['시모노세키',33.96,130.94],['구마모토',32.80,130.71]];
   try{
+    const dowKo = ['일','월','화','수','목','금','토'];
     const rows = await Promise.all(cities.map(async ([name,lat,lon]: [string, number, number]) => {
-      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&forecast_days=1`);
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&forecast_days=5`);
       const d = await r.json();
-      return `${name}: <b>${d.current.temperature_2m}°C</b> (체감 ${d.current.apparent_temperature}°C) ${WMO[d.current.weather_code]||''}<br>오늘 ${d.daily.temperature_2m_min[0]}~${d.daily.temperature_2m_max[0]}°C · 강수확률 ${d.daily.precipitation_probability_max[0]}%`;
+      const curCode = Number(d.current.weather_code);
+      const curIcon = WMO_ICON[curCode] || '🌤️';
+      const curText = WMO[curCode] || '';
+      const dates: string[] = d.daily.time || [];
+      const dayCards = dates.slice(0, 5).map((dt: string, i: number) => {
+        const dc = Number(d.daily.weather_code?.[i] ?? curCode);
+        const ico = WMO_ICON[dc] || '🌤️';
+        const label = i === 0 ? '오늘' : dowKo[new Date(dt + 'T12:00:00Z').getUTCDay()];
+        const tmin = Math.round(d.daily.temperature_2m_min[i]);
+        const tmax = Math.round(d.daily.temperature_2m_max[i]);
+        const pop = d.daily.precipitation_probability_max?.[i] ?? 0;
+        return `<div class="wx-day"><div style="color:var(--muted)">${label}</div><span class="wx-d-ico" aria-label="${WMO[dc] || ''}">${ico}</span><div><b>${tmax}°</b>/${tmin}°</div><div style="color:#7dd3fc">${pop}%</div></div>`;
+      }).join('');
+      return `<div class="wx-cur"><span class="wx-ico" aria-hidden="true">${curIcon}</span><div><b>${name} ${d.current.temperature_2m}°C</b> <span style="color:var(--muted)">(체감 ${d.current.apparent_temperature}°C · ${curText})</span></div></div><div class="wx-days">${dayCards}</div>`;
     }));
-    const weatherHtml = rows.join('<hr style="border-color:var(--line)">') + '<br><small style="color:var(--muted)">Open-Meteo 실시간 · ' + new Date().toLocaleTimeString('ko-KR') + ' 기준</small>';
+    const weatherHtml = rows.join('<hr style="border-color:var(--line);margin:12px 0">') + '<div style="color:var(--muted);font-size:12px;margin-top:8px">Open-Meteo 5일 예보 · ' + new Date().toLocaleTimeString('ko-KR') + ' 기준</div>';
     document.getElementById('weather')!.innerHTML = weatherHtml;
     cacheSet('weather', weatherHtml, 30 * 60 * 1000);
   }catch(e){ document.getElementById('weather')!.textContent = '날씨를 불러오지 못했어요.'; }
@@ -330,6 +387,15 @@ function stopMyLocation(): void {
   state.myLocMaps.forEach(clearMyLocation);
   syncMyLocButtons();
 }
+function myDistKm(lat: number, lng: number): number {
+  return state.myPos ? haversineKm({ name: '', lat: state.myPos.lat, lng: state.myPos.lng, query: '' }, { name: '', lat, lng, query: '' }) : 999;
+}
+function myDistText(lat: number, lng: number): string {
+  if (!state.myPos) return '';
+  const km = myDistKm(lat, lng);
+  if (km > 50) return '';
+  return `내 위치 ${km < 1 ? Math.round(km * 1000) + 'm' : km.toFixed(1) + 'km'}`;
+}
 function onMyPos(pos: GeolocationPosition): void {
   const first = !state.myPos;
   state.myPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy || 0 };
@@ -337,6 +403,11 @@ function onMyPos(pos: GeolocationPosition): void {
   if (state.myFollowing && state.myFollowMap) {
     const zoom = first ? Math.max(state.myFollowMap.getZoom(), 15) : state.myFollowMap.getZoom();
     state.myFollowMap.setView([state.myPos.lat, state.myPos.lng], zoom);
+  }
+  if (first) {
+    renderCatalog();
+    renderFood();
+    if (!state.subwayStationTouched) selectNearestSubwayStation(true);
   }
 }
 function onMyPosError(err: GeolocationPositionError): void {
@@ -448,8 +519,25 @@ document.getElementById('search')!.addEventListener('input', (e: Event) => {
   renderCatalog(); renderMarkers();
 });
 
+function getTransportSpots(): Spot[] {
+  const base: Spot[] = [
+    ...(state.lodging ? [{ name: '내 숙소 (' + state.lodging.name + ')', lat: state.lodging.lat, lng: state.lodging.lng, query: state.lodging.name }] : []),
+    ...STATIONS,
+    ...PLACES.map(p => ({ name: p.name, lat: p.lat, lng: p.lng, query: p.query })),
+  ];
+  const seen = new Set(base.map(s => s.name.replace(/역$/, '')));
+  for (const line of SUBWAY_LINES_GEO) {
+    for (const st of line.stations) {
+      if (seen.has(st.name)) continue;
+      seen.add(st.name);
+      base.push({ name: `${st.name}역`, lat: st.lat, lng: st.lng, query: `${st.jp}駅` });
+    }
+  }
+  return base;
+}
+
 function initTransport(): void {
-  const spots: Spot[] = [...(state.lodging ? [{ name: '내 숙소 (' + state.lodging.name + ')', lat: state.lodging.lat, lng: state.lodging.lng, query: state.lodging.name }] : []), ...STATIONS, ...PLACES.map(p => ({ name: p.name, lat: p.lat, lng: p.lng, query: p.query }))];
+  const spots = getTransportSpots();
   const fromSel = document.getElementById('fromSel') as HTMLSelectElement;
   const toSel = document.getElementById('toSel') as HTMLSelectElement;
   const modeSel = document.getElementById('modeSel') as HTMLSelectElement;
@@ -464,9 +552,11 @@ function initTransport(): void {
   const speeds: Record<string, number> = { transit: 28, walking: 4.5, driving: 32 };
   const modeNames: Record<string, string> = { transit: '대중교통', walking: '도보', driving: '자동차' };
   function search(): void {
+    const curSpots = getTransportSpots();
     cacheSet('route', { from: fromSel.value, to: toSel.value, mode: modeSel.value }, 30 * 24 * 60 * 60 * 1000);
-    const from = spots[Number(fromSel.value)];
-    const to = spots[Number(toSel.value)];
+    const from = curSpots[Number(fromSel.value)];
+    const to = curSpots[Number(toSel.value)];
+    if (!from || !to) return;
     if (from === to) { result.innerHTML = '출발지와 도착지가 같아요.'; return; }
     const km = haversineKm(from, to);
     const estMins = Math.max(3, Math.round((km * 1.3 / speeds[modeSel.value]) * 60));
@@ -485,10 +575,22 @@ function initTransport(): void {
     if (modeSel.value === 'transit') loadRealRoute(from.query, to.query);
     else { const rr = document.getElementById('realRoute'); if (rr) rr.innerHTML = ''; }
   }
+  (window as any).setRouteSpot = (name: string, which: 'from' | 'to') => {
+    const curSpots = getTransportSpots();
+    const norm = name.replace(/역$/, '');
+    const idx = curSpots.findIndex(s => s.name === name || s.name.replace(/역$/, '') === norm);
+    if (idx < 0) return;
+    if (which === 'from') fromSel.value = String(idx);
+    else toSel.value = String(idx);
+    modeSel.value = 'transit';
+    search();
+    drawTransportRoute();
+    toast(`${curSpots[idx].name}을(를) ${which === 'from' ? '출발지' : '도착지'}로 설정했어요.`);
+  };
   document.getElementById('routeBtn')!.addEventListener('click', () => { search(); drawTransportRoute(); });
   document.getElementById('swapBtn')!.addEventListener('click', () => {
     [fromSel.value, toSel.value] = [toSel.value, fromSel.value];
-    search();
+    search(); drawTransportRoute();
   });
   [fromSel, toSel, modeSel].forEach(el => el.addEventListener('change', () => { search(); drawTransportRoute(); }));
   // 자주 쓰는 구간 바로가기 칩
@@ -498,7 +600,8 @@ function initTransport(): void {
     quick.innerHTML = pairs.map(([a, b], i) => `<button class="chip" data-quick="${i}">${a.replace('역', '')} → ${b.replace('역', '')}</button>`).join('');
     quick.querySelectorAll<HTMLElement>('[data-quick]').forEach(btn => btn.onclick = () => {
       const [a, b] = pairs[Number(btn.dataset.quick)];
-      const ai = spots.findIndex(x => x.name === a), bi = spots.findIndex(x => x.name === b);
+      const curSpots = getTransportSpots();
+      const ai = curSpots.findIndex(x => x.name === a), bi = curSpots.findIndex(x => x.name === b);
       if (ai < 0 || bi < 0) return;
       fromSel.value = String(ai); toSel.value = String(bi); modeSel.value = 'transit';
       search(); drawTransportRoute();
@@ -602,7 +705,10 @@ function drawRouteLines(): void {
   state.routeLines.forEach(l => l.remove());
   state.routeLines = [];
   state.plan.forEach((ids, d) => {
-    const pts = ids.map(id => PLACES.find(p => p.id === id)!).filter(Boolean).map(p => [p.lat, p.lng]);
+    const pts = ids
+      .map(resolvePlanEntry)
+      .filter((e): e is PlanEntry => !!e && typeof e.lat === 'number' && typeof e.lng === 'number')
+      .map(e => [e.lat!, e.lng!]);
     if (pts.length < 2) return;
     state.routeLines.push(L.polyline(pts, { color: DAY_COLORS[d % DAY_COLORS.length], weight: 4, opacity: 0.85, dashArray: '6 6' }).addTo(state.map));
     pts.forEach((pt, i) => {
@@ -630,16 +736,51 @@ function renderChecklist(): void {
   const saved = state.checklist;
   const el = document.getElementById('checklist');
   if (!el) return;
-  el.innerHTML = CHECK_ITEMS.map((item, i) => `
+  const defaultHtml = CHECK_ITEMS.map((item, i) => `
     <label style="display:flex;gap:10px;align-items:center;padding:7px 0;cursor:pointer;${saved[i] ? 'opacity:.55;text-decoration:line-through' : ''}">
       <input type="checkbox" data-check="${i}" ${saved[i] ? 'checked' : ''}> ${item}
     </label>`).join('');
+  const customHtml = state.customChecklist.map((c, i) => `
+    <div style="display:flex;gap:8px;align-items:center;padding:4px 0">
+      <label style="display:flex;gap:10px;align-items:center;flex:1;cursor:pointer;${c.done ? 'opacity:.55;text-decoration:line-through' : ''}">
+        <input type="checkbox" data-custom-check="${i}" ${c.done ? 'checked' : ''}> ${escapeHtml(c.text)}
+      </label>
+      <button class="icon-btn" type="button" data-custom-check-del="${i}" aria-label="항목 삭제" style="min-width:32px;min-height:32px">✕</button>
+    </div>`).join('');
+  el.innerHTML = defaultHtml + customHtml + `
+    <div class="row" style="margin-top:10px">
+      <input id="customCheckInput" type="text" placeholder="직접 항목 추가 (예: 유후인노모리 예약번호)" style="flex:1;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:#0d1626;color:var(--text)">
+      <button class="add" id="customCheckAddBtn" type="button" style="flex:0 0 auto;padding:0 16px">추가</button>
+    </div>`;
   el.querySelectorAll<HTMLInputElement>('[data-check]').forEach(cb => cb.addEventListener('change', () => {
     state.checklist[Number(cb.dataset.check)] = cb.checked;
     cacheSet('checklist', state.checklist, 90 * 24 * 60 * 60 * 1000);
     scheduleUserSync();
     renderChecklist();
   }));
+  el.querySelectorAll<HTMLInputElement>('[data-custom-check]').forEach(cb => cb.addEventListener('change', () => {
+    const idx = Number(cb.dataset.customCheck);
+    if (state.customChecklist[idx]) state.customChecklist[idx].done = cb.checked;
+    cacheSet('customChecklist', state.customChecklist, 90 * 24 * 60 * 60 * 1000);
+    renderChecklist();
+  }));
+  el.querySelectorAll<HTMLElement>('[data-custom-check-del]').forEach(btn => btn.onclick = () => {
+    state.customChecklist.splice(Number(btn.dataset.customCheckDel), 1);
+    cacheSet('customChecklist', state.customChecklist, 90 * 24 * 60 * 60 * 1000);
+    renderChecklist();
+  });
+  const addCustom = () => {
+    const input = document.getElementById('customCheckInput') as HTMLInputElement | null;
+    const text = input?.value.trim() || '';
+    if (!text) return;
+    state.customChecklist.push({ text, done: false });
+    cacheSet('customChecklist', state.customChecklist, 90 * 24 * 60 * 60 * 1000);
+    renderChecklist();
+  };
+  document.getElementById('customCheckAddBtn')?.addEventListener('click', addCustom);
+  document.getElementById('customCheckInput')?.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.key === 'Enter') { e.preventDefault(); addCustom(); }
+  });
 }
 
 function renderPhrases(): void {
@@ -697,7 +838,10 @@ function renderFood(): void {
     state.activeFoodSort = v as typeof state.activeFoodSort;
     state.foodSortTouched = true;
     renderFood();
-  }, state.lodging ? [['near', '숙소에서 가까운순']] : []);
+  }, [
+    ...(state.lodging ? [['near', '숙소에서 가까운순'] as [string, string]] : []),
+    ...(state.myPos ? [['near_me', '내 위치 가까운순'] as [string, string]] : []),
+  ]);
   const togglesEl = document.getElementById('foodToggles');
   if (togglesEl) {
     togglesEl.innerHTML = `
@@ -741,25 +885,56 @@ function renderFood(): void {
     };
   }
   list.onclick = (e: Event) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-fav]');
+    const target = e.target as HTMLElement;
+    const btn = target.closest<HTMLElement>('[data-fav]');
     if (btn) { toggleFav(btn.dataset.fav!); return; }
-    const revBtn = (e.target as HTMLElement).closest<HTMLElement>('[data-review]');
+    const addBtn = target.closest<HTMLElement>('[data-add-food]');
+    if (addBtn) {
+      const name = addBtn.dataset.addFood!;
+      const planId = `food:${name}`;
+      const row = addBtn.closest('.row');
+      const sel = row?.querySelector<HTMLSelectElement>('select');
+      const day = Number(sel?.value ?? 0);
+      const curDay = state.plan.findIndex(ids => ids.includes(planId));
+      if (curDay === -1) {
+        state.plan[day].push(planId);
+        toast(`${day + 1}일차 일정에 "${name}"을(를) 추가했어요.`);
+      } else if (curDay === day) {
+        state.plan[curDay] = state.plan[curDay].filter(x => x !== planId);
+        toast(`${curDay + 1}일차 일정에서 뺐어요.`);
+      } else {
+        state.plan[curDay] = state.plan[curDay].filter(x => x !== planId);
+        state.plan[day].push(planId);
+        toast(`${day + 1}일차로 옮겼어요.`);
+      }
+      savePlan(); renderFood(); renderPlanner();
+      return;
+    }
+    if (target.closest('select, a')) return;
+    const revBtn = target.closest<HTMLElement>('[data-review]');
     if (revBtn) {
       const r = RESTAURANTS.find(x => x.name === revBtn.dataset.review);
       if (r) openFoodModal(r);
       return;
     }
     if (window.innerWidth <= 640) {
-      const card = (e.target as HTMLElement).closest<HTMLElement>('[data-food-card]');
+      const card = target.closest<HTMLElement>('[data-food-card]');
       const r = card && RESTAURANTS.find(x => x.name === card.dataset.foodCard);
       if (r) openFoodModal(r);
     }
   };
+  const foodPlanDay = new Map<string, number>();
+  state.plan.forEach((ids, d) => ids.forEach(id => { if (id.startsWith('food:')) foodPlanDay.set(id.slice(5), d); }));
   const sorted = visibleRestaurants().sort((a, b) => {
     if (effectiveSort === 'rating' || effectiveSort === 'reviews') {
       const sa = state.reviewStats.restaurant.get(a.name), sb = state.reviewStats.restaurant.get(b.name);
       if (effectiveSort === 'rating') return ((sb?.avg ?? 0) - (sa?.avg ?? 0)) || ((sb?.count ?? 0) - (sa?.count ?? 0));
       return ((sb?.count ?? 0) - (sa?.count ?? 0)) || ((sb?.avg ?? 0) - (sa?.avg ?? 0));
+    }
+    if (effectiveSort === 'near_me' && state.myPos) {
+      const da = a.coords ? myDistKm(a.coords[0], a.coords[1]) : 999;
+      const db = b.coords ? myDistKm(b.coords[0], b.coords[1]) : 999;
+      return da - db;
     }
     if (effectiveSort === 'near' && state.lodging) {
       const da = a.coords ? distKm(a.coords[0], a.coords[1]) : 999;
@@ -771,21 +946,30 @@ function renderFood(): void {
   const countEl = document.getElementById('foodCount');
   if (countEl) countEl.textContent = `${sorted.length}곳`;
   list.innerHTML = sorted.length ? sorted
-    .map(r => `
+    .map(r => {
+      const inDay = foodPlanDay.get(r.name);
+      return `
       <article class="card" data-food-card="${r.name}" style="padding:0;overflow:hidden">
         <img src="${r.image || GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}" alt="${r.name}" loading="lazy" onerror="this.onerror=null;this.src='${GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}'" style="width:100%;height:150px;object-fit:cover;display:block">
         <div style="padding:14px;display:flex;flex-direction:column;gap:7px">
         <div class="row"><h3 style="flex:1">${r.name}</h3><button class="icon-btn" data-fav="${r.name}" aria-label="북마크하기" aria-pressed="${state.favRestaurants.includes(r.name)}" style="font-size:20px;color:${state.favRestaurants.includes(r.name) ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(state.favRestaurants.includes(r.name))}</button></div>
-        ${metaLine([r.genre, r.area, r.price, r.coords ? lodgingDist(r.coords[0], r.coords[1]) : ''])}
+        ${metaLine([r.genre, r.area, r.price, r.coords ? myDistText(r.coords[0], r.coords[1]) : '', r.coords ? lodgingDist(r.coords[0], r.coords[1]) : ''])}
         <div data-our-review="${escapeHtml(r.name)}" style="font-size:13px;color:var(--muted)">${ourReviewHtml(r.name)}</div>
         <p class="desc">${r.desc}</p>
         ${r.wait ? `<div class="wait">⏱ ${r.wait}</div>` : ''}
         ${r.menuImage ? `<figure style="margin:0"><img src="${r.menuImage}" alt="${r.name} 대표 메뉴" loading="lazy" onerror="this.closest('figure').remove()" style="width:100%;height:120px;object-fit:cover;border-radius:10px;display:block"><figcaption style="font-size:11px;color:var(--muted);margin-top:3px">대표 메뉴 실제 사진</figcaption></figure>` : ''}
         ${r.menu ? `<div style="font-size:13px;line-height:1.8">${r.menu.map(([m, p]) => `<div style="display:flex;justify-content:space-between"><span>${m}</span><b>${p}</b></div>`).join('')}</div>` : ''}
         <button class="chip" data-review="${escapeHtml(r.name)}" style="align-self:flex-start">우리 리뷰 보기·쓰기</button>
+        <div class="row">
+          <select aria-label="일정 날짜 선택">
+            ${state.plan.map((_, i) => `<option value="${i}" ${inDay === i ? 'selected' : ''}>${i + 1}일차</option>`).join('')}
+          </select>
+          <button class="add ${inDay !== undefined ? 'added' : ''}" data-add-food="${escapeHtml(r.name)}">${inDay !== undefined ? `${inDay + 1}일차 담김 ✓` : '일정에 추가'}</button>
+        </div>
         <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.query)}">지도·리뷰 ↗</a> <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/dir/?api=1${state.lodging ? `&origin=${state.lodging.lat},${state.lodging.lng}` : ''}&destination=${encodeURIComponent(r.query)}&travelmode=transit">${state.lodging ? '숙소에서 길찾기' : '길찾기'} ↗</a> <a class="map" target="_blank" rel="noreferrer" href="https://tabelog.com/fukuoka/rstLst/?vs=1&sk=${encodeURIComponent(r.query)}">타베로그 리뷰 ↗</a>
         </div>
-      </article>`).join('')
+      </article>`;
+    }).join('')
     : '<div style="color:var(--muted);padding:20px 4px">조건에 맞는 식당이 없어요. 검색어나 필터를 바꿔보세요.</div>';
   renderFoodMarkers();
 }
@@ -817,10 +1001,35 @@ function renderFoodMarkers(): void {
 
 // ---- 교통 지도 ----
 
+function stationPopupActions(name: string): string {
+  const esc = escapeHtml(name).replace(/'/g, '&#39;');
+  const norm = name.replace(/역$/, '');
+  const hasTT = SUBWAY_TIMETABLE.some(s => s.name.replace(/\s*\(.*\)$/, '') === norm);
+  return `<div class="popup-actions"><button type="button" onclick="setRouteSpot('${esc}','from')">출발지로</button><button type="button" onclick="setRouteSpot('${esc}','to')">도착지로</button>${hasTT ? `<button type="button" class="sec" onclick="showSubwayStation('${esc}')">다음 열차</button>` : ''}</div>`;
+}
+
+function renderRailLayerToggles(): void {
+  const el = document.getElementById('railLayerToggles');
+  if (!el) return;
+  const defs: [string, string][] = [['subway', '지하철'], ['jr', 'JR'], ['shinkansen', '신칸센'], ['nishitetsu', '니시테츠']];
+  el.innerHTML = defs.map(([k, label]) => `<button class="chip ${state.railLayersOn[k] ? 'on' : ''}" data-rail-layer="${k}" type="button">${label}</button>`).join('');
+  el.querySelectorAll<HTMLElement>('[data-rail-layer]').forEach(btn => btn.onclick = () => {
+    const k = btn.dataset.railLayer!;
+    state.railLayersOn[k] = !state.railLayersOn[k];
+    const layers = state.railLayerGroups[k] || [];
+    layers.forEach(l => {
+      if (state.railLayersOn[k]) l.addTo(state.transportMap);
+      else l.remove();
+    });
+    renderRailLayerToggles();
+  });
+}
+
 function initTransportMap(): void {
   if (state.transportMap) return;
   state.transportMap = createMap('transportMap', [33.590, 130.405], 12);
   if (!state.transportMap) return;
+  state.railLayerGroups = { subway: [], jr: [], shinkansen: [], nishitetsu: [] };
   const stationLines: Record<string, string> = {
     '후쿠오카공항': '공항선', '하카타역': '공항선 나나쿠마선 산요 신칸센 가고시마 본선', '텐진역': '공항선',
     '나카스카와바타역': '공항선 하코자키선',
@@ -829,32 +1038,28 @@ function initTransportMap(): void {
     '고쿠라역': '산요 신칸센 가고시마 본선', '모지역': '가고시마 본선', '모지코역': '가고시마 본선',
     '신시모노세키역': '산요 신칸센',
   };
-  // 산요 신칸센 노선 (하카타-고쿠라-신시모노세키, 직선 연결)
-  const shinkansenStops = ['하카타역', '고쿠라역', '신시모노세키역']
-    .map(name => STATIONS.find(st => st.name === name))
-    .filter((st): st is Spot => !!st);
-  if (shinkansenStops.length > 1) {
-    L.polyline(shinkansenStops.map(st => [st.lat, st.lng]), { color: '#0b3d91', weight: 5, opacity: 0.85 })
-      .addTo(state.transportMap)
-      .bindPopup(`<b>산요 신칸센</b><br>${lineBadges('산요 신칸센')}<br>하카타 · 고쿠라 · 신시모노세키`);
-  }
-  // 가고시마 본선 노선 (하카타-모지코 주요 역, 직선 연결)
-  const kagoshimaStops = ['하카타역', '요시즈카역', '가시이역', '아카마역', '오리오역', '구로사키역', '고쿠라역', '모지역', '모지코역']
-    .map(name => STATIONS.find(st => st.name === name))
-    .filter((st): st is Spot => !!st);
-  if (kagoshimaStops.length > 1) {
-    L.polyline(kagoshimaStops.map(st => [st.lat, st.lng]), { color: '#e60012', weight: 5, opacity: 0.85 })
-      .addTo(state.transportMap)
-      .bindPopup(`<b>가고시마 본선</b><br>${lineBadges('가고시마 본선')}<br>하카타 · 요시즈카 · 가시이 · 아카마 · 오리오 · 구로사키 · 고쿠라 · 모지 · 모지코`);
-  }
+  // JR 가고시마 본선 · 산요 신칸센 · 니시테츠 다자이후선 실제 철도 축 선로
+  RAIL_LINES_GEO.forEach(line => {
+    const halo = L.polyline(line.path, { color: '#ffffff', weight: 7, opacity: 0.65, lineCap: 'round', lineJoin: 'round' });
+    const stroke = L.polyline(line.path, { color: line.color, weight: 4.5, opacity: 0.9, lineCap: 'round', lineJoin: 'round' })
+      .bindPopup(`<b>${line.name}</b><br>${lineBadges(line.name) || ''}<br>${line.stops.join(' · ')}`);
+    state.railLayerGroups[line.key].push(halo, stroke);
+    if (state.railLayersOn[line.key]) {
+      halo.addTo(state.transportMap);
+      stroke.addTo(state.transportMap);
+    }
+  });
   // 지하철 3개 노선 실제 선로 (흰색 외곽선 + 공식 라인 컬러) 및 전 역(36개) 표시
   const drawnStations = new Map<string, { code: string[]; lines: string[]; jp: string; lat: number; lng: number; color: string }>();
   SUBWAY_LINES_GEO.forEach(line => {
-    L.polyline(line.path, { color: '#ffffff', weight: 8, opacity: 0.72, lineCap: 'round', lineJoin: 'round' })
-      .addTo(state.transportMap);
-    L.polyline(line.path, { color: line.color, weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round' })
-      .addTo(state.transportMap)
+    const halo = L.polyline(line.path, { color: '#ffffff', weight: 8, opacity: 0.72, lineCap: 'round', lineJoin: 'round' });
+    const stroke = L.polyline(line.path, { color: line.color, weight: 5, opacity: 0.95, lineCap: 'round', lineJoin: 'round' })
       .bindPopup(`<b>${line.name}</b> (${line.stations.length}개 역)<br>${lineBadges(line.name)}<br>${line.stations[0].name} ↔ ${line.stations[line.stations.length - 1].name}`);
+    state.railLayerGroups.subway.push(halo, stroke);
+    if (state.railLayersOn.subway) {
+      halo.addTo(state.transportMap);
+      stroke.addTo(state.transportMap);
+    }
     line.stations.forEach(st => {
       const prev = drawnStations.get(st.name);
       if (prev) {
@@ -867,23 +1072,25 @@ function initTransportMap(): void {
   });
   drawnStations.forEach((st, name) => {
     const isTransfer = st.lines.length > 1;
-    L.circleMarker([st.lat, st.lng], {
+    const dot = L.circleMarker([st.lat, st.lng], {
       radius: isTransfer ? 6.5 : 4.5,
       color: st.color,
       weight: isTransfer ? 3 : 2.5,
       fillColor: '#ffffff',
       fillOpacity: 1,
     })
-      .addTo(state.transportMap)
-      .bindPopup(`<b>${st.code.join(' · ')} ${name}</b> (${st.jp})<br>${lineBadges(st.lines.join(' '))}`);
+      .bindPopup(`<b>${st.code.join(' · ')} ${name}</b> (${st.jp})<br>${lineBadges(st.lines.join(' '))}${stationPopupActions(name)}`);
+    state.railLayerGroups.subway.push(dot);
+    if (state.railLayersOn.subway) dot.addTo(state.transportMap);
   });
   STATIONS.forEach(st => {
     const lines = stationLines[st.name];
     const bg = lines ? subwayLinesIn(lines)[0].color : '#38bdf8';
     const fg = lines ? '#fff' : '#04263b';
     L.marker([st.lat, st.lng], { icon: L.divIcon({ className: '', html: `<div style="background:${bg};color:${fg};border-radius:5px;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)">역</div>`, iconSize: [22, 22], iconAnchor: [11, 11] }) })
-      .addTo(state.transportMap).bindPopup(`<b>${st.name}</b>${lines ? '<br>' + lineBadges(lines) : ''}`);
+      .addTo(state.transportMap).bindPopup(`<b>${st.name}</b>${lines ? '<br>' + lineBadges(lines) : ''}${stationPopupActions(st.name)}`);
   });
+  renderRailLayerToggles();
   drawTransportRoute();
   startTrainEstimate();
 }
@@ -986,7 +1193,7 @@ function drawTransportRoute(): void {
   const toSel = document.getElementById('toSel') as HTMLSelectElement | null;
   const modeSel = document.getElementById('modeSel') as HTMLSelectElement | null;
   if (!fromSel || !toSel) return;
-  const spots: Spot[] = [...(state.lodging ? [{ name: '내 숙소 (' + state.lodging.name + ')', lat: state.lodging.lat, lng: state.lodging.lng, query: state.lodging.name }] : []), ...STATIONS, ...PLACES.map(p => ({ name: p.name, lat: p.lat, lng: p.lng, query: p.query }))];
+  const spots = getTransportSpots();
   const from = spots[Number(fromSel.value)];
   const to = spots[Number(toSel.value)];
   if (!from || !to) return;
@@ -1522,12 +1729,31 @@ function renderSubwayNext(): void {
   document.querySelectorAll<HTMLElement>('#subwayChips [data-station]').forEach(c =>
     c.classList.toggle('on', Number(c.dataset.station) === Number(sel.value)));
 }
+function selectNearestSubwayStation(silent = false): void {
+  if (!state.myPos) return;
+  const sel = document.getElementById('subwayStation') as HTMLSelectElement | null;
+  if (!sel) return;
+  let bestIdx = -1, bestKm = Infinity;
+  SUBWAY_TIMETABLE.forEach((st, i) => {
+    const base = st.name.replace(/\s*\(.*\)$/, '');
+    const coord = TRAIN_STATION_COORDS[base];
+    if (!coord) return;
+    const km = myDistKm(coord[0], coord[1]);
+    if (km < bestKm) { bestKm = km; bestIdx = i; }
+  });
+  if (bestIdx >= 0) {
+    sel.value = String(bestIdx);
+    renderSubwayNext();
+    if (!silent) toast(`가장 가까운 ${SUBWAY_TIMETABLE[bestIdx].name}역 시간표를 불러왔어요.`);
+  }
+}
+
 function initSubwayNext(): void {
   const sel = document.getElementById('subwayStation') as HTMLSelectElement | null;
   if (!sel) return;
   sel.innerHTML = SUBWAY_TIMETABLE.map((s, i) => `<option value="${i}">${escapeHtml(s.name)}역 (${escapeHtml(s.line)})</option>`).join('');
   sel.value = String(Math.max(0, SUBWAY_TIMETABLE.findIndex(s => s.name === '하카타')));
-  sel.addEventListener('change', renderSubwayNext);
+  sel.addEventListener('change', () => { state.subwayStationTouched = true; renderSubwayNext(); });
   const chips = document.getElementById('subwayChips');
   if (chips) {
     const main = ['후쿠오카공항', '하카타', '텐진', '나카스카와바타', '오호리공원', '텐진미나미'];
@@ -1536,10 +1762,40 @@ function initSubwayNext(): void {
       return i >= 0 ? `<button class="chip" data-station="${i}">${lineDots(stationLineText(name))}${name}</button>` : '';
     }).join('');
     chips.querySelectorAll<HTMLElement>('[data-station]').forEach(c => c.onclick = () => {
+      state.subwayStationTouched = true;
       sel.value = c.dataset.station!;
       renderSubwayNext();
     });
   }
+  const nearBtn = document.getElementById('subwayNearBtn');
+  if (nearBtn) {
+    nearBtn.onclick = () => {
+      state.subwayStationTouched = false;
+      if (state.myPos) { selectNearestSubwayStation(false); return; }
+      if (!navigator.geolocation) { toast('이 브라우저에서는 현재 위치를 사용할 수 없어요.'); return; }
+      toast('현재 위치에서 가까운 역을 찾고 있어요…');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          state.myPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy || 0 };
+          selectNearestSubwayStation(false);
+          renderCatalog();
+          renderFood();
+        },
+        () => toast('위치 정보를 가져오지 못했어요.'),
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    };
+  }
+  (window as any).showSubwayStation = (name: string) => {
+    const norm = name.replace(/역$/, '');
+    const idx = SUBWAY_TIMETABLE.findIndex(s => s.name.replace(/\s*\(.*\)$/, '') === norm);
+    if (idx < 0) return;
+    state.subwayStationTouched = true;
+    sel.value = String(idx);
+    renderSubwayNext();
+    document.getElementById('subwayNext')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    toast(`${SUBWAY_TIMETABLE[idx].name}역 다음 열차를 표시했어요.`);
+  };
   renderSubwayNext();
   setInterval(renderSubwayNext, 30000);
 }
@@ -1756,7 +2012,7 @@ function sanitizeUserData(raw: any): UserData {
   const seenPlan = new Set<string>();
   const plan: string[][] = (Array.isArray(raw?.plan) ? raw.plan : []).slice(0, MAX_DAYS).map((day: any) =>
     (Array.isArray(day) ? day : []).filter((id: any) => {
-      if (typeof id !== 'string' || seenPlan.has(id) || !PLACES.some(p => p.id === id)) return false;
+      if (typeof id !== 'string' || seenPlan.has(id) || !isValidPlanId(id)) return false;
       seenPlan.add(id); return true;
     }));
   const lodging = raw?.lodging && typeof raw.lodging.name === 'string'
