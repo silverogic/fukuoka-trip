@@ -208,9 +208,25 @@
       </select>
       <button class="add" id="routeBtn" style="flex:0 0 auto;padding:8px 18px">경로 검색</button>
     </div>
-    <div id="trainStatus" style="margin-bottom:12px"></div>
   <div id="realRoute"></div>
   <div id="routeResult" style="margin-top:12px"></div>
+  </div>
+</section>
+
+<section class="info">
+  <h2 style="font-size:18px">운행 상태 <button class="chip" id="statusRefresh" style="font-size:12px;padding:4px 10px;vertical-align:middle">새로고침</button></h2>
+  <div id="trainStatus"><div class="info-card">운행 상태를 확인하는 중이에요…</div></div>
+  <div class="info-card" style="margin-top:10px"><h3>🚌 니시테츠 버스 실시간 위치</h3>버스 현재 위치와 도착 예정은 공식 버스나비에서 확인할 수 있어요. <a class="map" href="http://jik.nishitetsu.jp/menu?lang=ko" target="_blank" rel="noopener">니시테츠 버스나비 (한국어) ↗</a></div>
+</section>
+
+<section class="info">
+  <h2 style="font-size:18px">지하철 다음 열차</h2>
+  <div class="info-card">
+    <div class="row" style="flex-wrap:wrap">
+      <select id="subwayStation" aria-label="지하철 역" style="flex:1;min-width:180px"></select>
+    </div>
+    <div id="subwayNext" style="margin-top:10px"></div>
+    <div style="color:var(--muted);font-size:12px;margin-top:8px">시간표 기준 안내예요. 지연·운휴는 반영되지 않으니 위 운행 상태를 함께 확인하세요. 출처: 후쿠오카시 교통국 지하철 시간표 오픈데이터 (CC BY 4.0)를 가공</div>
   </div>
 </section>
 
@@ -331,8 +347,8 @@
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
 <!-- 버전 올릴 때 main.js와 data.js 쿼리를 같이 올릴 것 -->
-<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-87"}}</script>
-<script type="module" src="./main.js?v=20261230-87"></script>
+<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-88"}}</script>
+<script type="module" src="./main.js?v=20261230-88"></script>
 <div id="toast" role="status"></div>
 <div id="foodModal"><div class="sheet" id="foodModalSheet"></div></div>
 </body>

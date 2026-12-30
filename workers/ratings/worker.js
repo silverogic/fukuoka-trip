@@ -1,7 +1,53 @@
 // 후쿠오카 여행 정보 프록시
 // GET ?q=식당검색어          → 평점 (현재 소스 차단 시 null, 정적 값 폴백)
-// GET ?type=train            → JR 큐슈 운행 정보 페이지 상태
+// GET ?type=status           → JR큐슈·후쿠오카 지하철·니시테츠 운행 상태 (각각 normal/alert/unknown)
+// GET ?type=train            → JR 큐슈 운행 정보 페이지 상태 (구버전 호환)
+// GET ?type=route&from=&to=  → Yahoo!路線情報 경로 (최대 3건)
 // GET ?type=overpass&lat=&lng=&kind=hotel|convenience → 주변 시설 (캐시)
+
+const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; fukuoka-trip/1.0)' };
+
+// 각 소스는 실패해도 전체가 죽지 않게 개별 처리하고, 확인이 안 되면 unknown으로 둔다.
+// (거짓 "정상 운행" 표시 금지)
+async function jrStatus() {
+  try {
+    const res = await fetch('https://www.jrkyushu.co.jp/trains/info/fukuoka.html', { headers: UA });
+    if (!res.ok) return { state: 'unknown', note: `공식 페이지 응답 ${res.status}` };
+    const html = await res.text();
+    const text = html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    if (/遅れが出ています|運転を見合わせ|運休しています|遅延が発生/.test(text)) {
+      return { state: 'alert', note: '지연·운휴 공지가 있어요' };
+    }
+    if (/平常通り|通常通り|平常運転/.test(text)) return { state: 'normal', note: '평상 운행 공지' };
+    return { state: 'unknown', note: '공식 페이지에서 상태를 확정하지 못했어요' };
+  } catch { return { state: 'unknown', note: '공식 페이지에 닿지 못했어요' }; }
+}
+
+async function subwayStatus() {
+  // 후쿠오카시 지하철 공식 running.json: 공지가 없으면 [], 있으면 title_jp 포함
+  try {
+    const res = await fetch('https://subway.city.fukuoka.lg.jp/running.json', { headers: UA });
+    if (!res.ok) return { state: 'unknown', note: `공식 데이터 응답 ${res.status}` };
+    const d = await res.json();
+    const title = Array.isArray(d) ? d[0]?.title_jp : d?.title_jp;
+    if (title) return { state: 'alert', note: String(title).slice(0, 200) };
+    return { state: 'normal', note: '공식 운행 공지 없음 (通常運行)' };
+  } catch { return { state: 'unknown', note: '공식 데이터에 닿지 못했어요' }; }
+}
+
+async function nishitetsuStatus() {
+  // 니시테츠 공식 티커 JS: 이상이 없으면 "異常時に運行状況をご案内します。"
+  try {
+    const res = await fetch('https://www.nishitetsu.jp/traffic/top_inc.js', { headers: UA });
+    if (!res.ok) return { state: 'unknown', note: `공식 데이터 응답 ${res.status}` };
+    const js = await res.text();
+    const m = js.match(/Trafficlink'\)\.text\('([^']*)'\)/);
+    if (!m) return { state: 'unknown', note: '공식 티커 형식이 바뀌었어요' };
+    const text = m[1].trim();
+    if (!text || text.includes('異常時に')) return { state: 'normal', note: '이상 공지 없음' };
+    return { state: 'alert', note: text.slice(0, 200) };
+  } catch { return { state: 'unknown', note: '공식 데이터에 닿지 못했어요' }; }
+}
 export default {
   async fetch(request) {
     const url = new URL(request.url);
@@ -17,13 +63,13 @@ export default {
       return out;
     };
     try {
+      if (type === 'status') {
+        const [jr, subway, nishitetsu] = await Promise.all([jrStatus(), subwayStatus(), nishitetsuStatus()]);
+        return respond({ jr, subway, nishitetsu, fetchedAt: new Date().toISOString() }, 180);
+      }
       if (type === 'train') {
-        const res = await fetch('https://www.jrkyushu.co.jp/trains/info/fukuoka.html', {
-          headers: { 'User-Agent': 'Mozilla/5.0' },
-        });
-        const html = await res.text();
-        const delayed = /遅れ|見合わせ|運休/.test(html);
-        return respond({ delayed, fetchedAt: new Date().toISOString() }, 300);
+        const jr = await jrStatus();
+        return respond({ delayed: jr.state === 'alert', state: jr.state, fetchedAt: new Date().toISOString() }, 300);
       }
       if (type === 'overpass') {
         const lat = url.searchParams.get('lat') || '33.590';

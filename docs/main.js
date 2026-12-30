@@ -1,4 +1,4 @@
-import { PLACES, FOOD_TIPS, DAY_COLORS, RATINGS_WORKER, CATS, DAYS, WMO, STATIONS, ROUTES, CHECK_ITEMS, PHRASES, RESTAURANTS, FOOD_GENRES, GENRE_IMAGES, SOUVENIRS, SOUVENIR_IMAGES, SOUVENIR_SPOTS, MONTHLY_EVENTS, } from './data.js';
+import { PLACES, FOOD_TIPS, DAY_COLORS, RATINGS_WORKER, CATS, DAYS, WMO, STATIONS, ROUTES, CHECK_ITEMS, PHRASES, RESTAURANTS, FOOD_GENRES, GENRE_IMAGES, SOUVENIRS, SOUVENIR_IMAGES, SOUVENIR_SPOTS, MONTHLY_EVENTS, SUBWAY_TIMETABLE, JP_HOLIDAYS, } from './data.js';
 let jpyRate = 0;
 let lodging = null;
 let favRestaurants = [];
@@ -315,6 +315,13 @@ function initTransport() {
         result.innerHTML = `<b>${escapeHtml(from.name)} → ${escapeHtml(to.name)}</b> · 직선거리 약 ${km.toFixed(1)}km · ${modeNames[modeSel.value]} 예상 약 ${fmtTime(estMins)} (대략치)<br>${infoHtml}
       <a class="map" target="_blank" rel="noreferrer" href="${gUrl}">Google 지도에서 실시간 경로·시간표 보기 ↗</a>
       ${modeSel.value === 'transit' ? ` · <a class="map" target="_blank" rel="noreferrer" href="${yUrl}">Yahoo! 노선정보에서 환승 검색 ↗</a>` : ''}`;
+        if (modeSel.value === 'transit')
+            loadRealRoute(from.query, to.query);
+        else {
+            const rr = document.getElementById('realRoute');
+            if (rr)
+                rr.innerHTML = '';
+        }
     }
     document.getElementById('routeBtn').addEventListener('click', () => { search(); drawTransportRoute(); });
     document.getElementById('swapBtn').addEventListener('click', () => {
@@ -1087,21 +1094,125 @@ async function loadLiveRatings() {
         catch { /* 정적 값 유지 */ }
     }
 }
-// ---- 열차 운행 정보 (Worker) ----
+const OP_SOURCES = [
+    { key: 'jr', name: 'JR 큐슈', url: 'https://www.jrkyushu.co.jp/trains/info/fukuoka.html' },
+    { key: 'subway', name: '후쿠오카 지하철', url: 'https://unkou.subway.city.fukuoka.lg.jp/unkou/kuhako.html' },
+    { key: 'nishitetsu', name: '니시테츠 전철', url: 'https://www.nishitetsu.jp/train/' },
+];
+function opCard(name, url, s) {
+    const link = `<a class="map" href="${url}" target="_blank" rel="noopener">공식 운행 정보 ↗</a>`;
+    if (!s || s.state === 'unknown') {
+        return `<div class="info-card"><h3>${name}</h3>상태를 확인하지 못했어요${s?.note ? ` (${escapeHtml(s.note)})` : ''}. ${link}에서 확인해주세요.</div>`;
+    }
+    if (s.state === 'alert') {
+        return `<div class="info-card" style="border-color:#f59e0b"><h3>⚠ ${name}</h3>${escapeHtml(s.note || '지연·운휴 공지가 있어요')} ${link}</div>`;
+    }
+    return `<div class="info-card" style="border-color:#34d399"><h3>✓ ${name}</h3>${escapeHtml(s.note || '이상 공지 없음')} ${link}</div>`;
+}
 async function loadTrainStatus() {
     const el = document.getElementById('trainStatus');
-    if (!el || !RATINGS_WORKER)
+    if (!el)
         return;
+    const render = (d) => {
+        const checked = d?.fetchedAt
+            ? new Date(d.fetchedAt).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit' })
+            : null;
+        el.innerHTML = '<div class="info-grid">' +
+            OP_SOURCES.map(o => opCard(o.name, o.url, d?.[o.key])).join('') +
+            '</div>' + (checked ? `<div style="color:var(--muted);font-size:12px;margin-top:6px">마지막 확인 ${checked} (일본 시간)</div>` : '');
+    };
+    if (!RATINGS_WORKER) {
+        render(null);
+        return;
+    }
     try {
-        const r = await fetch(`${RATINGS_WORKER}?type=train`);
+        const r = await fetch(`${RATINGS_WORKER}?type=status`);
         const d = await r.json();
-        el.innerHTML = d.delayed
-            ? '<div class="info-card" style="border-color:#f59e0b">⚠ JR 큐슈 일부 노선에 지연·운휴 정보가 있어요. <a class="map" href="https://www.jrkyushu.co.jp/trains/info/fukuoka.html" target="_blank" rel="noopener">공식 운행 정보 ↗</a></div>'
-            : '<div class="info-card" style="border-color:#34d399">✓ JR 큐슈 운행 정보에 큰 지연 공지가 없어요.</div>';
+        if (!d || (!d.jr && !d.subway && !d.nishitetsu))
+            throw new Error('no status');
+        render(d);
     }
     catch {
-        el.innerHTML = '';
+        render(null);
     }
+}
+// ---- 지하철 다음 열차 (시간표 오픈데이터, JST 기준) ----
+function decodeTimes(enc) {
+    const [first, rest] = enc.split(':');
+    const times = [Number(first)];
+    let cur = Number(first);
+    for (const ch of rest || '') {
+        cur += ch.charCodeAt(0) - 35;
+        times.push(cur);
+    }
+    return times;
+}
+function jstNow() {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23', weekday: 'short',
+    }).formatToParts(new Date());
+    const get = (t) => parts.find(p => p.type === t)?.value || '';
+    const dowMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+    return {
+        dateStr: `${get('year')}-${get('month')}-${get('day')}`,
+        dow: dowMap[get('weekday')] ?? 1,
+        mins: Number(get('hour')) * 60 + Number(get('minute')),
+    };
+}
+function subwayDayType(dateStr, dow) {
+    const md = dateStr.slice(5);
+    // 연말연시(12/30~1/3)는 휴일 다이어로 운행
+    if (md >= '12-30' || md <= '01-03')
+        return 'holiday';
+    if (dow === 0 || JP_HOLIDAYS.has(dateStr))
+        return 'holiday';
+    if (dow === 6)
+        return 'saturday';
+    if (dow === 5)
+        return 'friday';
+    return 'weekday';
+}
+function fmtMins(m) {
+    const h = Math.floor(m / 60) % 24, mm = m % 60;
+    return `${String(h).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+function renderSubwayNext() {
+    const sel = document.getElementById('subwayStation');
+    const el = document.getElementById('subwayNext');
+    if (!sel || !el)
+        return;
+    const st = SUBWAY_TIMETABLE[Number(sel.value)] || SUBWAY_TIMETABLE[0];
+    const now = jstNow();
+    // 새벽 3시 전이면 전날 다이어의 심야 열차(24시 이후 표기)를 먼저 본다
+    let effDate = now.dateStr, effDow = now.dow;
+    if (now.mins < 180) {
+        const prev = new Date(now.dateStr + 'T12:00:00Z');
+        prev.setUTCDate(prev.getUTCDate() - 1);
+        effDate = prev.toISOString().slice(0, 10);
+        effDow = (now.dow + 6) % 7;
+    }
+    const dayType = subwayDayType(effDate, effDow);
+    const dayLabel = { weekday: '평일', friday: '금요일', saturday: '토요일', holiday: '일요일·공휴일' }[dayType];
+    el.innerHTML = st.dirs.map(dir => {
+        const times = decodeTimes(dir[dayType]);
+        const nowMins = now.mins < 180 ? now.mins + 1440 : now.mins;
+        const next = times.filter(t => t >= nowMins).slice(0, 3);
+        const body = next.length
+            ? next.map(t => `<b>${fmtMins(t)}</b> <span style="color:var(--muted)">(${t - nowMins}분 후)</span>`).join(' · ')
+            : '오늘 운행이 끝났어요. 첫차 ' + fmtMins(times[0]);
+        return `<div style="padding:6px 0"><b>${escapeHtml(st.line)} ${escapeHtml(dir.label)}</b><br>${body}</div>`;
+    }).join('') + `<div style="color:var(--muted);font-size:12px">${dayLabel} 시간표 · 현재 ${fmtMins(now.mins)} (일본 시간)</div>`;
+}
+function initSubwayNext() {
+    const sel = document.getElementById('subwayStation');
+    if (!sel)
+        return;
+    sel.innerHTML = SUBWAY_TIMETABLE.map((s, i) => `<option value="${i}">${escapeHtml(s.name)}역 (${escapeHtml(s.line)})</option>`).join('');
+    sel.value = String(Math.max(0, SUBWAY_TIMETABLE.findIndex(s => s.name === '하카타')));
+    sel.addEventListener('change', renderSubwayNext);
+    renderSubwayNext();
+    setInterval(renderSubwayNext, 30000);
 }
 // ---- 공유 링크 (숙소·찜 합치기) ----
 function shareLink(params) {
@@ -1422,6 +1533,8 @@ function init() {
     // 평점 Worker가 현재 source blocked로 null만 반환하므로 불필요한 수십 건의 순차 요청 생략
     // loadLiveRatings();
     loadTrainStatus();
+    document.getElementById('statusRefresh')?.addEventListener('click', loadTrainStatus);
+    initSubwayNext();
     loadLiveEvents();
     loadHotels();
     // 공유 링크로 들어온 숙소·찜 합치기
