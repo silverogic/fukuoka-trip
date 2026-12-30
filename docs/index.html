@@ -6,7 +6,6 @@
 <title>후쿠오카 여행 정보 — 장소 고르고 일정 짜기</title>
 <meta name="description" content="후쿠오카 관광지·맛집·카페·근교 정보를 골라 나만의 일정을 조합하는 공용 여행 플래너">
 <link rel="manifest" href="./manifest.json">
-<meta name="theme-color" content="#0b1220">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
@@ -94,7 +93,6 @@
   :root{--accent2:#38bdf8}
   header{background:linear-gradient(135deg,#0068b7,#0b2a4a 70%)!important}
   h1{color:#fff}
-  .chip.active{background:linear-gradient(135deg,#0068b7,#38bdf8)!important;color:#fff!important;border-color:transparent!important}
   .add{background:linear-gradient(135deg,#0068b7,#0284c7)!important}
   .add:hover{background:linear-gradient(135deg,#38bdf8,#0ea5e9)!important}
   .tag{border-color:rgba(56,189,248,.5)}
@@ -105,7 +103,7 @@
 
   @media(max-width:640px){
     .grid{grid-template-columns:1fr!important}
-    #map,#foodMap,#convMap,#souvenirMap{height:260px!important}
+    #map,#foodMap,#souvenirMap{height:260px!important}
     header{padding:16px!important}
     h1{font-size:22px!important}
     section,.info{padding-left:14px!important;padding-right:14px!important}
@@ -224,10 +222,8 @@
 <nav id="mainNav" style="position:sticky;top:64px;z-index:9;background:rgba(11,18,32,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 18px;display:flex;gap:8px;justify-content:center">
   <button class="chip on" data-tab="places" style="font-size:15px;padding:10px 22px">장소 · 일정</button>
   <button class="chip" data-tab="transport" style="font-size:15px;padding:10px 22px">교통 · 실시간</button>
-  <button class="chip" data-tab="food" style="font-size:15px;padding:10px 22px">맛집</button>
+  <button class="chip" data-tab="food" style="font-size:15px;padding:10px 22px">맛집·카페</button>
   <button class="chip" data-tab="hotel" style="font-size:15px;padding:10px 22px">호텔·숙소</button>
-  <button class="chip" data-tab="conv" style="font-size:15px;padding:10px 22px">편의점</button>
-  
   <button class="chip" data-tab="souvenir" style="font-size:15px;padding:10px 22px">기념품</button>
   <button class="chip" data-tab="budget" style="font-size:15px;padding:10px 22px">예산</button>
   <button class="chip" data-tab="etc" style="font-size:15px;padding:10px 22px">기타</button>
@@ -323,10 +319,10 @@
 
 <div id="tab-food" hidden>
 <section class="info" style="padding-top:18px">
-  <h2 style="font-size:18px">후쿠오카 맛집</h2>
+  <h2 style="font-size:18px">후쿠오카 맛집·카페</h2>
   <button class="chip map-toggle-btn" id="foodMapToggle" aria-expanded="false">지도 보기</button>
   <div class="map-wrap" id="foodMapWrap"><div id="foodMap" style="height:340px;border-radius:14px;border:1px solid var(--line);margin-bottom:14px;z-index:0"></div></div>
-  <input id="foodSearch" type="search" placeholder="식당 이름·지역·메뉴 검색 (예: 야키니쿠, 텐진)" aria-label="식당 검색" style="width:100%;padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:#0d1626;color:var(--text);margin-bottom:10px">
+  <input id="foodSearch" type="search" placeholder="맛집·카페 이름·지역·메뉴 검색 (예: 야키니쿠, 카페, 텐진)" aria-label="맛집·카페 검색" style="width:100%;padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:#0d1626;color:var(--text);margin-bottom:10px">
   <div class="filters" id="foodFilters"></div>
   <div class="row" style="align-items:flex-start;margin-bottom:14px">
     <details id="foodFilterDetails" style="flex:1">
@@ -373,29 +369,7 @@
   </div>
 </section>
 </div>
-<div id="tab-conv" hidden>
-<section class="info" style="padding-top:18px">
-  <h2 style="font-size:18px">편의점 찾기</h2>
-  <div class="info-card" style="margin-bottom:14px">
-    <div class="row" style="flex-wrap:wrap">
-      <select id="convArea" aria-label="지역 선택" style="flex:1;min-width:160px">
-        <option value="33.590,130.420">하카타역 주변</option>
-        <option value="33.590,130.399">텐진 주변</option>
-        <option value="33.594,130.406">나카스 주변</option>
-        <option value="33.521,130.535">다자이후 주변</option>
-        <option value="33.957,130.946">시모노세키 가라토 주변</option>
-        <option value="32.803,130.708">구마모토 중심</option>
-      </select>
-      
-    </div>
-    <div id="convStatus" style="margin-top:10px;color:var(--muted);font-size:13px">지역을 고르고 검색하면 반경 1.5km 안의 편의점을 보여줘요.</div>
-  </div>
-  <div id="convMap" style="height:340px;border-radius:14px;border:1px solid var(--line);margin-bottom:14px;z-index:0"></div>
-  <div class="grid" id="convList"></div>
-</section>
-</div>
-
-<div id="tab-souvenir" class="tab-panel" hidden>
+<div id="tab-souvenir" hidden>
 <section class="info">
   <h2>기념품·선물</h2>
   <p style="color:var(--muted)">후쿠오카에서 사갈 만한 대표 상품이에요. 북마크하면 쇼핑 리스트에 모여요.</p>
@@ -431,7 +405,7 @@
 </div>
 <div id="tab-etc" hidden>
 <section class="info" style="padding-top:18px">
-  <div class="info-grid" id="realtime">
+  <div class="info-grid">
     <div class="info-card"><h3>실시간 날씨</h3><div id="weather">불러오는 중…</div></div>
     <div class="info-card"><h3>실시간 환율 · 계산기</h3><div id="fx">불러오는 중…</div>
       <div class="row" style="margin-top:10px"><input id="jpyInput" type="number" inputmode="numeric" placeholder="엔 입력 (예: 10000)" style="flex:1;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0d1626;color:var(--text)"></div>
@@ -456,8 +430,8 @@
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
 <!-- 버전 올릴 때 main.js와 data.js 쿼리를 같이 올릴 것 -->
-<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-109"}}</script>
-<script type="module" src="./main.js?v=20261230-109"></script>
+<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-111"}}</script>
+<script type="module" src="./main.js?v=20261230-111"></script>
 <div id="toast" role="status"></div>
 <div id="foodModal"><div class="sheet" id="foodModalSheet"></div></div>
 <div id="authModal" role="dialog" aria-modal="true" aria-label="로그인"><div class="sheet" id="authModalSheet"></div></div>

@@ -5,7 +5,7 @@ import {
   SOUVENIRS, SOUVENIR_IMAGES, SOUVENIR_SPOTS,
   SUBWAY_TIMETABLE, JP_HOLIDAYS, HOTELS, HOTEL_AREAS, HOTEL_TYPES,
 } from './data.js';
-import type { Place, Spot, Restaurant, RouteInfo, Hotel } from './data.js';
+import type { Spot, Restaurant, RouteInfo, Hotel } from './data.js';
 
 declare const L: any;
 
@@ -154,7 +154,7 @@ function renderCatalog(){
     .map(p => `
     <article class="card" data-place-card="${p.id}">
       <div class="place-img" style="position:relative;height:140px;border-radius:14px 14px 0 0;overflow:hidden;background:linear-gradient(135deg,#0068b7,#38bdf8);display:flex;align-items:center;justify-content:center;font-size:36px" aria-hidden="true">📍${PLACE_IMAGES[p.id] ? `<img src="${PLACE_IMAGES[p.id]}" alt="${escapeHtml(p.name)} 실제 사진" loading="lazy" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:140px;object-fit:cover;display:block">` : ''}</div>
-      <div class="row"><h3 style="flex:1">${p.name}</h3><button class="icon-btn" data-fav-place="${p.id}" aria-label="북마크하기" style="font-size:20px;color:${typeof favPlaces !== 'undefined' && favPlaces.includes(p.id) ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(typeof favPlaces !== 'undefined' && favPlaces.includes(p.id))}</button></div>
+      <div class="row"><h3 style="flex:1">${p.name}</h3><button class="icon-btn" data-fav-place="${p.id}" aria-label="북마크하기" style="font-size:20px;color:${favPlaces.includes(p.id) ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(favPlaces.includes(p.id))}</button></div>
       <div class="meta">
         <span class="tag">${p.cat}</span><span class="tag">${p.area}</span>
         <span class="tag">약 ${fmtTime(p.mins)}</span>
@@ -329,7 +329,7 @@ function renderMarkers(){
   markers.forEach(m => m.remove());
   markerById = {};
   markers = visiblePlaces().filter(p => p.lat).map(p => {
-    const isFavP = typeof favPlaces !== 'undefined' && favPlaces.includes(p.id);
+    const isFavP = favPlaces.includes(p.id);
     const favIcon = isFavP ? bookmarkPinIcon() : undefined;
     const m = L.marker([p.lat, p.lng], favIcon ? { icon: favIcon } : {}).addTo(map)
       .bindPopup(`<b>${p.name}</b><br>${p.area} · 약 ${fmtTime(p.mins)}<br><button onclick="addFromMap('${p.id}')" style="margin-top:6px;padding:6px 10px;border:0;border-radius:6px;background:#6366f1;color:#fff;cursor:pointer">1일차에 추가</button>`);
@@ -492,17 +492,16 @@ function initMapToggles(): void {
 // ---- 네비게이션 탭 ----
 function initTabs(): void {
   const buttons = document.querySelectorAll<HTMLElement>('[data-tab]');
-  const validTabs = ['places', 'transport', 'food', 'hotel', 'conv', 'souvenir', 'budget', 'etc'];
+  const validTabs = ['places', 'transport', 'food', 'hotel', 'souvenir', 'budget', 'etc'];
   function show(tab: string): void {
-    if (!validTabs.includes(tab)) tab = 'places'; // 제거된 행사 탭 등 저장값 폴백
+    if (!validTabs.includes(tab)) tab = 'places'; // 제거된 행사·편의점 탭 등 저장값 폴백
     document.getElementById('tab-places')!.hidden = tab !== 'places';
     document.getElementById('tab-transport')!.hidden = tab !== 'transport';
-    document.getElementById('tab-conv')!.hidden = tab !== 'conv';
-    const ht = document.getElementById('tab-hotel'); if (ht) ht.hidden = tab !== 'hotel';
+    document.getElementById('tab-hotel')!.hidden = tab !== 'hotel';
     document.getElementById('tab-food')!.hidden = tab !== 'food';
     document.getElementById('tab-etc')!.hidden = tab !== 'etc';
-    const sv = document.getElementById('tab-souvenir'); if (sv) sv.hidden = tab !== 'souvenir';
-    const bg = document.getElementById('tab-budget'); if (bg) bg.hidden = tab !== 'budget';
+    document.getElementById('tab-souvenir')!.hidden = tab !== 'souvenir';
+    document.getElementById('tab-budget')!.hidden = tab !== 'budget';
     if (tab === 'souvenir') setTimeout(() => { if (mapWrapVisible('souvenirMapWrap')) { initSouvenirMap(); souvenirMap?.invalidateSize(); } }, 60);
     buttons.forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     const activeBtn = [...buttons].find(b => b.dataset.tab === tab);
@@ -510,7 +509,6 @@ function initTabs(): void {
     cacheSet('tab', tab, 30 * 24 * 60 * 60 * 1000);
     if (tab === 'places') setTimeout(() => { if (mapWrapVisible('placesMapWrap')) { initMap(); map?.invalidateSize(); } }, 50);
     if (tab === 'food') setTimeout(() => { if (mapWrapVisible('foodMapWrap')) { initFoodMap(); foodMap?.invalidateSize(); } }, 50);
-    if (tab === 'conv') setTimeout(() => { initConvMap(); convMap?.invalidateSize(); }, 50);
     if (tab === 'hotel') setTimeout(() => { if (mapWrapVisible('hotelMapWrap')) { initHotelMap(); hotelMap?.invalidateSize(); renderHotelMarkers(); } }, 50);
     if (tab === 'transport') setTimeout(() => {
       const wrap = document.getElementById('transportMapWrap');
@@ -520,87 +518,6 @@ function initTabs(): void {
   }
   buttons.forEach(b => b.addEventListener('click', () => show(b.dataset.tab!)));
   show(cacheGet<string>('tab') || 'places');
-}
-
-// ---- 편의점 레이어 (OpenStreetMap Overpass) ----
-let convMarkers: any[] = [];
-async function loadConvenience(): Promise<void> {
-  if (!map) return;
-  convMarkers.forEach(m => m.remove());
-  convMarkers = [];
-  const center = map.getCenter();
-  const query = `[out:json][timeout:15];node["shop"="convenience"](around:3000,${center.lat},${center.lng});out body 200;`;
-  try {
-    const r = await fetch('https://overpass-api.de/api/interpreter', {
-      method: 'POST',
-      body: 'data=' + encodeURIComponent(query),
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    });
-    const d = await r.json();
-    convMarkers = (d.elements || []).map((el: any) => {
-      const b = convBrand(el.tags?.name || '', el.tags?.brand || '');
-      const icon = convLogoIcon(b.label);
-      return L.marker([el.lat, el.lon], { icon }).addTo(map)
-        .bindPopup(`<b>${b.label}</b> ${escapeHtml(el.tags?.name || '')}${el.tags?.['opening_hours'] ? '<br>' + escapeHtml(el.tags['opening_hours']) : ''}`);
-    });
-    toast(`편의점 ${convMarkers.length}곳을 표시했어요.`);
-  } catch {
-    toast('편의점 정보를 불러오지 못했어요.');
-  }
-}
-document.getElementById('convToggle')?.addEventListener('change', (e: Event) => {
-  const on = (e.target as HTMLInputElement).checked;
-  cacheSet('conv', on, 30 * 24 * 60 * 60 * 1000);
-  if (on) loadConvenience();
-  else { convMarkers.forEach(m => m.remove()); convMarkers = []; }
-});
-
-// ---- 편의점 탭 ----
-async function searchConvenienceTab(): Promise<void> {
-  const sel = document.getElementById('convArea') as HTMLSelectElement;
-  const status = document.getElementById('convStatus')!;
-  const list = document.getElementById('convList')!;
-  const [lat, lng] = sel.value.split(',').map(Number);
-  cacheSet('convArea', sel.value, 30 * 24 * 60 * 60 * 1000);
-  status.textContent = '검색 중…';
-  const query = `[out:json][timeout:20];node["shop"="convenience"](around:1500,${lat},${lng});out body 100;`;
-  try {
-    const r = await fetch('https://overpass-api.de/api/interpreter', {
-      method: 'POST',
-      body: 'data=' + encodeURIComponent(query),
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    });
-    const d = await r.json();
-    const items = (d.elements || []).map((el: any) => ({
-      name: el.tags?.name || '편의점',
-      brand: el.tags?.brand || '',
-      hours: el.tags?.['opening_hours'] || '',
-      lat: el.lat, lng: el.lon,
-      dist: haversineKm({ name: '', lat, lng, query: '' }, { name: '', lat: el.lat, lng: el.lon, query: '' }),
-    })).sort((a: any, b: any) => a.dist - b.dist);
-    status.textContent = `${items.length}곳을 찾았어요. 가까운 순으로 정렬했어요.`;
-    drawConvMarkers(items, lat, lng);
-    list.innerHTML = items.map((it: any) => { const b = convBrand(it.name, it.brand); return `
-      <article class="card">
-        <div class="row"><span style="background:${b.bg};color:${b.fg};border-radius:8px;padding:5px 10px;font-size:12px;font-weight:800">${b.label}</span><h3 style="flex:1">${escapeHtml(it.name)}</h3></div>
-        <div class="meta"><span class="tag">약 ${it.dist < 1 ? Math.round(it.dist * 1000) + 'm' : it.dist.toFixed(1) + 'km'}</span>${it.hours ? `<span class="tag">${escapeHtml(it.hours)}</span>` : ''}</div>
-        <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${it.lat},${it.lng}">지도에서 보기 ↗</a>
-      </article>`; }).join('') || '<div class="empty">주변에서 편의점을 찾지 못했어요.</div>';
-  } catch {
-    status.textContent = '편의점 정보를 불러오지 못했어요. 잠시 후 다시 시도해주세요.';
-  }
-}
-document.getElementById('convSearchBtn')?.addEventListener('click', searchConvenienceTab);
-
-// ---- 편의점 브랜드 배지 ----
-function convBrand(name: string, brand: string): { label: string; bg: string; fg: string } {
-  const text = (name + ' ' + brand).toLowerCase();
-  if (text.includes('ローソン') || text.includes('lawson')) return { label: '로손', bg: '#005bac', fg: '#fff' };
-  if (text.includes('セブン') || text.includes('7-eleven') || text.includes('seven')) return { label: '세븐일레븐', bg: '#f26522', fg: '#fff' };
-  if (text.includes('ファミリーマート') || text.includes('family')) return { label: '패밀리마트', bg: '#00a040', fg: '#fff' };
-  if (text.includes('ミニストップ') || text.includes('ministop')) return { label: '미니스톱', bg: '#ffcf00', fg: '#333' };
-  if (text.includes('デイリーヤマザキ') || text.includes('yamazaki')) return { label: '야마자키', bg: '#d40000', fg: '#fff' };
-  return { label: '편의점', bg: '#34d399', fg: '#06281c' };
 }
 
 // ---- 일정 동선 지도 표시 ----
@@ -839,7 +756,7 @@ function renderFood(): void {
       <article class="card" data-food-card="${r.name}" style="padding:0;overflow:hidden">
         <img src="${r.image || GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}" alt="${r.name}" loading="lazy" onerror="this.onerror=null;this.src='${GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}'" style="width:100%;height:150px;object-fit:cover;display:block">
         <div style="padding:14px;display:flex;flex-direction:column;gap:7px">
-        <div class="row"><h3 style="flex:1">${r.name}</h3><button class="icon-btn fav-btn" data-fav="${r.name}" aria-label="북마크하기" style="font-size:20px;color:${favRestaurants.includes(r.name) ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(favRestaurants.includes(r.name))}</button></div>
+        <div class="row"><h3 style="flex:1">${r.name}</h3><button class="icon-btn" data-fav="${r.name}" aria-label="북마크하기" style="font-size:20px;color:${favRestaurants.includes(r.name) ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(favRestaurants.includes(r.name))}</button></div>
         <div class="meta"><span class="tag">${r.genre}</span><span class="tag">${r.area}</span><span class="tag">${r.price}</span><span class="tag">${r.hours}</span>${r.coords ? lodgingDist(r.coords[0], r.coords[1]) : ''}</div>
         <div data-our-review="${escapeHtml(r.name)}" style="font-size:13px;color:var(--muted)">${ourReviewHtml(r.name)}</div>
         <p class="desc">${r.desc}</p>
@@ -1158,8 +1075,8 @@ function toggleFav(name: string): void {
 }
 
 // ---- 호텔 목록 (OpenStreetMap Overpass, 실제 위치 기반) ----
-async function loadHotels(targetId = 'hotelList'): Promise<void> {
-  const el = document.getElementById(targetId);
+async function loadHotels(): Promise<void> {
+  const el = document.getElementById('hotelNearby');
   if (!el) return;
   el.innerHTML = '<div style="color:var(--muted);font-size:13px">주변 호텔 불러오는 중…</div>';
   const center = lodging || { lat: 33.590, lng: 130.420 };
@@ -1196,7 +1113,7 @@ async function loadHotels(targetId = 'hotelList'): Promise<void> {
       const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-set-nearby]');
       if (!btn) return;
       setLodging({ name: btn.dataset.setNearby!, lat: Number(btn.dataset.lat), lng: Number(btn.dataset.lng) });
-      loadHotels(targetId);
+      loadHotels();
     };
   } catch {
     el.innerHTML = '<div style="color:var(--muted);font-size:13px">호텔 목록을 불러오지 못했어요. 잠시 후 다시 시도하거나 위 대표 호텔에서 골라주세요.</div>';
@@ -1233,44 +1150,6 @@ document.getElementById('foodList')?.addEventListener('mouseout', (e: Event) => 
   if (card) highlightMarker(foodMarkerByName[card.dataset.foodCard!], false);
 });
 
-// ---- 편의점 지도 ----
-let convMap: any = null;
-let convMapMarkers: any[] = [];
-function initConvMap(): void {
-  if (convMap) return;
-  convMap = createMap('convMap', [33.590, 130.420], 14);
-  if (!convMap) return;
-}
-function drawConvMarkers(items: any[], centerLat: number, centerLng: number): void {
-  initConvMap();
-  if (!convMap) return;
-  convMapMarkers.forEach(m => m.remove());
-  convMapMarkers = items.map((it: any) => {
-    const b = convBrand(it.name, it.brand);
-    const icon = convLogoIcon(b.label);
-    return L.marker([it.lat, it.lng], { icon }).addTo(convMap)
-      .bindPopup(`<b>${b.label}</b> ${escapeHtml(it.name)}${it.hours ? '<br>' + escapeHtml(it.hours) : ''}`);
-  });
-  convMap.setView([centerLat, centerLng], 14);
-  setTimeout(() => convMap.invalidateSize(), 50);
-}
-
-// ---- 편의점 로고 아이콘 ----
-function convLogoIcon(label: string): any {
-  const domains: Record<string, string> = {
-    '세븐일레븐': 'sej.co.jp',
-    '로손': 'lawson.co.jp',
-    '패밀리마트': 'family.co.jp',
-    '미니스톱': 'ministop.co.jp',
-    '야마자키': 'yamazakipan.co.jp',
-  };
-  const domain = domains[label];
-  const html = domain
-    ? `<div style="background:#fff;border-radius:8px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4)"><img src="https://www.google.com/s2/favicons?domain=${domain}&sz=64" style="width:26px;height:26px" alt="${label}"></div>`
-    : '<div style="background:#34d399;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;color:#06281c;font-weight:800;font-size:11px;border:2px solid #fff">편</div>';
-  return L.divIcon({ className: '', html, iconSize: [32, 32], iconAnchor: [16, 16] });
-}
-
 // ---- 장소 북마크하기 ----
 
 function toggleFavPlace(id: string): void {
@@ -1284,8 +1163,6 @@ document.getElementById('catalog')?.addEventListener('click', (e: Event) => {
   const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-fav-place]');
   if (btn) toggleFavPlace(btn.dataset.favPlace!);
 });
-
-// ---- UX: 탭 상태 기억 + 맨 위로 ----
 
 // ---- 공항 기준점 마커 ----
 function airportIcon(): any {
@@ -1305,7 +1182,7 @@ function drawLodgingMarkers(): void {
   lodgingMarkers = [];
   if (!lodging || typeof L === 'undefined') return;
   const icon = L.divIcon({ className: '', html: '<div style="background:#f97316;color:#fff;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:17px;border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.5)">⌂</div>', iconSize: [36, 36], iconAnchor: [18, 18] });
-  [map, foodMap, convMap, hotelMap].forEach(m => {
+  [map, foodMap, hotelMap].forEach(m => {
     if (m) lodgingMarkers.push(L.marker([lodging!.lat, lodging!.lng], { icon, zIndexOffset: 950 }).addTo(m)
       .bindPopup(`<b>내 숙소</b><br>${escapeHtml(lodging!.name)}`));
   });
@@ -1408,7 +1285,7 @@ document.getElementById('hotelSearch')?.addEventListener('input', (e: Event) => 
   hotelSearchText = (e.target as HTMLInputElement).value;
   renderHotels(); renderHotelMarkers();
 });
-document.getElementById('hotelNearbyBtn')?.addEventListener('click', () => loadHotels('hotelNearby'));
+document.getElementById('hotelNearbyBtn')?.addEventListener('click', () => loadHotels());
 
 // ---- 기념품 탭 ----
 let favSouvenirs: string[] = cacheGet<string[]>('favSouvenirs') || [];
@@ -1417,7 +1294,7 @@ function renderSouvenirs(): void {
   if (!el) return;
   el.innerHTML = SOUVENIRS.map(s => `
     <article class="card" style="padding:0;overflow:hidden">
-      ${typeof SOUVENIR_IMAGES !== 'undefined' && SOUVENIR_IMAGES[s.name] ? `<img src="${SOUVENIR_IMAGES[s.name]}" alt="${s.name}" style="width:100%;height:150px;object-fit:cover" loading="lazy" onerror="this.remove()">` : ''}
+      ${SOUVENIR_IMAGES[s.name] ? `<img src="${SOUVENIR_IMAGES[s.name]}" alt="${s.name}" style="width:100%;height:150px;object-fit:cover" loading="lazy" onerror="this.remove()">` : ''}
       <div style="padding:16px">
       <div class="row"><h3 style="flex:1">${s.name}</h3><button class="icon-btn" data-fav-souvenir="${s.name}" aria-label="북마크하기" style="font-size:20px;color:${favSouvenirs.includes(s.name) ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(favSouvenirs.includes(s.name))}</button></div>
       <p>${s.desc}</p>
@@ -1620,9 +1497,6 @@ function initSouvenirMap(): void {
   addAirportMarker(souvenirMap);
   drawLodgingMarkers();
 }
-document.querySelector<HTMLElement>('[data-tab="souvenir"]')?.addEventListener('click', () => {
-  setTimeout(() => { if (mapWrapVisible('souvenirMapWrap')) { initSouvenirMap(); souvenirMap?.invalidateSize(); } }, 50);
-});
 document.getElementById('shareSouvenirBtn')?.addEventListener('click', () => {
   if (!favSouvenirs.length) { toast('북마크한 기념품이 없어요.'); return; }
   copyShare(shareLink({ favSouvenirs: encodeURIComponent(favSouvenirs.join('|')) }));
@@ -1871,26 +1745,12 @@ function init(): void {
   }
 
   // 저장된 토글·선택 복원
-  if (cacheGet<boolean>('conv')) {
-    const toggle = document.getElementById('convToggle') as HTMLInputElement | null;
-    if (toggle) { toggle.checked = true; setTimeout(loadConvenience, 800); }
-  }
-  const savedConvArea = cacheGet<string>('convArea');
-  if (savedConvArea) {
-    const sel = document.getElementById('convArea') as HTMLSelectElement | null;
-    if (sel) sel.value = savedConvArea;
-  }
   if (cacheGet<boolean>('routeLine')) {
     const t = document.getElementById('routeLineToggle') as HTMLInputElement | null;
     if (t) { t.checked = true; setTimeout(drawRouteLines, 800); }
   }
 
-  // 탭 상태 기억 + 맨 위로 버튼
-  document.querySelectorAll<HTMLElement>('#mainNav .chip').forEach(c => {
-    c.addEventListener('click', () => cacheSet('activeTab', c.dataset.tab || 'places', 90 * 24 * 60 * 60 * 1000));
-  });
-  const savedTab = cacheGet<string>('activeTab');
-  if (savedTab) document.querySelector<HTMLElement>(`[data-tab="${savedTab}"]`)?.click();
+  // 맨 위로 버튼
   const topBtn = document.createElement('button');
   topBtn.textContent = '↑ 맨 위';
   topBtn.style.cssText = 'position:fixed;right:18px;bottom:150px;z-index:60;padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(15,23,42,.92);color:var(--text);cursor:pointer;display:none';
