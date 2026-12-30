@@ -4,7 +4,7 @@ create table if not exists public.reviews (
   id uuid primary key default gen_random_uuid(),
   restaurant_id text not null,
   user_id uuid not null references auth.users (id) on delete cascade,
-  rating int not null check (rating between 1 and 5),
+  rating numeric(2,1) not null check (rating between 0.5 and 5 and rating * 2 = floor(rating * 2)),
   comment text not null default '' check (char_length(comment) <= 200),
   created_at timestamptz not null default now(),
   unique (restaurant_id, user_id)
@@ -32,6 +32,16 @@ drop policy if exists "users can delete own reviews" on public.reviews;
 create policy "users can delete own reviews"
   on public.reviews for delete
   using (auth.uid() = user_id);
+
+
+-- 기존 reviews 테이블을 0.5점 단위로 전환 (이미 테이블이 있으면 이 블록만 실행)
+alter table public.reviews alter column rating type numeric(2,1);
+alter table public.reviews drop constraint if exists reviews_rating_check;
+alter table public.reviews add constraint reviews_rating_check
+  check (rating between 0.5 and 5 and rating * 2 = floor(rating * 2));
+
+grant select on public.reviews to anon, authenticated;
+grant insert, update, delete on public.reviews to authenticated;
 
 -- fukuoka-trip 예산 계정 저장 테이블 (로그인 사용자 본인만)
 -- Supabase 대시보드 > SQL Editor에서 한 번 실행하세요.

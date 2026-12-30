@@ -537,7 +537,7 @@ function renderPhrases(): void {
 }
 
 let activeGenre = '전체';
-let activeFoodSort: 'default' | 'rating' | 'near' = 'default';
+let activeFoodSort: 'default' | 'rating' | 'reviews' | 'near' = 'default';
 let foodSortTouched = false;
 let foodQuery = '';
 let foodFavOnly = false;
@@ -600,11 +600,10 @@ function visibleRestaurants(): Restaurant[] {
   );
 }
 
-function ratingHtml(rest: Restaurant): string {
-  const r = rest.rating;
-  if (!r) return '<div style="font-size:13px;color:var(--muted)">★ 평점 정보 준비 중</div>';
-  const stars = '★'.repeat(Math.round(r[0])) + '☆'.repeat(5 - Math.round(r[0]));
-  return `<div style="font-size:13px"><span style="color:#fbbf24">${stars}</span> <b>${r[0].toFixed(1)}</b> <span style="color:var(--muted)">“${r[1]}”</span></div>`;
+// 5점 만점 별 표시 (0.5 단위 반개 별 포함, 평균값은 비율만큼 채움)
+function starsHtml(value: number, size = 15): string {
+  const pct = Math.max(0, Math.min(100, (value / 5) * 100));
+  return `<span role="img" aria-label="${value.toFixed(1)}점" style="position:relative;display:inline-block;font-size:${size}px;line-height:1;letter-spacing:2px;color:var(--muted)"><span>★★★★★</span><span style="position:absolute;left:0;top:0;overflow:hidden;width:${pct}%;color:#38bdf8;white-space:nowrap">★★★★★</span></span>`;
 }
 
 function renderFood(): void {
@@ -622,7 +621,7 @@ function renderFood(): void {
   const sortEl = document.getElementById('foodSort');
   const effectiveSort = foodSortTouched ? activeFoodSort : (lodging ? 'near' : 'default');
   if (sortEl) {
-    const sorts: [string, string][] = [['default', '기본순'], ['rating', '평점 높은순']];
+    const sorts: [string, string][] = [['default', '기본순'], ['rating', '우리 평점 높은순'], ['reviews', '리뷰 많은순']];
     if (lodging) sorts.push(['near', '숙소에서 가까운순']);
     sortEl.innerHTML = sorts.map(([v, label]) => `<button class="chip ${v === effectiveSort ? 'on' : ''}" data-sort="${v}">${label}</button>`).join('');
     sortEl.onclick = (e: Event) => {
@@ -669,7 +668,11 @@ function renderFood(): void {
     }
   };
   const sorted = visibleRestaurants().sort((a, b) => {
-    if (effectiveSort === 'rating') return (b.rating?.[0] ?? 0) - (a.rating?.[0] ?? 0);
+    if (effectiveSort === 'rating' || effectiveSort === 'reviews') {
+      const sa = reviewStats.get(a.name), sb = reviewStats.get(b.name);
+      if (effectiveSort === 'rating') return ((sb?.avg ?? 0) - (sa?.avg ?? 0)) || ((sb?.count ?? 0) - (sa?.count ?? 0));
+      return ((sb?.count ?? 0) - (sa?.count ?? 0)) || ((sb?.avg ?? 0) - (sa?.avg ?? 0));
+    }
     if (effectiveSort === 'near' && lodging) {
       const da = a.coords ? distKm(a.coords[0], a.coords[1]) : 999;
       const db = b.coords ? distKm(b.coords[0], b.coords[1]) : 999;
@@ -684,7 +687,6 @@ function renderFood(): void {
         <div style="padding:14px;display:flex;flex-direction:column;gap:7px">
         <div class="row"><h3 style="flex:1">${r.name}</h3><button class="icon-btn fav-btn" data-fav="${r.name}" aria-label="찜하기" style="font-size:20px;color:${favRestaurants.includes(r.name) ? '#f472b6' : 'var(--muted)'}">${favRestaurants.includes(r.name) ? '♥' : '♡'}</button></div>
         <div class="meta"><span class="tag">${r.genre}</span><span class="tag">${r.area}</span><span class="tag">${r.price}</span><span class="tag">${r.hours}</span>${r.coords ? lodgingDist(r.coords[0], r.coords[1]) : ''}</div>
-        ${ratingHtml(r)}
         <div data-our-review="${escapeHtml(r.name)}" style="font-size:13px;color:var(--muted)">${ourReviewHtml(r.name)}</div>
         <p class="desc">${r.desc}</p>
         ${r.wait ? `<div class="wait">⏱ ${r.wait}</div>` : ''}
@@ -1011,21 +1013,6 @@ document.getElementById('souvenirList')?.addEventListener('click', (e: Event) =>
   renderSouvenirs();
   renderPlanner();
 });
-
-// ---- 실시간 평점 (Cloudflare Worker) ----
-async function loadLiveRatings(): Promise<void> {
-  if (!RATINGS_WORKER) return;
-  for (const r of RESTAURANTS) {
-    try {
-      const res = await fetch(`${RATINGS_WORKER}?q=${encodeURIComponent(r.query)}`);
-      const d = await res.json();
-      if (d.rating) {
-        r.rating = [d.rating, d.reviews ? `구글 리뷰 ${d.reviews}개` : '구글 평점'];
-        renderFood();
-      }
-    } catch { /* 정적 값 유지 */ }
-  }
-}
 
 // ---- 운행 상태 (Worker: JR큐슈·지하철·니시테츠) ----
 interface OpStatus { state: 'normal' | 'alert' | 'unknown'; note?: string }
@@ -1542,8 +1529,6 @@ function init(): void {
 
   // 실시간 데이터 (실패해도 정적 값 유지)
   loadRealtime();
-  // 평점 Worker가 현재 source blocked로 null만 반환하므로 불필요한 수십 건의 순차 요청 생략
-  // loadLiveRatings();
   loadTrainStatus();
   document.getElementById('statusRefresh')?.addEventListener('click', loadTrainStatus);
   initSubwayNext();
@@ -1579,7 +1564,7 @@ function openFoodModal(r: Restaurant): void {
       </div>
       <img src="${r.image || GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}" alt="${r.name}" style="width:100%;height:200px;object-fit:cover;border-radius:12px;margin:10px 0" onerror="this.onerror=null;this.src='${GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}'">
       <div class="meta"><span class="tag">${r.genre}</span><span class="tag">${r.area}</span><span class="tag">${r.price}</span><span class="tag">${r.hours}</span>${r.coords ? lodgingDist(r.coords[0], r.coords[1]) : ''}</div>
-      ${ratingHtml(r)}
+      <div data-our-review="${escapeHtml(r.name)}" style="font-size:14px;color:var(--muted);margin-top:8px">${ourReviewHtml(r.name)}</div>
       <p class="desc">${r.desc}</p>
       ${r.wait ? `<div class="wait">⏱ ${r.wait}</div>` : ''}
       ${r.menu ? `<div style="font-size:14px;line-height:1.9;margin-top:8px">${r.menu.map(([m, p]: [string, string]) => `<div style="display:flex;justify-content:space-between"><span>${m}</span><b>${p}</b></div>`).join('')}</div>` : ''}
@@ -1612,11 +1597,10 @@ function openFoodModal(r: Restaurant): void {
 function ourReviewHtml(name: string): string {
   const st = reviewStats.get(name);
   if (st && st.count > 0) {
-    const stars = '★'.repeat(Math.round(st.avg)) + '☆'.repeat(5 - Math.round(st.avg));
-    return `<span style="color:#38bdf8">${stars}</span> <b style="color:var(--text)">${st.avg.toFixed(1)}</b> 우리 리뷰 ${st.count}개`;
+    return `${starsHtml(st.avg)} <b style="color:var(--text)">${st.avg.toFixed(1)}</b> <span>우리 리뷰 ${st.count}개</span>`;
   }
   if (reviewsReady === false) return '우리 리뷰 준비 중이에요';
-  return '우리 리뷰 아직 없어요 · 첫 리뷰를 남겨보세요';
+  return '아직 리뷰가 없어요 · 첫 리뷰를 남겨주세요';
 }
 
 function refreshOurReviewLines(): void {
@@ -1634,7 +1618,7 @@ async function loadReviewStats(): Promise<void> {
     reviewStats.clear();
     for (const row of data || []) {
       const cur = reviewStats.get(row.restaurant_id) || { avg: 0, count: 0 };
-      cur.avg = (cur.avg * cur.count + row.rating) / (cur.count + 1);
+      cur.avg = (cur.avg * cur.count + Number(row.rating)) / (cur.count + 1);
       cur.count += 1;
       reviewStats.set(row.restaurant_id, cur);
     }
@@ -1642,6 +1626,7 @@ async function loadReviewStats(): Promise<void> {
     reviewsReady = false; // 테이블 생성 전 등 — 사이트는 그대로 동작
   }
   refreshOurReviewLines();
+  if (activeFoodSort === 'rating' || activeFoodSort === 'reviews') renderFood();
 }
 
 function closeAuthModal(): void {
@@ -1855,7 +1840,7 @@ async function renderReviewSection(r: Restaurant): Promise<void> {
   const mine = sbUser ? rows.find(x => x.user_id === sbUser.id) : null;
   const listHtml = rows.length ? rows.map(x => `
     <div style="border-top:1px solid var(--line);padding:9px 0;font-size:14px">
-      <span style="color:#38bdf8">${'★'.repeat(x.rating)}${'☆'.repeat(5 - x.rating)}</span>
+      ${starsHtml(Number(x.rating))} <b>${Number(x.rating).toFixed(1)}</b>
       <span style="color:var(--muted);font-size:12px">${new Date(x.created_at).toLocaleDateString('ko-KR')}${sbUser && x.user_id === sbUser.id ? ' · 내 리뷰' : ''}</span>
       ${sbUser && x.user_id === sbUser.id ? `<button class="icon-btn" data-review-del="${x.id}" aria-label="내 리뷰 삭제" style="float:right">🗑</button>` : ''}
       <div style="margin-top:3px">${escapeHtml(x.comment || '')}</div>
@@ -1863,8 +1848,10 @@ async function renderReviewSection(r: Restaurant): Promise<void> {
     : '<div style="color:var(--muted);font-size:13px">아직 리뷰가 없어요. 첫 리뷰를 남겨보세요.</div>';
   const formHtml = sbUser ? `
     <div style="margin-top:12px">
-      <div class="row" role="radiogroup" aria-label="별점" id="reviewStars">
-        ${[1, 2, 3, 4, 5].map(n => `<button class="icon-btn" data-star="${n}" aria-label="${n}점" style="font-size:26px;color:${n <= (mine?.rating || 5) ? '#38bdf8' : 'var(--muted)'}">★</button>`).join('')}
+      <div class="row" role="radiogroup" aria-label="별점 (0.5점 단위)" id="reviewStars" style="align-items:center;gap:10px">
+        <span id="reviewStarPicker" style="display:inline-flex"></span>
+        <b id="reviewStarValue" style="font-size:16px"></b>
+        <span style="color:var(--muted);font-size:12px">별의 왼쪽을 누르면 0.5점 단위로 골라요</span>
       </div>
       <div class="row" style="margin-top:6px">
         <input id="reviewComment" type="text" maxlength="200" placeholder="한줄평 (예: 국물이 진하고 교자가 맛있어요)" aria-label="한줄평" value="${escapeHtml(mine?.comment || '')}" style="flex:1;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0d1626;color:var(--text)">
@@ -1886,14 +1873,23 @@ async function renderReviewSection(r: Restaurant): Promise<void> {
     };
   });
   if (sbUser) {
-    let picked = mine?.rating || 5;
-    const starBtns = box.querySelectorAll<HTMLElement>('[data-star]');
-    starBtns.forEach(btn => {
-      btn.onclick = () => {
-        picked = Number(btn.dataset.star);
-        starBtns.forEach(b => { b.style.color = Number(b.dataset.star) <= picked ? '#38bdf8' : 'var(--muted)'; });
-      };
-    });
+    let picked = Number(mine?.rating) || 5;
+    const picker = document.getElementById('reviewStarPicker')!;
+    const valueEl = document.getElementById('reviewStarValue')!;
+    const drawPicker = () => {
+      picker.innerHTML = [1, 2, 3, 4, 5].map(n => `
+        <span style="position:relative;display:inline-block;width:34px;height:40px;font-size:32px;line-height:40px;text-align:center">
+          <span style="color:${n <= Math.floor(picked) ? '#38bdf8' : 'var(--muted)'}">★</span>
+          ${picked === n - 0.5 ? '<span style="position:absolute;left:0;top:0;width:50%;overflow:hidden;color:#38bdf8">★</span>' : ''}
+          <button type="button" data-star="${n - 0.5}" aria-label="${(n - 0.5).toFixed(1)}점" style="position:absolute;left:0;top:0;width:50%;height:100%;background:transparent;border:0;padding:0;cursor:pointer"></button>
+          <button type="button" data-star="${n}" aria-label="${n.toFixed(1)}점" style="position:absolute;right:0;top:0;width:50%;height:100%;background:transparent;border:0;padding:0;cursor:pointer"></button>
+        </span>`).join('');
+      valueEl.textContent = picked.toFixed(1) + '점';
+      picker.querySelectorAll<HTMLElement>('[data-star]').forEach(btn => {
+        btn.onclick = () => { picked = Number(btn.dataset.star); drawPicker(); };
+      });
+    };
+    drawPicker();
     document.getElementById('reviewSubmit')!.onclick = async () => {
       const comment = (document.getElementById('reviewComment') as HTMLInputElement).value.trim();
       const msgEl = document.getElementById('reviewMsg');
@@ -1901,7 +1897,12 @@ async function renderReviewSection(r: Restaurant): Promise<void> {
         { restaurant_id: r.name, user_id: sbUser.id, rating: picked, comment },
         { onConflict: 'restaurant_id,user_id' }
       );
-      if (error) { if (msgEl) msgEl.textContent = '등록 실패: ' + error.message; return; }
+      if (error) {
+        if (msgEl) msgEl.textContent = /rating|check|integer|numeric/i.test(String(error.message || ''))
+          ? '0.5점 단위 저장을 준비 중이에요. 정수 별점으로 다시 시도해주세요.'
+          : '등록 실패: ' + error.message;
+        return;
+      }
       toast('리뷰를 등록했어요');
       await loadReviewStats();
       renderReviewSection(r);
