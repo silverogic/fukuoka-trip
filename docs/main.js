@@ -1040,7 +1040,7 @@ function initTransportMap() {
         const lines = stationLines[st.name];
         const bg = lines ? subwayLinesIn(lines)[0].color : '#38bdf8';
         const fg = lines ? '#fff' : '#04263b';
-        L.marker([st.lat, st.lng], { icon: L.divIcon({ className: '', html: `<div style="background:${bg};color:${fg};border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;border:2px solid #fff">역</div>`, iconSize: [22, 22] }) })
+        L.marker([st.lat, st.lng], { icon: L.divIcon({ className: '', html: `<div style="background:${bg};color:${fg};border-radius:5px;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)">역</div>`, iconSize: [22, 22], iconAnchor: [11, 11] }) })
             .addTo(state.transportMap).bindPopup(`<b>${st.name}</b>${lines ? '<br>' + lineBadges(lines) : ''}`);
     });
     drawTransportRoute();

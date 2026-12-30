@@ -98,10 +98,10 @@ export const MAX_DAYS = 7;
 export const WMO: Record<number, string> = {0:'맑음',1:'대체로 맑음',2:'부분적으로 흐림',3:'흐림',45:'안개',48:'안개',51:'이슬비',53:'이슬비',55:'이슬비',61:'약한 비',63:'비',65:'강한 비',71:'약한 눈',73:'눈',75:'강한 눈',80:'소나기',81:'소나기',82:'강한 소나기',95:'뇌우'};
 export interface Spot { name: string; lat: number; lng: number; query: string }
 export const STATIONS: Spot[] = [
-  { name: '후쿠오카공항', lat: 33.585, lng: 130.451, query: '福岡空港' },
-  { name: '하카타역', lat: 33.590, lng: 130.420, query: '博多駅' },
-  { name: '텐진역', lat: 33.590, lng: 130.399, query: '天神駅 福岡' },
-  { name: '나카스카와바타역', lat: 33.595, lng: 130.405, query: '中洲川端駅' },
+  { name: '후쿠오카공항', lat: 33.5973, lng: 130.4482, query: '福岡空港' },
+  { name: '하카타역', lat: 33.5902, lng: 130.4207, query: '博多駅' },
+  { name: '텐진역', lat: 33.5913, lng: 130.3990, query: '天神駅 福岡' },
+  { name: '나카스카와바타역', lat: 33.5947, lng: 130.4063, query: '中洲川端駅' },
   { name: '다자이후역', lat: 33.518, lng: 130.534, query: '太宰府駅' },
   { name: '니시테츠후쓰카이치역', lat: 33.497, lng: 130.515, query: '西鉄二日市駅' },
   { name: '요시즈카역', lat: 33.606, lng: 130.435, query: '吉塚駅' },
