@@ -1,4 +1,4 @@
-import { PLACES, PLACE_IMAGES, DAY_COLORS, RATINGS_WORKER, CATS, DAYS, WMO, STATIONS, ROUTES, CHECK_ITEMS, PHRASES, RESTAURANTS, FOOD_GENRES, GENRE_IMAGES, SOUVENIRS, SOUVENIR_IMAGES, SOUVENIR_SPOTS, SUBWAY_TIMETABLE, JP_HOLIDAYS, HOTELS, HOTEL_AREAS, HOTEL_TYPES, } from './data.js';
+import { PLACES, PLACE_IMAGES, DAY_COLORS, RATINGS_WORKER, CATS, DAYS, WMO, MAX_DAYS, STATIONS, ROUTES, CHECK_ITEMS, PHRASES, RESTAURANTS, FOOD_GENRES, GENRE_IMAGES, SOUVENIRS, SOUVENIR_IMAGES, SOUVENIR_SPOTS, SUBWAY_TIMETABLE, JP_HOLIDAYS, HOTELS, HOTEL_AREAS, HOTEL_TYPES, } from './data.js';
 let jpyRate = 0;
 let lodging = null;
 let favRestaurants = [];
@@ -83,10 +83,12 @@ function loadPlan() {
         const fromUrl = params.get('plan');
         if (fromUrl) {
             const ids = fromUrl.split('.').map(s => s ? s.split(',') : []);
-            plan = Array.from({ length: DAYS }, (_, i) => (ids[i] || []).filter((id) => PLACES.some(p => p.id === id)));
+            plan = ids.slice(0, MAX_DAYS).map(day => day.filter((id) => PLACES.some(p => p.id === id)));
+            if (!plan.length)
+                plan = Array.from({ length: DAYS }, () => []);
             const sharedSouvenir = params.get('daySouvenir');
             if (sharedSouvenir) {
-                daySouvenir = sharedSouvenir.split('|').slice(0, DAYS);
+                daySouvenir = sharedSouvenir.split('|').slice(0, MAX_DAYS);
                 const validSouvenir = daySouvenir.filter(n => n && SOUVENIRS.some(s => s.name === n));
                 if (validSouvenir.length)
                     favSouvenirs = [...new Set([...favSouvenirs, ...validSouvenir])];
@@ -94,8 +96,8 @@ function loadPlan() {
             return;
         }
         const saved = JSON.parse(localStorage.getItem('fukuoka-plan') || 'null');
-        if (Array.isArray(saved))
-            plan = Array.from({ length: DAYS }, (_, i) => (saved[i] || []).filter((id) => PLACES.some(p => p.id === id)));
+        if (Array.isArray(saved) && saved.length)
+            plan = saved.slice(0, MAX_DAYS).map((day) => (Array.isArray(day) ? day : []).filter((id) => PLACES.some(p => p.id === id)));
     }
     catch (e) { }
 }
@@ -150,7 +152,7 @@ function renderCatalog() {
       <p class="desc">${p.desc}</p>
       <div class="row">
         <select id="day-${p.id}" aria-label="날짜 선택">
-          ${Array.from({ length: DAYS }, (_, i) => `<option value="${i}">${i + 1}일차</option>`).join('')}
+          ${plan.map((_, i) => `<option value="${i}">${i + 1}일차</option>`).join('')}
         </select>
         <button class="add ${inPlan.has(p.id) ? 'added' : ''}" data-add="${p.id}">${inPlan.has(p.id) ? '담김 ✓' : '일정에 추가'}</button>
       </div>
@@ -170,7 +172,7 @@ function renderCatalog() {
 }
 function renderPlanner() {
     document.getElementById('planner').innerHTML = plan.map((ids, d) => `
-    <div class="day"><h4><span class="day-dot" style="background:${DAY_COLORS[d]}"></span>${d + 1}일차</h4>
+    <div class="day"><h4 style="display:flex;align-items:center;gap:6px"><span class="day-dot" style="background:${DAY_COLORS[d % DAY_COLORS.length]}"></span><span style="flex:1">${d + 1}일차</span>${plan.length > 1 ? `<button class="icon-btn" data-remove-day="${d}" aria-label="${d + 1}일차 제거" title="이 날 제거">🗑</button>` : ''}</h4>
       <div class="plan-item"><span style="color:var(--muted)">🎁 기념품</span>
         <select data-day-souvenir="${d}" style="flex:1;background:#0d1626;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px">
           <option value="">북마크한 기념품 선택</option>
@@ -182,8 +184,25 @@ function renderPlanner() {
           <button class="icon-btn" data-move="${d}:${i}:-1" aria-label="위로">↑</button>
           <button class="icon-btn" data-move="${d}:${i}:1" aria-label="아래로">↓</button>
           <button class="icon-btn" data-remove="${d}:${i}" aria-label="삭제">✕</button></div>`;
-    }).join('') : '<div class="empty">아직 비어 있어요. 왼쪽에서 장소를 골라 추가해보세요.</div>'}
-    </div>`).join('');
+    }).join('') : '<div class="empty">아직 비어 있어요. 장소 탭에서 골라 추가해보세요.</div>'}
+    </div>`).join('') + (plan.length < MAX_DAYS ? `<button class="chip" id="addDayBtn" type="button" style="width:100%;margin-top:12px;padding:12px">+ 하루 추가 (${plan.length - 1}박 ${plan.length}일 → ${plan.length}박 ${plan.length + 1}일)</button>` : `<div class="empty" style="margin-top:12px">최대 ${MAX_DAYS}일까지 만들 수 있어요.</div>`);
+    const addDayBtn = document.getElementById('addDayBtn');
+    if (addDayBtn)
+        addDayBtn.onclick = () => { plan.push([]); savePlan(); renderCatalog(); renderPlanner(); toast(`${plan.length}일차를 추가했어요.`); };
+    document.querySelectorAll('[data-remove-day]').forEach(b => b.onclick = () => {
+        const d = Number(b.dataset.removeDay);
+        if (plan.length <= 1)
+            return;
+        if (plan[d].length && !confirm(`${d + 1}일차 일정 ${plan[d].length}곳을 함께 지울까요?`))
+            return;
+        plan.splice(d, 1);
+        daySouvenir.splice(d, 1);
+        cacheSet('daySouvenir', daySouvenir, 90 * 24 * 60 * 60 * 1000);
+        savePlan();
+        renderCatalog();
+        renderPlanner();
+        toast(`${d + 1}일차를 제거했어요.`);
+    });
     document.querySelectorAll('[data-day-souvenir]').forEach(sel => sel.onchange = () => {
         daySouvenir[Number(sel.dataset.daySouvenir)] = sel.value;
         cacheSet('daySouvenir', daySouvenir, 90 * 24 * 60 * 60 * 1000);
@@ -219,7 +238,7 @@ function renderPlanner() {
         planBar.innerHTML = all.length
             ? `<span style="flex:1">내 일정 <b>총 ${all.length}곳</b> · 예상 ¥${totalCost.toLocaleString()}~</span><span>보기 ›</span>`
             : `<span style="flex:1">내 일정 <b>아직 비어 있어요</b></span><span>보기 ›</span>`;
-        planBar.onclick = () => document.getElementById('plannerAside')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        planBar.onclick = () => window.showTab?.('plan');
     }
     if (document.getElementById('routeLineToggle')?.checked)
         drawRouteLines();
@@ -228,7 +247,7 @@ document.getElementById('shareBtn').onclick = async () => {
     const u = new URL(`${location.origin}${location.pathname}`);
     u.searchParams.set('plan', plan.map(ids => ids.join(',')).join('.'));
     if (daySouvenir.some(Boolean))
-        u.searchParams.set('daySouvenir', Array.from({ length: DAYS }, (_, i) => daySouvenir[i] || '').join('|'));
+        u.searchParams.set('daySouvenir', Array.from({ length: plan.length }, (_, i) => daySouvenir[i] || '').join('|'));
     const url = u.toString();
     try {
         await navigator.clipboard.writeText(url);
@@ -551,11 +570,12 @@ function initMapToggles() {
 // ---- 네비게이션 탭 ----
 function initTabs() {
     const buttons = document.querySelectorAll('[data-tab]');
-    const validTabs = ['places', 'transport', 'food', 'hotel', 'souvenir', 'budget', 'etc'];
+    const validTabs = ['places', 'plan', 'transport', 'food', 'hotel', 'souvenir', 'budget', 'etc'];
     function show(tab) {
         if (!validTabs.includes(tab))
             tab = 'places'; // 제거된 행사·편의점 탭 등 저장값 폴백
         document.getElementById('tab-places').hidden = tab !== 'places';
+        document.getElementById('tab-plan').hidden = tab !== 'plan';
         document.getElementById('tab-transport').hidden = tab !== 'transport';
         document.getElementById('tab-hotel').hidden = tab !== 'hotel';
         document.getElementById('tab-food').hidden = tab !== 'food';
@@ -603,6 +623,7 @@ function initTabs() {
         window.scrollTo({ top: 0 });
     }
     buttons.forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
+    window.showTab = show;
     show(cacheGet('tab') || 'places');
 }
 // ---- 일정 동선 지도 표시 ----
@@ -616,9 +637,9 @@ function drawRouteLines() {
         const pts = ids.map(id => PLACES.find(p => p.id === id)).filter(Boolean).map(p => [p.lat, p.lng]);
         if (pts.length < 2)
             return;
-        routeLines.push(L.polyline(pts, { color: DAY_COLORS[d], weight: 4, opacity: 0.85, dashArray: '6 6' }).addTo(map));
+        routeLines.push(L.polyline(pts, { color: DAY_COLORS[d % DAY_COLORS.length], weight: 4, opacity: 0.85, dashArray: '6 6' }).addTo(map));
         pts.forEach((pt, i) => {
-            routeLines.push(L.marker(pt, { icon: L.divIcon({ className: '', html: `<div style="background:${DAY_COLORS[d]};color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;border:2px solid #fff">${i + 1}</div>`, iconSize: [24, 24] }) }).addTo(map));
+            routeLines.push(L.marker(pt, { icon: L.divIcon({ className: '', html: `<div style="background:${DAY_COLORS[d % DAY_COLORS.length]};color:#fff;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;border:2px solid #fff">${i + 1}</div>`, iconSize: [24, 24] }) }).addTo(map));
         });
     });
 }

@@ -84,13 +84,14 @@ export const PLACE_IMAGES: Record<string, string> = {
 };
 
 
-export const DAY_COLORS = ['#6366f1', '#38bdf8', '#34d399', '#fbbf24'];
+export const DAY_COLORS = ['#6366f1', '#38bdf8', '#34d399', '#fbbf24', '#f472b6', '#a78bfa', '#fb923c'];
 
 export const RATINGS_WORKER = 'https://fukuoka-ratings.silverogic.workers.dev';
 
 export const CATS = ['전체','관광','카페','쇼핑','근교','온천'];
 
-export const DAYS = 4;
+export const DAYS = 3; // 기본 폼 2박 3일
+export const MAX_DAYS = 7;
 
 export const WMO: Record<number, string> = {0:'맑음',1:'대체로 맑음',2:'부분적으로 흐림',3:'흐림',45:'안개',48:'안개',51:'이슬비',53:'이슬비',55:'이슬비',61:'약한 비',63:'비',65:'강한 비',71:'약한 눈',73:'눈',75:'강한 눈',80:'소나기',81:'소나기',82:'강한 소나기',95:'뇌우'};
 export interface Spot { name: string; lat: number; lng: number; query: string }
