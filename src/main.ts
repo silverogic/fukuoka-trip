@@ -1,5 +1,5 @@
 import {
-  PLACES, PLACE_IMAGES, FOOD_TIPS, DAY_COLORS, RATINGS_WORKER, CATS, DAYS, WMO,
+  PLACES, PLACE_IMAGES, DAY_COLORS, RATINGS_WORKER, CATS, DAYS, WMO,
   STATIONS, ROUTES, CHECK_ITEMS, PHRASES,
   RESTAURANTS, FOOD_GENRES, GENRE_IMAGES,
   SOUVENIRS, SOUVENIR_IMAGES, SOUVENIR_SPOTS,
@@ -16,7 +16,6 @@ let lodging: Lodging | null = null;
 let favRestaurants: string[] = [];
 let favPlaces: string[] = [];
 let souvenirMap: any = null;
-let dayFood: string[] = [];
 let daySouvenir: string[] = [];
 let foodMap: any = null;
 let foodMarkers: any[] = [];
@@ -105,12 +104,6 @@ function loadPlan(){
     if(fromUrl){
       const ids = fromUrl.split('.').map(s => s ? s.split(',') : []);
       plan = Array.from({length: DAYS}, (_,i) => (ids[i]||[]).filter((id: string) => PLACES.some(p=>p.id===id)));
-      const sharedFood = params.get('dayFood');
-      if (sharedFood) {
-        dayFood = sharedFood.split('|').slice(0, DAYS);
-        const validFood = dayFood.filter(n => n && RESTAURANTS.some(r => r.name === n));
-        if (validFood.length) favRestaurants = normalizeFavNames([...favRestaurants, ...validFood]);
-      }
       const sharedSouvenir = params.get('daySouvenir');
       if (sharedSouvenir) {
         daySouvenir = sharedSouvenir.split('|').slice(0, DAYS);
@@ -168,7 +161,6 @@ function renderCatalog(){
         <span class="tag">${p.cost ? '¥'+p.cost.toLocaleString()+'~' : '무료'}</span>${lodgingDist(p.lat, p.lng)}
       </div>
       <p class="desc">${p.desc}</p>
-      ${FOOD_TIPS[p.id] ? `<div class="wait">⏱ ${FOOD_TIPS[p.id].wait}${FOOD_TIPS[p.id].reserve ? ` <a class="map" target="_blank" rel="noreferrer" href="${FOOD_TIPS[p.id].reserve}">예약 정보 ↗</a>` : ''}</div>` : ''}
       <div class="row">
         <select id="day-${p.id}" aria-label="날짜 선택">
           ${Array.from({length:DAYS},(_,i)=>`<option value="${i}">${i+1}일차</option>`).join('')}
@@ -187,11 +179,6 @@ function renderCatalog(){
 function renderPlanner(){
   document.getElementById('planner')!.innerHTML = plan.map((ids, d) => `
     <div class="day"><h4><span class="day-dot" style="background:${DAY_COLORS[d]}"></span>${d+1}일차</h4>
-      <div class="plan-item"><span style="color:var(--muted)">🍽 식당</span>
-        <select data-day-food="${d}" style="flex:1;background:#0d1626;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px">
-          <option value="">북마크한 식당 선택</option>
-          ${favRestaurants.map(n => `<option value="${escapeHtml(n)}" ${dayFood[d] === n ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('')}
-        </select></div>
       <div class="plan-item"><span style="color:var(--muted)">🎁 기념품</span>
         <select data-day-souvenir="${d}" style="flex:1;background:#0d1626;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px">
           <option value="">북마크한 기념품 선택</option>
@@ -205,11 +192,6 @@ function renderPlanner(){
           <button class="icon-btn" data-remove="${d}:${i}" aria-label="삭제">✕</button></div>`;
       }).join('') : '<div class="empty">아직 비어 있어요. 왼쪽에서 장소를 골라 추가해보세요.</div>'}
     </div>`).join('');
-  document.querySelectorAll<HTMLSelectElement>('[data-day-food]').forEach(sel => sel.onchange = () => {
-    dayFood[Number(sel.dataset.dayFood)] = sel.value;
-    cacheSet('dayFood', dayFood, 90 * 24 * 60 * 60 * 1000);
-    toast('일정에 식당을 연결했어요.');
-  });
   document.querySelectorAll<HTMLSelectElement>('[data-day-souvenir]').forEach(sel => sel.onchange = () => {
     daySouvenir[Number(sel.dataset.daySouvenir)] = sel.value;
     cacheSet('daySouvenir', daySouvenir, 90 * 24 * 60 * 60 * 1000);
@@ -247,7 +229,6 @@ function renderPlanner(){
 document.getElementById('shareBtn')!.onclick = async () => {
   const u = new URL(`${location.origin}${location.pathname}`);
   u.searchParams.set('plan', plan.map(ids => ids.join(',')).join('.'));
-  if (dayFood.some(Boolean)) u.searchParams.set('dayFood', Array.from({ length: DAYS }, (_, i) => dayFood[i] || '').join('|'));
   if (daySouvenir.some(Boolean)) u.searchParams.set('daySouvenir', Array.from({ length: DAYS }, (_, i) => daySouvenir[i] || '').join('|'));
   const url = u.toString();
   try{ await navigator.clipboard.writeText(url); toast('공유 링크를 복사했어요.'); }
@@ -257,9 +238,7 @@ document.getElementById('printBtn')!.onclick = () => window.print();
 document.getElementById('clearBtn')!.onclick = () => {
   if(confirm('일정을 모두 지울까요?')){
     plan = Array.from({length:DAYS},()=>[]);
-    dayFood = [];
     daySouvenir = [];
-    cacheSet('dayFood', dayFood, 90 * 24 * 60 * 60 * 1000);
     cacheSet('daySouvenir', daySouvenir, 90 * 24 * 60 * 60 * 1000);
     savePlan(); renderCatalog(); renderPlanner();
   }
@@ -1864,9 +1843,8 @@ function init(): void {
   // 저장된 상태 복원
   lodging = cacheGet<Lodging>('lodging');
   favRestaurants = normalizeFavNames(cacheGet<string[]>('favRestaurants') || []);
-  favPlaces = cacheGet<string[]>('favPlaces') || [];
+  favPlaces = (cacheGet<string[]>('favPlaces') || []).filter(id => PLACES.some(p => p.id === id));
   favHotels = (cacheGet<string[]>('favHotels') || []).filter(id => HOTELS.some(h => h.id === id));
-  dayFood = cacheGet<string[]>('dayFood') || [];
   daySouvenir = cacheGet<string[]>('daySouvenir') || [];
   loadPlan();
 

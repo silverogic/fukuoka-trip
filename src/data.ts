@@ -25,15 +25,8 @@ export const PLACES: Place[] = ([
   ['fukuoka-tower','후쿠오카 타워 & 모모치 해변','관광','서쪽',120,800,'234m 타워 전망대와 인공 해변. 해 질 무렵이 가장 예뻐요.','福岡タワー',33.593,130.352],
   ['canal-city','캐널시티 하카타','쇼핑','하카타',120,0,'운하가 흐르는 복합몰. 분수 쇼와 라멘 스타디움이 있어요.','キャナルシティ博多',33.589,130.411],
   ['kushida','구시다 신사 & 하카타 마치야','관광','하카타',60,200,'하카타 기온 야마카사 축제의 중심 신사. 옛 거리 전시관과 붙어 있어요.','櫛田神社',33.593,130.41],
-  ['nakasu-yatai','나카스 야타이 거리','맛집','나카스',90,3000,'강변 포장마차 거리. 라멘·꼬치·교자를 밤공기와 함께 즐겨요.','中洲屋台',33.594,130.406],
-  ['ichiran','이치란 본점','맛집','나카스',60,1200,'돈코츠 라멘의 대표. 본점 건물 자체가 명소예요. 웨이팅 주의.','一蘭 本社総本店',33.594,130.404],
-  ['shinshin','신신 라멘','맛집','하카타',45,1000,'현지인이 꼽는 하카타 라멘. 하카타역 데이토스 지점이 편해요.','博多らーめん ShinShin',33.59,130.42],
-  ['motsunabe','모츠나베 오오야마','맛집','하카타',90,3500,'곱창 전골 모츠나베 전문점. 된장 맛이 대표 메뉴예요.','もつ鍋おおやま',33.59,130.421],
-  ['mizutaki','미즈타키 하나미도리','맛집','하카타',90,4000,'닭 육수 전골 미즈타키. 담백한 국물 코스로 즐겨요.','水炊き 華味鳥',33.592,130.418],
-  ['sushi','하카타 스시 (효탄스시 등)','맛집','텐진',60,3000,'신선한 규슈 생선 스시. 텐진 지하상가·솔라리아 주변에 선택지가 많아요.','ひょうたん寿司 天神',33.59,130.398],
   ['tenjin-underground','텐진 지하상가','쇼핑','텐진',90,0,'150개 이상 점포가 이어진 지하 거리. 비 오는 날 쇼핑 코스로 좋아요.','天神地下街',33.59,130.399],
   ['daimyo','다이묘 거리 카페·빈티지','카페','텐진',90,1500,'개성 있는 카페와 빈티지숍이 모인 골목. 텐진에서 걸어서 이동해요.','大名 福岡 カフェ',33.588,130.395],
-  ['yanagibashi','야나기바시 시장','맛집','하카타',60,2000,'하카타의 부엌이라 불리는 재래시장. 해산물 덮밥과 반찬 구경이 재미있어요.','柳橋連合市場',33.587,130.405],
   ['hakata-station','하카타역 & 아뮤플라자','쇼핑','하카타',90,0,'기념품·디저트·식당이 모인 역 빌딩. 옥상 정원 츠바메노모리도 있어요.','博多駅 アミュプラザ',33.59,130.42],
   ['marine-world','마린월드 우미노나카미치','관광','동쪽',240,2500,'규슈 최대급 수족관. 돌고래 쇼와 해변 공원을 함께 즐겨요.','マリンワールド海の中道',33.663,130.363],
   ['nanzoin','난조인 와불상','관광','근교',180,1000,'세계 최대급 청동 와불. 하카타역에서 JR로 약 25분, 산속 사찰 산책 코스예요.','南蔵院',33.632,130.568],
@@ -42,9 +35,7 @@ export const PLACES: Place[] = ([
   ['itoshima','이토시마 해안 드라이브','근교','서쪽',360,6000,'카페와 해변이 이어지는 반도. 렌터카나 버스+자전거 조합이 좋아요.','糸島',33.556,130.195],
   ['paypay-dome','페이페이돔 & 보스 이조','관광','서쪽',180,3000,'야구장 투어와 체험 시설. 후쿠오카 타워와 같은 권역이라 묶기 좋아요.','みずほPayPayドーム',33.595,130.362],
   ['kego-park','케고공원 & 텐진 산책','관광','텐진',45,0,'텐진 중심의 작은 공원. 쇼핑 사이 쉬어가기 좋아요.','警固公園',33.588,130.398],
-  ['ramen-stadium','캐널시티 라멘 스타디움','맛집','하카타',60,1200,'전국 라멘 가게가 모인 푸드코트. 여러 맛을 비교하기 좋아요.','ラーメンスタジアム',33.589,130.412],
   ['dessert','하카타 디저트 (아마오우 딸기)','카페','하카타',45,1500,'후쿠오카 특산 아마오우 딸기 디저트. 겨울~봄 시즌이 제철이에요.','あまおう スイーツ 博多',33.591,130.419],
-  ['karato','가라토 시장 (시모노세키)','맛집','시모노세키',120,3000,'복어와 해산물이 유명한 시장. 주말 스시 바자르가 인기예요.','唐戸市場',33.957,130.946],
   ['akama','아카마 신궁 (시모노세키)','관광','시모노세키',45,0,'붉은 용궁 같은 문이 인상적인 신사. 가라토 시장과 붙어 있어요.','赤間神宮',33.959,130.949],
   ['kanmon-tunnel','칸몬 해저터널 도보 횡단','관광','시모노세키',60,0,'바다 밑을 걸어서 규슈(모지)까지 건너는 터널. 중간에 현 경계 표시가 있어요.','関門トンネル人道',33.961,130.957],
   ['mojiko','모지코 레트로 (기타큐슈)','관광','시모노세키',150,2000,'레트로 항구 마을. 야키카레와 바나나 디저트, 전망대가 유명해요.','門司港レトロ',33.944,130.962],
@@ -54,7 +45,6 @@ export const PLACES: Place[] = ([
   ['aso','아소산 나카다케 화구','근교','구마모토',360,6000,'세계 최대급 칼데라와 활화산 화구. 가스 규제 시 접근이 제한돼요.','阿蘇中岳火口',32.884,131.104],
   ['kurokawa','구로카와 온천','근교','구마모토',480,15000,'노천탕 순례로 유명한 온천 마을. 입탕 수건 패스가 있어요.','黒川温泉',33.078,131.144],
   ['shimotori','시모토리·가미토리 상점가','쇼핑','구마모토',90,0,'구마모토 중심 아케이드 상점가. 맛집과 기념품이 모여 있어요.','下通商店街 熊本',32.803,130.708],
-  ['kumamoto-ramen','구마모토 라멘 (고쿠테이 등)','맛집','구마모토',45,1000,'마늘 기름이 특징인 구마모토 라멘. 말고기 사시미도 지역 명물이에요.','こむらさき 熊本',32.800,130.705],
   ['yanagawa-onsen','야나가와 온천','온천','근교',240,2000,'뱃놀이 마을 야나가와의 온천. 당일치기 가능.','柳川温泉',33.159,130.405],
   ['harazuru','하라즈루 온천','온천','근교',300,3000,'지쿠고강변 온천 마을. 미인탕으로 유명.','原鶴温泉',33.360,130.680],
   ['beppu','벳푸 온천','온천','근교',480,5000,'일본 최대 온천 도시. 지옥 순례와 모래찜질. 후쿠오카에서 특급 약 2시간.','別府温泉',33.280,131.500],
@@ -70,15 +60,8 @@ export const PLACE_IMAGES: Record<string, string> = {
   'fukuoka-tower': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Fukuoka_Tower_2010-01-18.jpg/960px-Fukuoka_Tower_2010-01-18.jpg',
   'canal-city': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Canal_City_HAKATA_%2C_%E3%82%AD%E3%83%A3%E3%83%8A%E3%83%AB%E3%82%B7%E3%83%86%E3%82%A3%E5%8D%9A%E5%A4%9A_-_panoramio.jpg/960px-Canal_City_HAKATA_%2C_%E3%82%AD%E3%83%A3%E3%83%8A%E3%83%AB%E3%82%B7%E3%83%86%E3%82%A3%E5%8D%9A%E5%A4%9A_-_panoramio.jpg',
   'kushida': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/Kushidajinjafukuoka01.jpg/960px-Kushidajinjafukuoka01.jpg',
-  'nakasu-yatai': 'https://tabihime.com/media/2026/07/nakasu-yatai-960x640.webp',
-  'ichiran': 'https://cdn.japan-travel-note.com/images/00280/01.jpg',
-  'shinshin': 'https://ramenblog.info/wp-content/uploads/2022/05/bb366cad8e9a7ea11832160f3daa4795-18.jpg',
-  'motsunabe': 'https://tblg.k-img.com/restaurant/images/Rvw/106473/320x320_square_106473582.jpg',
-  'mizutaki': 'https://ubusunasanami.com/wp-content/uploads/2025/05/%E6%B0%B4%E7%82%8A%E3%81%8D_01-1024x683.jpg',
-  'sushi': 'https://tenjinsite.jp/img_common/fukae/hyotan/01.jpg',
   'tenjin-underground': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/Tenjin-underground-mall.jpg/960px-Tenjin-underground-mall.jpg',
   'daimyo': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/07/Daimyoumachi01.jpg/960px-Daimyoumachi01.jpg',
-  'yanagibashi': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Yanagibashi_Rengo_Ichiba_by_LWY_in_Fukuoka.jpg/960px-Yanagibashi_Rengo_Ichiba_by_LWY_in_Fukuoka.jpg',
   'hakata-station': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/JR_Hakata_City_2011_Jan.jpg/960px-JR_Hakata_City_2011_Jan.jpg',
   'marine-world': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Marine_World_Uminonakamichi_2.JPG/960px-Marine_World_Uminonakamichi_2.JPG',
   'nanzoin': 'https://nanzoin.net/wp-content/themes/biz-ot-001/images/top/top.png',
@@ -87,9 +70,7 @@ export const PLACE_IMAGES: Record<string, string> = {
   'itoshima': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/Sakurai_Futamigaura.jpg/960px-Sakurai_Futamigaura.jpg',
   'paypay-dome': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/Mizuho_PayPay_dome_Fukuoka_2025.jpg/960px-Mizuho_PayPay_dome_Fukuoka_2025.jpg',
   'kego-park': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/Fukuoka_Kego_Park_2013.jpg/960px-Fukuoka_Kego_Park_2013.jpg',
-  'ramen-stadium': 'https://canalcity.co.jp/theme/canalcity/assets/img/ra-sta/top/shop/shop-item01.png',
   'dessert': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/76/Sembikiya_The_Amaou_%28Ama-oh%29_Strawberry_%284291003170%29.jpg/960px-Sembikiya_The_Amaou_%28Ama-oh%29_Strawberry_%284291003170%29.jpg',
-  'karato': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/48/%E5%94%90%E6%88%B8%E5%B8%82%E5%A0%B4202309.jpg/960px-%E5%94%90%E6%88%B8%E5%B8%82%E5%A0%B4202309.jpg',
   'akama': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Akama_jingu.JPG/960px-Akama_jingu.JPG',
   'mojiko': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/140721_Mojiko_Retro_Kitakyushu_Japan01s3.jpg/960px-140721_Mojiko_Retro_Kitakyushu_Japan01s3.jpg',
   'shimonoseki-ferry': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Hamayuu_in_Port_of_Shimonoseki.jpg/960px-Hamayuu_in_Port_of_Shimonoseki.jpg',
@@ -98,29 +79,16 @@ export const PLACE_IMAGES: Record<string, string> = {
   'aso': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/20140516%E9%98%BF%E8%98%87%E5%B1%B1%E5%BA%83%E5%9F%9F.jpg/960px-20140516%E9%98%BF%E8%98%87%E5%B1%B1%E5%BA%83%E5%9F%9F.jpg',
   'kurokawa': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/42/Kurokawa_Onsen_-%E6%B8%A9%E6%B3%89%E8%A1%97.jpg/960px-Kurokawa_Onsen_-%E6%B8%A9%E6%B3%89%E8%A1%97.jpg',
   'shimotori': 'https://upload.wikimedia.org/wikipedia/commons/3/39/Shimotori_shop_street_Shintengai_1.jpg',
-  'kumamoto-ramen': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Kumamoro-ramen.jpg/960px-Kumamoro-ramen.jpg',
   'yanagawa-onsen': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Yanagawa-kawakudari.jpg/960px-Yanagawa-kawakudari.jpg',
   'harazuru': 'https://upload.wikimedia.org/wikipedia/commons/4/4a/Harazuru_Onsen.JPG',
 };
 
-// ---- 맛집 웨이팅·예약 정보 ----
-export const FOOD_TIPS: Record<string, { wait: string; reserve?: string }> = {
-  ichiran: { wait: '주말 점심 웨이팅 30분~1시간. 오픈 직후나 밤 10시 이후가 한산해요.' },
-  shinshin: { wait: '점심 피크 웨이팅 15~30분. 하카타역 지점은 회전이 빨라요.' },
-  motsunabe: { wait: '저녁 시간대 예약 권장.', reserve: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('もつ鍋おおやま 予約') },
-  mizutaki: { wait: '코스 요리는 예약 권장.', reserve: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('華味鳥 予約') },
-  sushi: { wait: '오픈 전 줄이 생겨요. 11시 오픈 직후 방문 추천.' },
-  'nakasu-yatai': { wait: '금·토 밤이 가장 붐벼요. 현금 준비, 1인 1음료가 기본 매너예요.' },
-  'ramen-stadium': { wait: '점심 피크에도 비교적 빨리 앉을 수 있어요.' },
-  karato: { wait: '주말 스시 바자르는 오전 일찍 가야 종류가 많아요. 금~일 중심 운영.' },
-  'kumamoto-ramen': { wait: '점심 웨이팅 10~20분 수준.' },
-};
 
 export const DAY_COLORS = ['#6366f1', '#38bdf8', '#34d399', '#fbbf24'];
 
 export const RATINGS_WORKER = 'https://fukuoka-ratings.silverogic.workers.dev';
 
-export const CATS = ['전체','관광','맛집','카페','쇼핑','근교'];
+export const CATS = ['전체','관광','카페','쇼핑','근교','온천'];
 
 export const DAYS = 4;
 
