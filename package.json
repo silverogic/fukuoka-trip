@@ -4,7 +4,8 @@
   "version": "1.0.0",
   "description": "후쿠오카 트립 — 골라 담는 후쿠오카 여행",
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/stamp-version.mjs",
+    "check:version": "node scripts/stamp-version.mjs --check",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && node tests/regression.mjs"
   },

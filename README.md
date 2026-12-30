@@ -9,13 +9,22 @@
 
 ## 개발
 
-TypeScript로 작성되어 있습니다. 정적 데이터(장소·식당·기념품 등)는 `src/data.ts`, 로직은 `src/main.ts`에 있고 빌드 결과는 `docs/`에 생성됩니다. 배포 버전을 올릴 때는 `docs/index.html`의 `main.js`와 importmap `data.js` 쿼리를 같이 올려주세요.
+TypeScript로 작성되어 있습니다. 정적 데이터(장소·식당·기념품 등)는 `src/data.ts`, 전역 상태는 `src/state.ts`, 유틸은 `src/utils.ts`, 메인 로직은 `src/main.ts`에 있고 빌드 결과는 `docs/`에 생성됩니다.
+
+`npm run build`를 실행하면 `tsc` 컴파일 후 `scripts/stamp-version.mjs`가 콘텐츠 해시를 계산해 `docs/index.html`의 `importmap`/`main.js` 쿼리와 `docs/sw.js`의 `CACHE` 이름을 자동으로 갱신합니다.
 
 ```bash
 npm install
-npm run build      # src/main.ts -> docs/main.js
-npm run typecheck  # 타입 검사만
-npm test           # build + jsdom 회귀 테스트 (tests/regression.mjs)
+npm run build          # tsc 컴파일 + 캐시 버스팅 버전 자동 갱신
+npm run check:version  # 캐시 버전 최신 여부만 검증
+npm run typecheck      # 타입 검사만
+npm test               # build + jsdom 회귀 테스트 (tests/regression.mjs)
 ```
 
-GitHub Pages는 main 브랜치의 `/docs` 폴더를 배포하도록 설정하세요.
+## 자동화 (GitHub Actions)
+
+- **CI** (`.github/workflows/ci.yml`): `main` 푸시 및 PR 시 타입체크, 회귀 테스트, `docs/` 빌드 최신 여부를 자동 검증합니다.
+- **GitHub Pages** (`.github/workflows/pages.yml`): Settings → Pages → Source를 **GitHub Actions**로 전환하면 `main` 푸시 시 자동 빌드·배포됩니다. (기존 `/docs` 브랜치 배포 모드에서도 CI 오류 없이 안전하게 대기합니다.)
+- **Cloudflare Worker** (`.github/workflows/deploy-worker.yml`): `workers/ratings/**` 변경 시 자동 배포합니다. (`CLOUDFLARE_API_TOKEN`, 필요 시 `CLOUDFLARE_ACCOUNT_ID` 시크릿 필요)
+- **Supabase 스키마** (`.github/workflows/supabase-schema.yml`): `supabase/schema.sql` 변경 시 자동 적용합니다. (`SUPABASE_DB_URL` 시크릿 필요)
+

@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build & regression tests
+        run: npm test
+
+      - name: Verify docs/ build artifacts are up to date
+        run: |
+          if ! git diff --quiet docs/; then
+            echo "::error::docs/ 빌드 산출물 또는 캐시 버전이 최신이 아닙니다. 로컬에서 'npm run build' 후 변경사항을 커밋해 주세요."
+            git diff --stat docs/
+            exit 1
+          fi
