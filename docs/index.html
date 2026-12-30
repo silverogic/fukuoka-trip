@@ -279,7 +279,9 @@
   <div id="routeResult" style="margin-top:12px"></div>
   </div>
   <button class="chip map-toggle-btn" id="mapToggle" aria-expanded="false" style="margin-top:12px">지도 보기</button>
-  <div class="map-wrap" id="transportMapWrap"><div id="transportMap" style="height:340px;border-radius:14px;border:1px solid var(--line);margin-top:12px;z-index:0"></div></div>
+  <button class="chip" id="trainMapBtn" style="margin-top:12px">🚇 운행 중 열차 보기</button>
+  <div class="map-wrap" id="transportMapWrap"><div id="transportMap" style="height:340px;border-radius:14px;border:1px solid var(--line);margin-top:12px;z-index:0"></div>
+  <div id="trainEstimateNote" style="color:var(--muted);font-size:12px;margin-top:6px">🚇 열차 위치는 시간표 기준 추정이에요 (실시간 위치 아님). 지하철 공항선·나나쿠마선만 표시해요.</div></div>
 </section>
 
 <section class="info">
@@ -453,8 +455,8 @@
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
 <!-- 버전 올릴 때 main.js와 data.js 쿼리를 같이 올릴 것 -->
-<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-106"}}</script>
-<script type="module" src="./main.js?v=20261230-106"></script>
+<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-107"}}</script>
+<script type="module" src="./main.js?v=20261230-107"></script>
 <div id="toast" role="status"></div>
 <div id="foodModal"><div class="sheet" id="foodModalSheet"></div></div>
 <div id="authModal" role="dialog" aria-modal="true" aria-label="로그인"><div class="sheet" id="authModalSheet"></div></div>

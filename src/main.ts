@@ -23,6 +23,8 @@ let foodMarkers: any[] = [];
 let transportMap: any = null;
 let transportLine: any = null;
 let transportMarkers: any[] = [];
+let trainMarkers: any[] = [];
+let trainTimer: any = null;
 let activeCat = '전체';
 let favHotels: string[] = [];
 let activeHotelArea = '전체';
@@ -435,7 +437,23 @@ function initTransport(): void {
       const open = mapWrap.classList.toggle('open');
       mapToggle.textContent = open ? '지도 접기' : '지도 보기';
       mapToggle.setAttribute('aria-expanded', String(open));
-      if (open) setTimeout(() => { initTransportMap(); transportMap?.invalidateSize(); drawTransportRoute(); }, 50);
+      if (open) setTimeout(() => { initTransportMap(); transportMap?.invalidateSize(); drawTransportRoute(); updateTrainMarkers(); }, 50);
+    };
+  }
+  // 운행 중 열차 보기: 지도를 열고 지하철 권역으로 이동
+  const trainBtn = document.getElementById('trainMapBtn');
+  if (trainBtn && mapWrap) {
+    trainBtn.onclick = () => {
+      if (!mapWrap.classList.contains('open')) {
+        mapWrap.classList.add('open');
+        if (mapToggle) { mapToggle.textContent = '지도 접기'; mapToggle.setAttribute('aria-expanded', 'true'); }
+      }
+      setTimeout(() => {
+        initTransportMap();
+        transportMap?.invalidateSize();
+        transportMap?.fitBounds([[33.572, 130.315], [33.602, 130.460]]);
+        updateTrainMarkers();
+      }, 50);
     };
   }
   search();
@@ -516,7 +534,7 @@ function initTabs(): void {
     if (tab === 'hotel') setTimeout(() => { if (mapWrapVisible('hotelMapWrap')) { initHotelMap(); hotelMap?.invalidateSize(); renderHotelMarkers(); } }, 50);
     if (tab === 'transport') setTimeout(() => {
       const wrap = document.getElementById('transportMapWrap');
-      if (wrap && getComputedStyle(wrap).display !== 'none') { initTransportMap(); transportMap?.invalidateSize(); drawTransportRoute(); }
+      if (wrap && getComputedStyle(wrap).display !== 'none') { initTransportMap(); transportMap?.invalidateSize(); drawTransportRoute(); updateTrainMarkers(); }
     }, 50);
     window.scrollTo({ top: 0 });
   }
@@ -913,6 +931,19 @@ function initTransportMap(): void {
       .addTo(transportMap)
       .bindPopup(`<b>가고시마 본선</b><br>${lineBadges('가고시마 본선')}<br>하카타 · 요시즈카 · 가시이 · 아카마 · 오리오 · 구로사키 · 고쿠라 · 모지 · 모지코`);
   }
+  // 지하철 노선 (열차 추정 위치가 이 선 위에 표시됨)
+  const subwayPolylines: [string, string, string[]][] = [
+    ['공항선', '#f68b1e', ['후쿠오카공항', '하카타', '나카스카와바타', '텐진', '오호리공원', '니시진', '메이노하마']],
+    ['나나쿠마선', '#009944', ['하카타', '텐진미나미', '야쿠인']],
+  ];
+  subwayPolylines.forEach(([name, color, stops]) => {
+    const coords = stops.map(s => TRAIN_STATION_COORDS[s]).filter(Boolean);
+    if (coords.length > 1) {
+      L.polyline(coords, { color, weight: 5, opacity: 0.85 })
+        .addTo(transportMap)
+        .bindPopup(`<b>${name}</b><br>${lineBadges(name)}<br>${stops.join(' · ')}`);
+    }
+  });
   STATIONS.forEach(st => {
     const lines = stationLines[st.name];
     const bg = lines ? subwayLinesIn(lines)[0].color : '#38bdf8';
@@ -921,6 +952,7 @@ function initTransportMap(): void {
       .addTo(transportMap).bindPopup(`<b>${st.name}</b>${lines ? '<br>' + lineBadges(lines) : ''}`);
   });
   drawTransportRoute();
+  startTrainEstimate();
 }
 function drawTransportRoute(): void {
   if (!transportMap) return;
@@ -939,6 +971,116 @@ function drawTransportRoute(): void {
   ];
   transportLine = L.polyline([[from.lat, from.lng], [to.lat, to.lng]], { color: '#6366f1', weight: 4, dashArray: '6 6' }).addTo(transportMap);
   transportMap.fitBounds(transportLine.getBounds(), { padding: [40, 40] });
+}
+
+// ---- 운행 중 열차 추정 위치 (시간표 기준, 실시간 위치 아님) ----
+// 실시간 열차 위치 공개 API가 없어, 지하철 시간표 오픈데이터로 현재 JST 시각에
+// 역 사이를 달리고 있을 열차를 계산해 위치를 보간한다. 공항선·나나쿠마선만 표시하고
+// 하코자키선(시간표 역이 나카스카와바타 1곳뿐)과 JR·신칸센은 제외한다.
+const TRAIN_STATION_COORDS: Record<string, [number, number]> = {
+  '후쿠오카공항': [33.585, 130.451], '하카타': [33.590, 130.420],
+  '나카스카와바타': [33.595, 130.405], '텐진': [33.590, 130.399],
+  '오호리공원': [33.590, 130.379], '니시진': [33.584, 130.359],
+  '메이노하마': [33.584, 130.325], '텐진미나미': [33.589, 130.403],
+  '야쿠인': [33.581, 130.402],
+};
+interface TrainSegment {
+  line: string; color: string; dest: string;
+  from: string; to: string; fromMatch: string; toMatch: string | null; fallbackMins: number;
+}
+const TRAIN_SEGMENTS: TrainSegment[] = [
+  // 공항선 메이노하마 방면
+  { line: '공항선', color: '#f68b1e', dest: '메이노하마 방면', from: '후쿠오카공항', to: '하카타', fromMatch: '메이노하마', toMatch: '메이노하마', fallbackMins: 6 },
+  { line: '공항선', color: '#f68b1e', dest: '메이노하마 방면', from: '하카타', to: '나카스카와바타', fromMatch: '메이노하마', toMatch: '메이노하마', fallbackMins: 4 },
+  { line: '공항선', color: '#f68b1e', dest: '메이노하마 방면', from: '나카스카와바타', to: '텐진', fromMatch: '메이노하마', toMatch: '메이노하마', fallbackMins: 2 },
+  { line: '공항선', color: '#f68b1e', dest: '메이노하마 방면', from: '텐진', to: '오호리공원', fromMatch: '메이노하마', toMatch: '메이노하마', fallbackMins: 4 },
+  { line: '공항선', color: '#f68b1e', dest: '메이노하마 방면', from: '오호리공원', to: '니시진', fromMatch: '메이노하마', toMatch: '메이노하마', fallbackMins: 4 },
+  { line: '공항선', color: '#f68b1e', dest: '메이노하마 방면', from: '니시진', to: '메이노하마', fromMatch: '메이노하마', toMatch: null, fallbackMins: 7 },
+  // 공항선 후쿠오카공항 방면
+  { line: '공항선', color: '#f68b1e', dest: '후쿠오카공항 방면', from: '메이노하마', to: '니시진', fromMatch: '텐진·하카타·공항', toMatch: '텐진·하카타', fallbackMins: 6 },
+  { line: '공항선', color: '#f68b1e', dest: '후쿠오카공항 방면', from: '니시진', to: '오호리공원', fromMatch: '텐진·하카타', toMatch: '텐진·하카타', fallbackMins: 3 },
+  { line: '공항선', color: '#f68b1e', dest: '후쿠오카공항 방면', from: '오호리공원', to: '텐진', fromMatch: '텐진·하카타', toMatch: '하카타·후쿠오카공항', fallbackMins: 4 },
+  { line: '공항선', color: '#f68b1e', dest: '후쿠오카공항 방면', from: '텐진', to: '나카스카와바타', fromMatch: '하카타·후쿠오카공항', toMatch: '하카타·공항', fallbackMins: 2 },
+  { line: '공항선', color: '#f68b1e', dest: '후쿠오카공항 방면', from: '나카스카와바타', to: '하카타', fromMatch: '하카타·공항', toMatch: '후쿠오카공항 방면', fallbackMins: 4 },
+  { line: '공항선', color: '#f68b1e', dest: '후쿠오카공항 방면', from: '하카타', to: '후쿠오카공항', fromMatch: '후쿠오카공항 방면', toMatch: null, fallbackMins: 6 },
+  // 나나쿠마선 하시모토 방면
+  { line: '나나쿠마선', color: '#009944', dest: '하시모토 방면', from: '하카타 (나나쿠마선)', to: '텐진미나미', fromMatch: '하시모토', toMatch: '하시모토', fallbackMins: 4 },
+  { line: '나나쿠마선', color: '#009944', dest: '하시모토 방면', from: '텐진미나미', to: '야쿠인', fromMatch: '하시모토', toMatch: '하시모토', fallbackMins: 3 },
+  // 나나쿠마선 하카타 방면
+  { line: '나나쿠마선', color: '#009944', dest: '하카타 방면', from: '야쿠인', to: '텐진미나미', fromMatch: '하카타 방면', toMatch: '하카타 방면', fallbackMins: 3 },
+  { line: '나나쿠마선', color: '#009944', dest: '하카타 방면', from: '텐진미나미', to: '하카타 (나나쿠마선)', fromMatch: '하카타 방면', toMatch: null, fallbackMins: 4 },
+];
+function trainStationTimes(name: string, match: string, dayType: 'weekday' | 'friday' | 'saturday' | 'holiday'): number[] {
+  const st = SUBWAY_TIMETABLE.find(s => s.name === name);
+  const dir = st?.dirs.find(d => d.label.includes(match));
+  return dir ? decodeTimes(dir[dayType]) : [];
+}
+function segmentTravelMins(seg: TrainSegment, dayType: 'weekday' | 'friday' | 'saturday' | 'holiday'): number {
+  if (!seg.toMatch) return seg.fallbackMins;
+  const fromTimes = trainStationTimes(seg.from, seg.fromMatch, dayType);
+  const toTimes = trainStationTimes(seg.to, seg.toMatch, dayType);
+  const diffs: number[] = [];
+  for (const t of fromTimes) {
+    const next = toTimes.find(x => x >= t + 1 && x <= t + 20);
+    if (next) diffs.push(next - t);
+  }
+  if (!diffs.length) return seg.fallbackMins;
+  diffs.sort((a, b) => a - b);
+  const derived = diffs[Math.floor(diffs.length / 2)] || seg.fallbackMins;
+  // 배차 간격이 소요시간보다 짧으면 앞 열차와 매칭돼 과소 추정되므로 하한을 둔다
+  return derived < seg.fallbackMins - 1 ? seg.fallbackMins : derived;
+}
+function trainIcon(color: string): any {
+  return L.divIcon({
+    className: '',
+    html: `<div style="background:${color};border:2px solid #fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(0,0,0,.45);font-size:15px;line-height:1" aria-hidden="true">🚇</div>`,
+    iconSize: [28, 28], iconAnchor: [14, 14],
+  });
+}
+function updateTrainMarkers(): void {
+  if (!transportMap) return;
+  const wrap = document.getElementById('transportMapWrap');
+  const tab = document.getElementById('tab-transport');
+  // 지도 접힘·다른 탭·백그라운드에서는 계산하지 않는다
+  if (!wrap || getComputedStyle(wrap).display === 'none' || tab?.hidden || document.hidden) return;
+  const now = jstNow();
+  let effDate = now.dateStr, effDow = now.dow;
+  if (now.mins < 180) {
+    const prev = new Date(now.dateStr + 'T12:00:00Z'); prev.setUTCDate(prev.getUTCDate() - 1);
+    effDate = prev.toISOString().slice(0, 10); effDow = (now.dow + 6) % 7;
+  }
+  const dayType = subwayDayType(effDate, effDow);
+  const nowFloat = (now.mins < 180 ? now.mins + 1440 : now.mins) + new Date().getSeconds() / 60;
+  trainMarkers.forEach(m => m.remove());
+  trainMarkers = [];
+  for (const seg of TRAIN_SEGMENTS) {
+    const fromCoord = TRAIN_STATION_COORDS[seg.from.replace(/\s*\(.*\)$/, '')];
+    const toCoord = TRAIN_STATION_COORDS[seg.to.replace(/\s*\(.*\)$/, '')];
+    if (!fromCoord || !toCoord) continue;
+    const travel = segmentTravelMins(seg, dayType);
+    for (const dep of trainStationTimes(seg.from, seg.fromMatch, dayType)) {
+      if (dep > nowFloat || nowFloat >= dep + travel) continue;
+      const p = (nowFloat - dep) / travel;
+      const lat = fromCoord[0] + (toCoord[0] - fromCoord[0]) * p;
+      const lng = fromCoord[1] + (toCoord[1] - fromCoord[1]) * p;
+      const fromName = seg.from.replace(/\s*\(.*\)$/, '');
+      const toName = seg.to.replace(/\s*\(.*\)$/, '');
+      trainMarkers.push(
+        L.marker([lat, lng], { icon: trainIcon(seg.color), zIndexOffset: 500 })
+          .addTo(transportMap)
+          .bindPopup(`<b>🚇 ${seg.line} ${seg.dest}</b><br>${fromName} → ${toName} 구간<br>${fmtMins(dep)} ${fromName} 출발<br><span style="color:#666">시간표 기준 추정 위치예요 (실시간 아님)</span>`)
+      );
+    }
+  }
+  const note = document.getElementById('trainEstimateNote');
+  if (note) note.textContent = trainMarkers.length
+    ? `🚇 열차 ${trainMarkers.length}대는 시간표 기준 추정 위치예요 (실시간 위치 아님). 지하철 공항선·나나쿠마선만 표시해요.`
+    : '🚇 지금은 시간표상 운행 중인 지하철이 없어요. 열차 위치는 시간표 기준 추정으로 표시돼요.';
+}
+function startTrainEstimate(): void {
+  updateTrainMarkers();
+  if (trainTimer) return;
+  trainTimer = setInterval(updateTrainMarkers, 15000);
 }
 
 // ---- 숙소 위치 ----
