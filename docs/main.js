@@ -1,4 +1,4 @@
-import { PLACES, FOOD_TIPS, DAY_COLORS, RATINGS_WORKER, CATS, DAYS, WMO, STATIONS, ROUTES, CHECK_ITEMS, PHRASES, RESTAURANTS, FOOD_GENRES, GENRE_IMAGES, SOUVENIRS, SOUVENIR_IMAGES, SOUVENIR_SPOTS, SUBWAY_TIMETABLE, JP_HOLIDAYS, } from './data.js';
+import { PLACES, FOOD_TIPS, DAY_COLORS, RATINGS_WORKER, CATS, DAYS, WMO, STATIONS, ROUTES, CHECK_ITEMS, PHRASES, RESTAURANTS, FOOD_GENRES, GENRE_IMAGES, SOUVENIRS, SOUVENIR_IMAGES, SOUVENIR_SPOTS, SUBWAY_TIMETABLE, JP_HOLIDAYS, HOTELS, HOTEL_AREAS, } from './data.js';
 let jpyRate = 0;
 let lodging = null;
 let favRestaurants = [];
@@ -12,6 +12,11 @@ let transportMap = null;
 let transportLine = null;
 let transportMarkers = [];
 let activeCat = '전체';
+let favHotels = [];
+let activeHotelArea = '전체';
+let hotelSearchText = '';
+let hotelMap = null;
+let hotelMarkers = [];
 // ---- Supabase 자체 리뷰·회원 ----
 const SUPABASE_URL = 'https://gimkdvjkkergxojbnjcq.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_W-86CR3DNm7PppFGX4uang_QyJWFy-N'; // publishable(공개용) 키
@@ -438,6 +443,7 @@ function initMapToggles() {
         ['placesMapToggle', 'placesMapWrap', () => { initMap(); map?.invalidateSize(); renderMarkers(); }],
         ['foodMapToggle', 'foodMapWrap', () => { initFoodMap(); foodMap?.invalidateSize(); renderFoodMarkers(); }],
         ['souvenirMapToggle', 'souvenirMapWrap', () => { initSouvenirMap(); souvenirMap?.invalidateSize(); }],
+        ['hotelMapToggle', 'hotelMapWrap', () => { initHotelMap(); hotelMap?.invalidateSize(); renderHotelMarkers(); }],
     ];
     configs.forEach(([btnId, wrapId, onOpen]) => {
         const btn = document.getElementById(btnId);
@@ -456,13 +462,16 @@ function initMapToggles() {
 // ---- 네비게이션 탭 ----
 function initTabs() {
     const buttons = document.querySelectorAll('[data-tab]');
-    const validTabs = ['places', 'transport', 'food', 'conv', 'souvenir', 'budget', 'etc'];
+    const validTabs = ['places', 'transport', 'food', 'hotel', 'conv', 'souvenir', 'budget', 'etc'];
     function show(tab) {
         if (!validTabs.includes(tab))
             tab = 'places'; // 제거된 행사 탭 등 저장값 폴백
         document.getElementById('tab-places').hidden = tab !== 'places';
         document.getElementById('tab-transport').hidden = tab !== 'transport';
         document.getElementById('tab-conv').hidden = tab !== 'conv';
+        const ht = document.getElementById('tab-hotel');
+        if (ht)
+            ht.hidden = tab !== 'hotel';
         document.getElementById('tab-food').hidden = tab !== 'food';
         document.getElementById('tab-etc').hidden = tab !== 'etc';
         const sv = document.getElementById('tab-souvenir');
@@ -495,6 +504,12 @@ function initTabs() {
             } }, 50);
         if (tab === 'conv')
             setTimeout(() => { initConvMap(); convMap?.invalidateSize(); }, 50);
+        if (tab === 'hotel')
+            setTimeout(() => { if (mapWrapVisible('hotelMapWrap')) {
+                initHotelMap();
+                hotelMap?.invalidateSize();
+                renderHotelMarkers();
+            } }, 50);
         if (tab === 'transport')
             setTimeout(() => {
                 const wrap = document.getElementById('transportMapWrap');
@@ -963,6 +978,7 @@ function setLodging(l) {
     document.getElementById('lodgingStatus').innerHTML = `저장됨: <b style="color:var(--text)">${escapeHtml(l.name)}</b> — 맛집·장소 카드에 거리가 표시되고, 교통 출발지로 선택할 수 있어요.`;
     renderCatalog();
     renderFood();
+    renderHotels();
     initTransport();
     drawLodgingMarkers();
     toast('숙소 위치를 저장했어요.');
@@ -1039,8 +1055,8 @@ function toggleFav(name) {
     renderPlanner();
 }
 // ---- 호텔 목록 (OpenStreetMap Overpass, 실제 위치 기반) ----
-async function loadHotels() {
-    const el = document.getElementById('hotelList');
+async function loadHotels(targetId = 'hotelList') {
+    const el = document.getElementById(targetId);
     if (!el)
         return;
     el.innerHTML = '<div style="color:var(--muted);font-size:13px">주변 호텔 불러오는 중…</div>';
@@ -1071,11 +1087,11 @@ async function loadHotels() {
             if (!btn)
                 return;
             setLodging({ name: btn.dataset.hotel, lat: Number(btn.dataset.lat), lng: Number(btn.dataset.lng) });
-            loadHotels();
+            loadHotels(targetId);
         };
     }
     catch {
-        el.innerHTML = '<div style="color:var(--muted);font-size:13px">호텔 목록을 불러오지 못했어요.</div>';
+        el.innerHTML = '<div style="color:var(--muted);font-size:13px">호텔 목록을 불러오지 못했어요. 잠시 후 다시 시도하거나 위 대표 호텔에서 골라주세요.</div>';
     }
 }
 // ---- 카드 호버 시 지도 핀 강조 ----
@@ -1191,12 +1207,118 @@ function drawLodgingMarkers() {
     if (!lodging || typeof L === 'undefined')
         return;
     const icon = L.divIcon({ className: '', html: '<div style="background:#f97316;color:#fff;border-radius:50%;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:17px;border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.5)">⌂</div>', iconSize: [36, 36], iconAnchor: [18, 18] });
-    [map, foodMap, convMap].forEach(m => {
+    [map, foodMap, convMap, hotelMap].forEach(m => {
         if (m)
             lodgingMarkers.push(L.marker([lodging.lat, lodging.lng], { icon, zIndexOffset: 950 }).addTo(m)
                 .bindPopup(`<b>내 숙소</b><br>${escapeHtml(lodging.name)}`));
     });
 }
+// ---- 호텔 탭 ----
+function visibleHotels() {
+    const q = hotelSearchText.trim().toLowerCase();
+    return HOTELS.filter(h => (activeHotelArea === '전체' || h.area === activeHotelArea)
+        && (!q || (h.name + h.area + h.tier + h.desc).toLowerCase().includes(q)));
+}
+function renderHotels() {
+    const filtersEl = document.getElementById('hotelFilters');
+    if (filtersEl) {
+        filtersEl.innerHTML = HOTEL_AREAS.map(a => `<button class="chip ${a === activeHotelArea ? 'on' : ''}" data-hotel-area="${a}">${a}</button>`).join('')
+            + `<button class="chip ${activeHotelArea === '찜' ? 'on' : ''}" data-hotel-area="찜">♥ 찜만 보기</button>`;
+        filtersEl.querySelectorAll('[data-hotel-area]').forEach(b => b.onclick = () => {
+            activeHotelArea = b.dataset.hotelArea;
+            renderHotels();
+            renderHotelMarkers();
+        });
+    }
+    const fav = document.getElementById('hotelFav');
+    if (fav)
+        fav.innerHTML = favHotels.length
+            ? `<div class="info-card" style="margin-bottom:14px"><h3>찜한 호텔 (${favHotels.length}곳)</h3>${favHotels.map(id => { const h = HOTELS.find(x => x.id === id); return h ? `<div style="padding:4px 0">♥ ${escapeHtml(h.name)} <span style="color:var(--muted)">${h.area}</span></div>` : ''; }).join('')}</div>`
+            : '';
+    const el = document.getElementById('hotelCards');
+    if (!el)
+        return;
+    const list = activeHotelArea === '찜' ? visibleHotels().filter(h => favHotels.includes(h.id)) : visibleHotels();
+    if (!list.length) {
+        el.innerHTML = `<div class="info-card" style="color:var(--muted)">조건에 맞는 호텔이 없어요. 검색어나 지역을 바꿔보세요.<br><button class="chip" id="hotelReset" type="button" style="margin-top:10px">필터 초기화</button></div>`;
+        const reset = document.getElementById('hotelReset');
+        if (reset)
+            reset.onclick = () => {
+                hotelSearchText = '';
+                activeHotelArea = '전체';
+                const input = document.getElementById('hotelSearch');
+                if (input)
+                    input.value = '';
+                renderHotels();
+                renderHotelMarkers();
+            };
+        return;
+    }
+    el.innerHTML = list.map(h => {
+        const isFav = favHotels.includes(h.id);
+        const isMine = lodging && lodging.name === h.name;
+        return `
+    <article class="card" data-hotel-card="${h.id}">
+      <div class="row"><h3 style="flex:1">${h.name}</h3><button class="icon-btn" data-fav-hotel="${h.id}" aria-label="찜하기" style="font-size:20px;color:${isFav ? '#f472b6' : 'var(--muted)'}">${isFav ? '♥' : '♡'}</button></div>
+      <div class="meta"><span class="tag">${h.area}</span><span class="tag">${h.tier}</span>${isMine ? '<span class="tag" style="color:var(--good);border-color:var(--good)">내 숙소로 설정됨</span>' : lodgingDist(h.lat, h.lng)}</div>
+      <p>${h.desc}</p>
+      <div class="row" style="flex-wrap:wrap;gap:8px">
+        <button class="add" data-set-lodging="${h.id}" style="flex:0 0 auto;padding:8px 14px">${isMine ? '내 숙소로 설정됨' : '내 숙소로 설정'}</button>
+        <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.query)}">지도·예약 ↗</a>
+        <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(h.query)}&travelmode=transit">길찾기 ↗</a>
+      </div>
+    </article>`;
+    }).join('');
+}
+function initHotelMap() {
+    if (hotelMap)
+        return;
+    hotelMap = createMap('hotelMap', [33.591, 130.410], 13);
+    if (!hotelMap)
+        return;
+    addAirportMarker(hotelMap);
+    renderHotelMarkers();
+    drawLodgingMarkers();
+}
+function renderHotelMarkers() {
+    if (!hotelMap || typeof L === 'undefined')
+        return;
+    hotelMarkers.forEach(m => m.remove());
+    hotelMarkers = visibleHotels().map(h => {
+        const isFav = favHotels.includes(h.id);
+        const icon = isFav ? L.divIcon({ className: '', html: '<div style="background:#ec4899;color:#fff;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:15px;border:2px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.5)">♥</div>', iconSize: [30, 30] }) : undefined;
+        return L.marker([h.lat, h.lng], icon ? { icon } : {}).addTo(hotelMap)
+            .bindPopup(`<b>${escapeHtml(h.name)}</b><br>${h.area} · ${h.tier}`);
+    });
+}
+document.getElementById('hotelCards')?.addEventListener('click', (e) => {
+    const favBtn = e.target.closest('[data-fav-hotel]');
+    if (favBtn) {
+        const id = favBtn.dataset.favHotel;
+        if (favHotels.includes(id))
+            favHotels = favHotels.filter(x => x !== id);
+        else {
+            favHotels.push(id);
+            toast(`${HOTELS.find(h => h.id === id)?.name || '호텔'} 찜했어요.`);
+        }
+        cacheSet('favHotels', favHotels, 90 * 24 * 60 * 60 * 1000);
+        renderHotels();
+        renderHotelMarkers();
+        return;
+    }
+    const setBtn = e.target.closest('[data-set-lodging]');
+    if (setBtn) {
+        const h = HOTELS.find(x => x.id === setBtn.dataset.setLodging);
+        if (h)
+            setLodging({ name: h.name, lat: h.lat, lng: h.lng });
+    }
+});
+document.getElementById('hotelSearch')?.addEventListener('input', (e) => {
+    hotelSearchText = e.target.value;
+    renderHotels();
+    renderHotelMarkers();
+});
+document.getElementById('hotelNearbyBtn')?.addEventListener('click', () => loadHotels('hotelNearby'));
 // ---- 기념품 탭 ----
 let favSouvenirs = cacheGet('favSouvenirs') || [];
 function renderSouvenirs() {
@@ -1732,6 +1854,7 @@ function init() {
     lodging = cacheGet('lodging');
     favRestaurants = normalizeFavNames(cacheGet('favRestaurants') || []);
     favPlaces = cacheGet('favPlaces') || [];
+    favHotels = (cacheGet('favHotels') || []).filter(id => HOTELS.some(h => h.id === id));
     dayFood = cacheGet('dayFood') || [];
     daySouvenir = cacheGet('daySouvenir') || [];
     loadPlan();
@@ -1749,6 +1872,7 @@ function init() {
     renderChecklist();
     renderPhrases();
     renderSouvenirs();
+    renderHotels();
     renderBudget();
     drawLodgingMarkers();
     if (lodging) {
