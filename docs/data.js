@@ -30,8 +30,8 @@ export const PLACES = [
     ['shimotori', '시모토리·가미토리 상점가', '쇼핑', '구마모토', 90, 0, '구마모토 중심 아케이드 상점가. 맛집과 기념품이 모여 있어요.', '下通商店街 熊本', 32.803, 130.708],
     ['yanagawa-onsen', '야나가와 온천', '온천', '근교', 240, 2000, '뱃놀이 마을 야나가와의 온천. 당일치기 가능.', '柳川温泉', 33.159, 130.405],
     ['harazuru', '하라즈루 온천', '온천', '근교', 300, 3000, '지쿠고강변 온천 마을. 미인탕으로 유명.', '原鶴温泉', 33.360, 130.680],
-    ['beppu', '벳푸 온천', '온천', '근교', 480, 5000, '일본 최대 온천 도시. 지옥 순례와 모래찜질. 후쿠오카에서 특급 약 2시간.', '別府温泉', 33.280, 131.500],
-    ['yufuin', '유후인 온천', '온천', '근교', 420, 5000, '긴린코 호수와 온천 거리. 후쿠오카에서 버스 약 2시간.', '由布院温泉', 33.264, 131.355],
+    ['beppu-onsen', '벳푸 온천', '온천', '근교', 480, 5000, '일본 최대 온천 도시. 지옥 순례와 모래찜질. 후쿠오카에서 특급 약 2시간.', '別府温泉', 33.280, 131.500],
+    ['yufuin-onsen', '유후인 온천', '온천', '근교', 420, 5000, '긴린코 호수와 온천 거리. 후쿠오카에서 버스 약 2시간.', '由布院温泉', 33.264, 131.355],
     ['namihana', '나미하나노유 온천', '온천', '서쪽', 120, 1500, '후쿠오카 시내에서 가까운 천연 온천.', '波葉の湯', 33.607, 130.393],
 ].map(([id, name, cat, area, mins, cost, desc, query, lat, lng]) => ({ id, name, cat, area, mins, cost, desc, query, lat, lng }));
 // 장소 실제 사진 (위키미디어·공식 사이트 등 공개 이미지 핫링크, 실패 시 폴백)
@@ -62,6 +62,8 @@ export const PLACE_IMAGES = {
     'shimotori': 'https://upload.wikimedia.org/wikipedia/commons/3/39/Shimotori_shop_street_Shintengai_1.jpg',
     'yanagawa-onsen': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Yanagawa-kawakudari.jpg/960px-Yanagawa-kawakudari.jpg',
     'harazuru': 'https://upload.wikimedia.org/wikipedia/commons/4/4a/Harazuru_Onsen.JPG',
+    'beppu-onsen': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Beppu_Chinoike-jigoku03n3200.jpg/960px-Beppu_Chinoike-jigoku03n3200.jpg',
+    'yufuin-onsen': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f5/Yufuin_Onsen_-Mus%C5%8Den_02.jpg/960px-Yufuin_Onsen_-Mus%C5%8Den_02.jpg',
 };
 export const DAY_COLORS = ['#6366f1', '#38bdf8', '#34d399', '#fbbf24', '#f472b6', '#a78bfa', '#fb923c'];
 export const RATINGS_WORKER = 'https://fukuoka-ratings.silverogic.workers.dev';
@@ -199,8 +201,6 @@ export const RESTAURANTS = [
     { name: '원갈비 프리미엄 텐진 무한리필', genre: '고기', area: '텐진', price: '무한리필 코스', hours: '11:00~23:00', desc: '텐진 루체 6F. 무한리필인데 고기 질이 좋은 편으로 평가.', query: 'ワンカルビPREMIUM 天神', coords: [33.590, 130.397] },
     { name: '야키니쿠 킹 하카타 무한리필', genre: '고기', area: '하카타', price: '¥3,500~4,500 무한리필', hours: '11:00~23:00', desc: '터치패널 한국어 메뉴 지원. 킹 코스 약 ¥3,500, 프리미엄 약 ¥4,500. 하카타역 도보 10분.', query: '焼肉きんぐ 博多', coords: [33.585, 130.415], menu: [['킹 코스', '¥3,500'], ['프리미엄 코스', '¥4,500']] },
     { name: '야키니쿠 규타 혼진 요도바시 하카타', genre: '고기', area: '하카타', price: '무한리필 코스', hours: '11:00~22:00', desc: '요도바시 카메라 하카타 4F. 저녁엔 예약 없으면 대기 가능.', query: '焼肉 牛太 本陣 ヨドバシ博多', wait: '저녁 예약 권장', coords: [33.588, 130.422] },
-    { name: '야키니쿠 바쿠로 텐진점', genre: '고기', area: '텐진', price: '¥4,000~6,000', hours: '11:30~23:00', desc: '가고시마 와규, 점심 정식이 가성비 좋음.', query: '焼肉 バクロ 天神', coords: [33.591, 130.398] },
-    { name: '야키니쿠 토라지 텐진점', genre: '고기', area: '텐진', price: '¥5,000~8,000', hours: '11:00~23:00', desc: '두꺼운 우설이 명물.', query: '焼肉 トラジ 天神', coords: [33.590, 130.397] },
     { name: '와규 잇토 보우야 텐진', genre: '고기', area: '텐진', price: '¥4,000~7,000', hours: '11:00~22:00', desc: '원후쿠오카 빌딩.', query: '和牛 一頭 焼肉 ぼうや 天神', coords: [33.591, 130.399] },
     { name: '후글렌 후쿠오카', genre: '카페', area: '하카타', price: '¥600~1,200', hours: '월~목 7:00~20:00 · 금 7:00~22:00 · 주말 8:00~22:00', desc: '노르웨이 오슬로에서 온 스페셜티 커피. 하카타역 동쪽, 밤에는 칵테일 바도 운영.', query: 'FUGLEN FUKUOKA', coords: [33.59011, 130.42507], image: 'https://freight.cargo.site/w/1200/i/23d4c7b3f1138ae21c7754e9435410660fa60827bb74876528676b7c7a486b47/IMGL1046.jpg', menu: [['핸드드립 커피', '¥650~'], ['카페라테', '¥650~']] },
     { name: 'FUK 커피', genre: '카페', area: '하카타', price: '¥500~1,000', hours: '8:00~20:00', desc: '후쿠오카공항 코드 FUK에서 딴 여행 테마 카페. 비행기 라테아트와 수제 푸딩이 인기.', query: 'FUK COFFEE 祇園町', coords: [33.593, 130.408], menu: [['카페라테', '¥600~'], ['수제 푸딩', '¥500~']] },

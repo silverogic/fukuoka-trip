@@ -1,0 +1,59 @@
+name: Check Subway Timetable Updates
+
+on:
+  schedule:
+    # 매월 1일 10:00 KST (01:00 UTC)
+    - cron: '0 1 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check Fukuoka Subway open data page
+        run: node scripts/check-subway-timetable.mjs --json /tmp/subway-report.json --no-fail
+
+      - name: Report timetable update via GitHub Issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          CHANGED=$(jq '.changed' /tmp/subway-report.json)
+          if [ "$CHANGED" != "true" ]; then
+            exit 0
+          fi
+
+          TITLE="[자동 점검] 후쿠오카 지하철 시간표 오픈데이터 갱신 감지"
+          EXISTING=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // ""')
+          BODY=$(node -e "
+            const r = JSON.parse(require('fs').readFileSync('/tmp/subway-report.json', 'utf8'));
+            const lines = [
+              '후쿠오카시 교통국 오픈데이터 페이지(' + r.sourceUrl + ')에서 시간표 파일 변경이 감지되었습니다.',
+              '',
+              '- 이전 fingerprint: \`' + (r.previousFingerprint || '없음') + '\`',
+              '- 현재 fingerprint: \`' + r.currentFingerprint + '\` (링크 ' + r.linkCount + '건)',
+              '',
+              '### 감지된 파일 링크',
+              ...r.links.slice(0, 20).map(l => '- [' + (l.label || l.href) + '](' + l.href + ')'),
+              '',
+              '시간표 반영 후 \`node scripts/check-subway-timetable.mjs --update\`로 기준선을 갱신해 주세요.',
+            ];
+            console.log(lines.join('\n'));
+          ")
+
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            gh issue create --title "$TITLE" --body "$BODY"
+          fi

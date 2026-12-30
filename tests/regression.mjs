@@ -84,7 +84,7 @@ console.log('== 부팅 · 카드 수 ==');
   check('초기화 에러 없음', !err, err?.message);
   check('관광 카드 30개', d.querySelectorAll('#catalog .card').length === 30,
     String(d.querySelectorAll('#catalog .card').length));
-  check('맛집·카페 카드 68개', d.querySelectorAll('#foodList .card').length === 68,
+  check('맛집·카페 카드 66개', d.querySelectorAll('#foodList .card').length === 66,
     String(d.querySelectorAll('#foodList .card').length));
   check('호텔·숙소 카드 21개', d.querySelectorAll('#hotelCards .card').length === 21,
     String(d.querySelectorAll('#hotelCards .card').length));
@@ -189,14 +189,14 @@ console.log('== 로그인 · 자체 리뷰 ==');
   const remember = [...d.querySelectorAll('input[type="checkbox"]')]
     .find((c) => c.closest('label')?.textContent.includes('로그인 유지'));
   check('로그인 유지 체크박스 기본 체크', !!remember && remember.checked);
-  check('우리 리뷰 줄 68개', d.querySelectorAll('#foodList [data-our-review]').length === 68,
+  check('우리 리뷰 줄 66개', d.querySelectorAll('#foodList [data-our-review]').length === 66,
     String(d.querySelectorAll('#foodList [data-our-review]').length));
-  check('리뷰 버튼 존재', d.querySelectorAll('#foodList [data-review]').length === 68);
+  check('리뷰 버튼 존재', d.querySelectorAll('#foodList [data-review]').length === 66);
   d.querySelector('#foodList [data-review]')?.click(); await sleep(200);
   check('맛집 모달 열림', d.getElementById('foodModal')?.classList.contains('open'));
   check('모달에 구글 문구 없음', !d.getElementById('foodModalSheet')?.textContent.includes('구글'));
   d.querySelector('[data-sort="reviews"]')?.click(); await sleep(100);
-  check('리뷰 많은순 정렬 후 68개 유지', d.querySelectorAll('#foodList .card').length === 68);
+  check('리뷰 많은순 정렬 후 66개 유지', d.querySelectorAll('#foodList .card').length === 66);
 }
 
 console.log('== 호텔 · 내 숙소 ==');
@@ -247,6 +247,71 @@ console.log('== 교통 ==');
   check('열차 보기 클릭 무에러', true);
   d.querySelector('#quickRoutes [data-quick="2"]')?.click(); await sleep(250);
   check('바로가기 경로 검색', (d.getElementById('routeResult')?.textContent || '').includes('텐진역'));
+}
+
+console.log('== 정적 데이터 무결성 ==');
+{
+  const data = await import('../docs/data.js');
+  const findDups = (arr, key) => {
+    const seen = new Set();
+    const dups = [];
+    for (const item of arr) {
+      const k = item[key];
+      if (seen.has(k)) dups.push(k);
+      seen.add(k);
+    }
+    return dups;
+  };
+  const dupPlaceIds = findDups(data.PLACES, 'id');
+  const dupPlaceNames = findDups(data.PLACES, 'name');
+  const dupRestNames = findDups(data.RESTAURANTS, 'name');
+  const dupHotelNames = findDups(data.HOTELS, 'name');
+  const dupSouvenirNames = findDups(data.SOUVENIRS, 'name');
+  check('PLACES ID 중복 없음', dupPlaceIds.length === 0, dupPlaceIds.join(', '));
+  check('PLACES 이름 중복 없음', dupPlaceNames.length === 0, dupPlaceNames.join(', '));
+  check('RESTAURANTS 이름 중복 없음', dupRestNames.length === 0, dupRestNames.join(', '));
+  check('HOTELS 이름 중복 없음', dupHotelNames.length === 0, dupHotelNames.join(', '));
+  check('SOUVENIRS 이름 중복 없음', dupSouvenirNames.length === 0, dupSouvenirNames.join(', '));
+
+  const inKyushuBounds = (lat, lng) => lat >= 32 && lat <= 35 && lng >= 129 && lng <= 132.5;
+  const badCoords = [
+    ...data.PLACES.filter((p) => !inKyushuBounds(p.lat, p.lng)).map((p) => `place:${p.id}`),
+    ...data.RESTAURANTS.filter((r) => r.coords && !inKyushuBounds(r.coords[0], r.coords[1])).map((r) => `food:${r.name}`),
+    ...data.HOTELS.filter((h) => !inKyushuBounds(h.lat, h.lng)).map((h) => `hotel:${h.name}`),
+    ...data.STATIONS.filter((s) => !inKyushuBounds(s.lat, s.lng)).map((s) => `station:${s.name}`),
+  ];
+  check('모든 좌표 규슈·야마구치 범위 내', badCoords.length === 0, badCoords.join(', '));
+
+  const badHours = data.RESTAURANTS
+    .filter((r) => !/24시간|\d{1,2}:\d{2}~(\d{1,2}:\d{2}|심야)/.test(r.hours))
+    .map((r) => `${r.name}(${r.hours})`);
+  check('RESTAURANTS 영업시간 형식 정상', badHours.length === 0, badHours.join(', '));
+
+  const badHolidays = [...data.JP_HOLIDAYS].filter((s) => !/^\d{4}-\d{2}-\d{2}$/.test(s));
+  check('JP_HOLIDAYS 날짜 형식 정상', data.JP_HOLIDAYS.size > 0 && badHolidays.length === 0, badHolidays.join(', '));
+
+  const badTimetable = [];
+  for (const st of data.SUBWAY_TIMETABLE) {
+    for (const dir of st.dirs) {
+      for (const k of ['weekday', 'friday', 'saturday', 'holiday']) {
+        const [first, rest] = String(dir[k] || '').split(':');
+        let cur = Number(first);
+        if (!Number.isFinite(cur) || cur < 240 || cur > 1600) {
+          badTimetable.push(`${st.name}/${dir.label}/${k}`);
+          continue;
+        }
+        for (const ch of rest || '') {
+          const delta = ch.charCodeAt(0) - 35;
+          if (delta < 0 || delta > 90) {
+            badTimetable.push(`${st.name}/${dir.label}/${k}`);
+            break;
+          }
+          cur += delta;
+        }
+      }
+    }
+  }
+  check('SUBWAY_TIMETABLE 인코딩 정상', badTimetable.length === 0, badTimetable.join(', '));
 }
 
 console.log('');

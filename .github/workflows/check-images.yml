@@ -1,0 +1,70 @@
+name: Check External Images
+
+on:
+  schedule:
+    # 매주 월요일 09:00 KST (00:00 UTC)
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Build data.js
+        run: npm run build
+
+      - name: Check external image links
+        run: node scripts/check-images.mjs --json /tmp/image-report.json --no-fail
+
+      - name: Report broken images via GitHub Issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BROKEN=$(jq '.brokenCount' /tmp/image-report.json)
+          TITLE="[자동 점검] 깨진 외부 이미지 링크 감지"
+          EXISTING=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // ""')
+
+          if [ "$BROKEN" -eq 0 ]; then
+            if [ -n "$EXISTING" ]; then
+              gh issue close "$EXISTING" --comment "모든 외부 이미지 링크가 정상 응답합니다. 이슈를 자동 종료합니다."
+            fi
+            exit 0
+          fi
+
+          BODY=$(node -e "
+            const r = JSON.parse(require('fs').readFileSync('/tmp/image-report.json', 'utf8'));
+            const lines = [
+              '정기 점검(' + r.checkedAt + ')에서 **' + r.brokenCount + '건**의 깨진 외부 이미지 링크가 발견되었습니다 (전체 ' + r.totalUrls + '건).',
+              '',
+              '| 출처 | 상태 | URL |',
+              '|---|---|---|',
+              ...r.broken.map(b => '| ' + b.sources.join(', ') + ' | ' + b.error + ' | ' + b.url + ' |'),
+            ];
+            console.log(lines.join('\n'));
+          ")
+
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+          else
+            gh issue create --title "$TITLE" --body "$BODY"
+          fi

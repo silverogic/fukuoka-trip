@@ -6,6 +6,9 @@
   "scripts": {
     "build": "tsc && node scripts/stamp-version.mjs",
     "check:version": "node scripts/stamp-version.mjs --check",
+    "check:images": "node scripts/check-images.mjs",
+    "update:holidays": "node scripts/update-holidays.mjs",
+    "check:subway": "node scripts/check-subway-timetable.mjs",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && node tests/regression.mjs"
   },
