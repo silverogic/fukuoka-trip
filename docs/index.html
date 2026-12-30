@@ -216,6 +216,14 @@
   #authTop{padding-top:0;align-self:center}
   @media(max-width:768px){header .head-main{min-height:28px}}
 
+  /* 내 위치 (현재 위치 표시·따라가기) */
+  .my-loc-btn{display:flex;align-items:center;justify-content:center;width:40px;height:40px;margin:0 10px 10px 0;border-radius:50%;border:1px solid var(--line);background:rgba(15,23,42,.92);color:#e2e8f0;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.45);padding:0}
+  .my-loc-btn.on{background:#2563eb;border-color:#2563eb;color:#fff}
+  .my-loc-btn.paused{color:#60a5fa;border-color:#2563eb}
+  .my-loc-icon{background:none;border:0}
+  .my-loc-dot{position:absolute;left:50%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#2563eb;border:2.5px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.5)}
+  .my-loc-pulse{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:rgba(59,130,246,.35);animation:my-loc-pulse 2s ease-out infinite}
+  @keyframes my-loc-pulse{0%{transform:scale(.45);opacity:.9}100%{transform:scale(1.15);opacity:0}}
   @media(max-width:768px){
     #mainNav{padding:6px!important;bottom:10px}
     #mainNav .chip{padding:7px 13px!important;min-height:38px}
@@ -452,8 +460,8 @@
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
 <!-- 버전 올릴 때 main.js와 data.js 쿼리를 같이 올릴 것 -->
-<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-116"}}</script>
-<script type="module" src="./main.js?v=20261230-116"></script>
+<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-117"}}</script>
+<script type="module" src="./main.js?v=20261230-117"></script>
 <div id="toast" role="status"></div>
 <div id="foodModal"><div class="sheet" id="foodModalSheet"></div></div>
 <div id="authModal" role="dialog" aria-modal="true" aria-label="로그인"><div class="sheet" id="authModalSheet"></div></div>

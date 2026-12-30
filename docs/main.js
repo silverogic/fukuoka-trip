@@ -387,10 +387,155 @@ function loadOfmStyle() {
     }
     return ofmStylePromise;
 }
+let myPos = null;
+let myWatchId = null;
+let myFollowMap = null; // 따라가기 중인 지도
+let myFollowing = false; // false면 위치는 갱신하되 지도는 움직이지 않음 (사용자가 드래그한 경우)
+const myLocMaps = [];
+function myLocIcon() {
+    return L.divIcon({
+        className: 'my-loc-icon',
+        html: '<span class="my-loc-pulse"></span><span class="my-loc-dot"></span>',
+        iconSize: [18, 18], iconAnchor: [9, 9],
+    });
+}
+function drawMyLocation(m) {
+    if (!myPos)
+        return;
+    const latlng = [myPos.lat, myPos.lng];
+    if (!m._myLocCircle) {
+        m._myLocCircle = L.circle(latlng, {
+            radius: myPos.accuracy, color: '#2563eb', weight: 1,
+            fillColor: '#3b82f6', fillOpacity: 0.15, interactive: false,
+        }).addTo(m);
+        m._myLocMarker = L.marker(latlng, { icon: myLocIcon(), interactive: false, zIndexOffset: 1000 }).addTo(m);
+    }
+    else {
+        m._myLocCircle.setLatLng(latlng);
+        m._myLocCircle.setRadius(myPos.accuracy);
+        m._myLocMarker.setLatLng(latlng);
+    }
+}
+function clearMyLocation(m) {
+    try {
+        m._myLocCircle?.remove();
+    }
+    catch (e) { }
+    try {
+        m._myLocMarker?.remove();
+    }
+    catch (e) { }
+    m._myLocCircle = null;
+    m._myLocMarker = null;
+}
+function syncMyLocButtons() {
+    for (const m of myLocMaps) {
+        const btn = m._myLocBtn;
+        if (!btn)
+            continue;
+        const active = myWatchId !== null && myFollowMap === m;
+        btn.classList.toggle('on', active && myFollowing);
+        btn.classList.toggle('paused', active && !myFollowing);
+        btn.setAttribute('aria-pressed', String(active));
+        btn.title = active
+            ? (myFollowing ? '내 위치 따라가기 끄기' : '내 위치로 이동 (다시 누르면 따라가기 끄기)')
+            : '내 위치 표시';
+        btn.setAttribute('aria-label', btn.title);
+    }
+}
+function stopMyLocation() {
+    if (myWatchId !== null && navigator.geolocation)
+        navigator.geolocation.clearWatch(myWatchId);
+    myWatchId = null;
+    myPos = null;
+    myFollowMap = null;
+    myFollowing = false;
+    myLocMaps.forEach(clearMyLocation);
+    syncMyLocButtons();
+}
+function onMyPos(pos) {
+    const first = !myPos;
+    myPos = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy || 0 };
+    myLocMaps.forEach(drawMyLocation);
+    if (myFollowing && myFollowMap) {
+        const zoom = first ? Math.max(myFollowMap.getZoom(), 15) : myFollowMap.getZoom();
+        myFollowMap.setView([myPos.lat, myPos.lng], zoom);
+    }
+}
+function onMyPosError(err) {
+    if (err.code === err.PERMISSION_DENIED) {
+        toast('위치 권한이 꺼져 있어요. 브라우저 설정에서 위치 권한을 허용해주세요.');
+        stopMyLocation();
+    }
+    else if (!myPos) {
+        toast('현재 위치를 확인하지 못했어요. 잠시 뒤 다시 눌러주세요.');
+        stopMyLocation();
+    }
+    // 이미 위치를 받은 뒤의 일시적 실패는 표시를 유지하고 다음 갱신을 기다린다
+}
+function toggleMyLocation(m) {
+    if (myWatchId !== null && myFollowMap === m && myFollowing) {
+        stopMyLocation();
+        return;
+    }
+    if (!navigator.geolocation) {
+        toast('이 브라우저에서는 현재 위치를 사용할 수 없어요.');
+        return;
+    }
+    if (window.isSecureContext === false) {
+        toast('현재 위치는 HTTPS 접속에서만 사용할 수 있어요.');
+        return;
+    }
+    myFollowMap = m;
+    myFollowing = true;
+    if (myPos) {
+        drawMyLocation(m);
+        m.setView([myPos.lat, myPos.lng], Math.max(m.getZoom(), 15));
+    }
+    else {
+        toast('현재 위치를 확인하고 있어요…');
+    }
+    if (myWatchId === null) {
+        myWatchId = navigator.geolocation.watchPosition(onMyPos, onMyPosError, {
+            enableHighAccuracy: true, maximumAge: 5000, timeout: 15000,
+        });
+    }
+    syncMyLocButtons();
+}
+function addMyLocationControl(m) {
+    myLocMaps.push(m);
+    const control = L.control({ position: 'bottomright' });
+    control.onAdd = () => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'my-loc-btn';
+        btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>';
+        btn.title = '내 위치 표시';
+        btn.setAttribute('aria-label', '내 위치 표시');
+        btn.setAttribute('aria-pressed', 'false');
+        L.DomEvent.disableClickPropagation(btn);
+        L.DomEvent.disableScrollPropagation(btn);
+        btn.addEventListener('click', () => toggleMyLocation(m));
+        m._myLocBtn = btn;
+        return btn;
+    };
+    control.addTo(m);
+    // 따라가기 중 사용자가 지도를 드래그하면 따라가기만 멈추고 위치 표시는 유지
+    m.on('dragstart', () => {
+        if (myFollowMap === m && myFollowing) {
+            myFollowing = false;
+            syncMyLocButtons();
+        }
+    });
+    if (myPos)
+        drawMyLocation(m);
+    syncMyLocButtons();
+}
 function createMap(id, center, zoom) {
     if (typeof L === 'undefined' || !document.getElementById(id))
         return null;
     const m = L.map(id).setView(center, zoom);
+    addMyLocationControl(m);
     const fallback = () => {
         if (m._ofmFallback)
             return;
