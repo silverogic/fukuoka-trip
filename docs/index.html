@@ -355,7 +355,7 @@
       <button class="add" id="lodgingClearBtn" style="flex:0 0 auto;padding:9px 16px;background:#1e293b">숙소 해제</button>
     </div>
     <div id="hotelList" style="margin-top:12px"></div>
-    <div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="add" id="shareLodgingBtn" title="숙소 위치가 담긴 링크를 복사해요. 상대가 열면 그 숙소가 저장돼요" style="flex:0 0 auto;padding:8px 14px">숙소 공유 링크 복사</button><button class="add" id="shareFavBtn" title="찜한 식당·장소·기념품이 담긴 링크를 복사해요. 상대 목록에 합쳐져요" style="flex:0 0 auto;padding:8px 14px;background:#1e293b">찜 공유 링크 복사</button></div>
+    <div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="add" id="shareLodgingBtn" title="숙소 위치가 담긴 링크를 복사해요. 상대가 열면 그 숙소가 저장돼요" style="flex:0 0 auto;padding:8px 14px">숙소 공유 링크 복사</button><button class="add" id="shareFavBtn" title="북마크한 식당·장소·기념품이 담긴 링크를 복사해요. 상대 목록에 합쳐져요" style="flex:0 0 auto;padding:8px 14px;background:#1e293b">북마크 공유 링크 복사</button></div>
     <div id="lodgingStatus" style="margin-top:10px;font-size:13px;color:var(--muted)">아직 설정된 숙소가 없어요.</div>
   </div>
 </section>
@@ -401,11 +401,11 @@
 <div id="tab-souvenir" class="tab-panel" hidden>
 <section class="info">
   <h2>기념품·선물</h2>
-  <p style="color:var(--muted)">후쿠오카에서 사갈 만한 대표 상품이에요. 하트로 찜하면 쇼핑 리스트에 모여요.</p>
+  <p style="color:var(--muted)">후쿠오카에서 사갈 만한 대표 상품이에요. 북마크하면 쇼핑 리스트에 모여요.</p>
   <button class="chip map-toggle-btn" id="souvenirMapToggle" aria-expanded="false">지도 보기</button>
   <div class="map-wrap" id="souvenirMapWrap"><div id="souvenirMap" style="height:320px;border-radius:14px;border:1px solid var(--line);margin-bottom:14px;z-index:0"></div></div>
   <div id="souvenirFav"></div>
-  <button class="add" id="shareSouvenirBtn" title="찜한 기념품이 담긴 링크를 복사해요. 상대 쇼핑 리스트에 합쳐져요" style="margin-top:14px;padding:9px 16px">기념품 찜 공유 링크 복사</button>
+  <button class="add" id="shareSouvenirBtn" title="북마크한 기념품이 담긴 링크를 복사해요. 상대 쇼핑 리스트에 합쳐져요" style="margin-top:14px;padding:9px 16px">기념품 북마크 공유 링크 복사</button>
   <div id="souvenirList" class="grid" style="margin-top:14px"></div>
 </section>
 </div>
@@ -459,8 +459,8 @@
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
 <!-- 버전 올릴 때 main.js와 data.js 쿼리를 같이 올릴 것 -->
-<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-99"}}</script>
-<script type="module" src="./main.js?v=20261230-99"></script>
+<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-100"}}</script>
+<script type="module" src="./main.js?v=20261230-100"></script>
 <div id="toast" role="status"></div>
 <div id="foodModal"><div class="sheet" id="foodModalSheet"></div></div>
 <div id="authModal" role="dialog" aria-modal="true" aria-label="로그인"><div class="sheet" id="authModalSheet"></div></div>

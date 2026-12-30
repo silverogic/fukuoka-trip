@@ -33,6 +33,14 @@ let plan = Array.from({ length: DAYS }, () => []);
 function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, (ch) => (ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '"' ? '&quot;' : '&#39;'));
 }
+// ---- 북마크 아이콘 (선택=채움, 미선택=외곽선) ----
+const BOOKMARK_COLOR = '#38bdf8';
+function bookmarkIcon(filled, size = 20) {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${filled ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M7 3h10a1 1 0 0 1 1 1v17l-6-4-6 4V4a1 1 0 0 1 1-1z"/></svg>`;
+}
+function bookmarkPinIcon() {
+    return L.divIcon({ className: '', html: '<div style="background:#0068b7;color:#fff;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.5)"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 3h10a1 1 0 0 1 1 1v17l-6-4-6 4V4a1 1 0 0 1 1-1z"/></svg></div>', iconSize: [30, 30] });
+}
 // ---- 후쿠오카시 지하철 노선 색 (공식 라인컬러) ----
 // 공항선 주황 / 하코자키선 파랑 / 나나쿠마선 초록. 색만으로 구분하지 않게 노선명 텍스트를 함께 쓴다.
 const SUBWAY_LINES = [
@@ -132,7 +140,7 @@ function renderCatalog() {
     document.getElementById('catalog').innerHTML = list
         .map(p => `
     <article class="card" data-place-card="${p.id}">
-      <div class="row"><h3 style="flex:1">${p.name}</h3><button class="icon-btn" data-fav-place="${p.id}" aria-label="찜하기" style="font-size:20px;color:${typeof favPlaces !== 'undefined' && favPlaces.includes(p.id) ? '#f472b6' : 'var(--muted)'}">${typeof favPlaces !== 'undefined' && favPlaces.includes(p.id) ? '♥' : '♡'}</button></div>
+      <div class="row"><h3 style="flex:1">${p.name}</h3><button class="icon-btn" data-fav-place="${p.id}" aria-label="북마크하기" style="font-size:20px;color:${typeof favPlaces !== 'undefined' && favPlaces.includes(p.id) ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(typeof favPlaces !== 'undefined' && favPlaces.includes(p.id))}</button></div>
       <div class="meta">
         <span class="tag">${p.cat}</span><span class="tag">${p.area}</span>
         <span class="tag">약 ${fmtTime(p.mins)}</span>
@@ -165,12 +173,12 @@ function renderPlanner() {
     <div class="day"><h4><span class="day-dot" style="background:${DAY_COLORS[d]}"></span>${d + 1}일차</h4>
       <div class="plan-item"><span style="color:var(--muted)">🍽 식당</span>
         <select data-day-food="${d}" style="flex:1;background:#0d1626;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px">
-          <option value="">찜한 식당 선택</option>
+          <option value="">북마크한 식당 선택</option>
           ${favRestaurants.map(n => `<option value="${escapeHtml(n)}" ${dayFood[d] === n ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('')}
         </select></div>
       <div class="plan-item"><span style="color:var(--muted)">🎁 기념품</span>
         <select data-day-souvenir="${d}" style="flex:1;background:#0d1626;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px">
-          <option value="">찜한 기념품 선택</option>
+          <option value="">북마크한 기념품 선택</option>
           ${favSouvenirs.map(n => `<option value="${escapeHtml(n)}" ${daySouvenir[d] === n ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('')}
         </select></div>
       ${ids.length ? ids.map((id, i) => {
@@ -320,7 +328,7 @@ function renderMarkers() {
     markerById = {};
     markers = visiblePlaces().filter(p => p.lat).map(p => {
         const isFavP = typeof favPlaces !== 'undefined' && favPlaces.includes(p.id);
-        const favIcon = isFavP ? L.divIcon({ className: '', html: '<div style="background:#ec4899;color:#fff;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:15px;border:2px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.5)">♥</div>', iconSize: [30, 30] }) : undefined;
+        const favIcon = isFavP ? bookmarkPinIcon() : undefined;
         const m = L.marker([p.lat, p.lng], favIcon ? { icon: favIcon } : {}).addTo(map)
             .bindPopup(`<b>${p.name}</b><br>${p.area} · 약 ${fmtTime(p.mins)}<br><button onclick="addFromMap('${p.id}')" style="margin-top:6px;padding:6px 10px;border:0;border-radius:6px;background:#6366f1;color:#fff;cursor:pointer">1일차에 추가</button>`);
         markerById[p.id] = m;
@@ -834,7 +842,7 @@ function renderFood() {
     const togglesEl = document.getElementById('foodToggles');
     if (togglesEl) {
         togglesEl.innerHTML = `
-      <button class="chip ${foodFavOnly ? 'on' : ''}" data-toggle="fav">♥ 찜만 보기</button>
+      <button class="chip ${foodFavOnly ? 'on' : ''}" data-toggle="fav">북마크만 보기</button>
       <button class="chip ${foodOpenOnly ? 'on' : ''}" data-toggle="open">지금 영업 중</button>
       <button class="chip ${foodValueOnly ? 'on' : ''}" data-toggle="value">가성비 ¥2,000 이하</button>`;
         togglesEl.onclick = (e) => {
@@ -915,7 +923,7 @@ function renderFood() {
       <article class="card" data-food-card="${r.name}" style="padding:0;overflow:hidden">
         <img src="${r.image || GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}" alt="${r.name}" loading="lazy" onerror="this.onerror=null;this.src='${GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}'" style="width:100%;height:150px;object-fit:cover;display:block">
         <div style="padding:14px;display:flex;flex-direction:column;gap:7px">
-        <div class="row"><h3 style="flex:1">${r.name}</h3><button class="icon-btn fav-btn" data-fav="${r.name}" aria-label="찜하기" style="font-size:20px;color:${favRestaurants.includes(r.name) ? '#f472b6' : 'var(--muted)'}">${favRestaurants.includes(r.name) ? '♥' : '♡'}</button></div>
+        <div class="row"><h3 style="flex:1">${r.name}</h3><button class="icon-btn fav-btn" data-fav="${r.name}" aria-label="북마크하기" style="font-size:20px;color:${favRestaurants.includes(r.name) ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(favRestaurants.includes(r.name))}</button></div>
         <div class="meta"><span class="tag">${r.genre}</span><span class="tag">${r.area}</span><span class="tag">${r.price}</span><span class="tag">${r.hours}</span>${r.coords ? lodgingDist(r.coords[0], r.coords[1]) : ''}</div>
         <div data-our-review="${escapeHtml(r.name)}" style="font-size:13px;color:var(--muted)">${ourReviewHtml(r.name)}</div>
         <p class="desc">${r.desc}</p>
@@ -948,9 +956,9 @@ function renderFoodMarkers() {
         .filter(r => r.coords)
         .map(r => {
         const isFav = favRestaurants.includes(r.name);
-        const icon = isFav ? L.divIcon({ className: '', html: '<div style="background:#ec4899;color:#fff;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:15px;border:2px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.5)">♥</div>', iconSize: [30, 30] }) : undefined;
+        const icon = isFav ? bookmarkPinIcon() : undefined;
         const m = L.marker(r.coords, icon ? { icon } : {}).addTo(foodMap)
-            .bindPopup(`<b>${r.name}</b>${isFav ? ' ♥ 갈 예정' : ''}<br>${r.genre} · ${r.area} · ${r.price}<br>${r.hours}`);
+            .bindPopup(`<b>${r.name}</b>${isFav ? ' 북마크' : ''}<br>${r.genre} · ${r.area} · ${r.price}<br>${r.hours}`);
         foodMarkerByName[r.name] = m;
         return m;
     });
@@ -1062,7 +1070,7 @@ document.getElementById('lodgingClearBtn')?.addEventListener('click', () => {
 document.getElementById('lodgingHereBtn')?.addEventListener('click', () => {
     navigator.geolocation?.getCurrentPosition((pos) => setLodging({ name: '현재 위치', lat: pos.coords.latitude, lng: pos.coords.longitude }), () => toast('위치 권한이 필요해요.'));
 });
-// ---- 식당 찜하기 ----
+// ---- 식당 북마크하기 ----
 function renderFavList() {
     const el = document.getElementById('favList');
     if (!el)
@@ -1075,11 +1083,11 @@ function renderFavList() {
         favRestaurants.map(name => {
             const r = RESTAURANTS.find(x => x.name === name);
             const dist = r?.coords ? lodgingDist(r.coords[0], r.coords[1]) : '';
-            return `<div class="row" style="padding:6px 0"><span style="flex:1"><b>${escapeHtml(name)}</b> <span style="color:var(--muted)">${r ? r.genre + ' · ' + r.area : ''}</span> ${dist}</span><button class="icon-btn" data-unfav="${escapeHtml(name)}" aria-label="찜 해제">✕</button></div>`;
+            return `<div class="row" style="padding:6px 0"><span style="flex:1"><b>${escapeHtml(name)}</b> <span style="color:var(--muted)">${r ? r.genre + ' · ' + r.area : ''}</span> ${dist}</span><button class="icon-btn" data-unfav="${escapeHtml(name)}" aria-label="북마크 해제">✕</button></div>`;
         }).join('') + '</div>';
     el.querySelectorAll('[data-unfav]').forEach(b => b.onclick = () => toggleFav(b.dataset.unfav));
 }
-// 구버전 찜 이름 마이그레이션 (바쿠로 지점 구분)
+// 구버전 북마크 이름 마이그레이션 (바쿠로 지점 구분)
 function normalizeFavNames(names) {
     const renamed = {
         '야키니쿠 바쿠로': '야키니쿠 바쿠로 하카타점',
@@ -1098,7 +1106,7 @@ function toggleFav(name) {
         favRestaurants = favRestaurants.filter(n => n !== name);
     else {
         favRestaurants.push(name);
-        toast(`${name} 찜했어요.`);
+        toast(`${name} 북마크했어요.`);
     }
     cacheSet('favRestaurants', favRestaurants, 90 * 24 * 60 * 60 * 1000);
     renderFood();
@@ -1221,14 +1229,14 @@ function convLogoIcon(label) {
         : '<div style="background:#34d399;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;color:#06281c;font-weight:800;font-size:11px;border:2px solid #fff">편</div>';
     return L.divIcon({ className: '', html, iconSize: [32, 32], iconAnchor: [16, 16] });
 }
-// ---- 장소 찜하기 ----
+// ---- 장소 북마크하기 ----
 function toggleFavPlace(id) {
     if (favPlaces.includes(id))
         favPlaces = favPlaces.filter(x => x !== id);
     else {
         favPlaces.push(id);
         const p = PLACES.find(x => x.id === id);
-        toast(`${p?.name || '장소'} 찜했어요.`);
+        toast(`${p?.name || '장소'} 북마크했어요.`);
     }
     cacheSet('favPlaces', favPlaces, 90 * 24 * 60 * 60 * 1000);
     renderCatalog();
@@ -1275,7 +1283,7 @@ function renderHotels() {
     const filtersEl = document.getElementById('hotelFilters');
     if (filtersEl) {
         filtersEl.innerHTML = HOTEL_AREAS.map(a => `<button class="chip ${a === activeHotelArea ? 'on' : ''}" data-hotel-area="${a}">${a}</button>`).join('')
-            + `<button class="chip ${activeHotelArea === '찜' ? 'on' : ''}" data-hotel-area="찜">♥ 찜만 보기</button>`;
+            + `<button class="chip ${activeHotelArea === '북마크' ? 'on' : ''}" data-hotel-area="북마크">북마크만 보기</button>`;
         filtersEl.querySelectorAll('[data-hotel-area]').forEach(b => b.onclick = () => {
             activeHotelArea = b.dataset.hotelArea;
             renderHotels();
@@ -1285,12 +1293,12 @@ function renderHotels() {
     const fav = document.getElementById('hotelFav');
     if (fav)
         fav.innerHTML = favHotels.length
-            ? `<div class="info-card" style="margin-bottom:14px"><h3>찜한 호텔 (${favHotels.length}곳)</h3>${favHotels.map(id => { const h = HOTELS.find(x => x.id === id); return h ? `<div style="padding:4px 0">♥ ${escapeHtml(h.name)} <span style="color:var(--muted)">${h.area}</span></div>` : ''; }).join('')}</div>`
+            ? `<div class="info-card" style="margin-bottom:14px"><h3>북마크한 호텔 (${favHotels.length}곳)</h3>${favHotels.map(id => { const h = HOTELS.find(x => x.id === id); return h ? `<div style="padding:4px 0;display:flex;align-items:center;gap:6px;color:${BOOKMARK_COLOR}">${bookmarkIcon(true, 14)}<span style="color:var(--text)">${escapeHtml(h.name)}</span> <span style="color:var(--muted)">${h.area}</span></div>` : ''; }).join('')}</div>`
             : '';
     const el = document.getElementById('hotelCards');
     if (!el)
         return;
-    const list = activeHotelArea === '찜' ? visibleHotels().filter(h => favHotels.includes(h.id)) : visibleHotels();
+    const list = activeHotelArea === '북마크' ? visibleHotels().filter(h => favHotels.includes(h.id)) : visibleHotels();
     if (!list.length) {
         el.innerHTML = `<div class="info-card" style="color:var(--muted)">조건에 맞는 호텔이 없어요. 검색어나 지역을 바꿔보세요.<br><button class="chip" id="hotelReset" type="button" style="margin-top:10px">필터 초기화</button></div>`;
         const reset = document.getElementById('hotelReset');
@@ -1311,7 +1319,7 @@ function renderHotels() {
         const isMine = lodging && lodging.name === h.name;
         return `
     <article class="card" data-hotel-card="${h.id}">
-      <div class="row"><h3 style="flex:1">${h.name}</h3><button class="icon-btn" data-fav-hotel="${h.id}" aria-label="찜하기" style="font-size:20px;color:${isFav ? '#f472b6' : 'var(--muted)'}">${isFav ? '♥' : '♡'}</button></div>
+      <div class="row"><h3 style="flex:1">${h.name}</h3><button class="icon-btn" data-fav-hotel="${h.id}" aria-label="북마크하기" style="font-size:20px;color:${isFav ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(isFav)}</button></div>
       <div class="meta"><span class="tag">${h.area}</span><span class="tag">${h.tier}</span>${isMine ? '<span class="tag" style="color:var(--good);border-color:var(--good)">내 숙소로 설정됨</span>' : lodgingDist(h.lat, h.lng)}</div>
       <p>${h.desc}</p>
       <div class="row" style="flex-wrap:wrap;gap:8px">
@@ -1338,7 +1346,7 @@ function renderHotelMarkers() {
     hotelMarkers.forEach(m => m.remove());
     hotelMarkers = visibleHotels().map(h => {
         const isFav = favHotels.includes(h.id);
-        const icon = isFav ? L.divIcon({ className: '', html: '<div style="background:#ec4899;color:#fff;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:15px;border:2px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,.5)">♥</div>', iconSize: [30, 30] }) : undefined;
+        const icon = isFav ? bookmarkPinIcon() : undefined;
         return L.marker([h.lat, h.lng], icon ? { icon } : {}).addTo(hotelMap)
             .bindPopup(`<b>${escapeHtml(h.name)}</b><br>${h.area} · ${h.tier}`);
     });
@@ -1351,7 +1359,7 @@ document.getElementById('hotelCards')?.addEventListener('click', (e) => {
             favHotels = favHotels.filter(x => x !== id);
         else {
             favHotels.push(id);
-            toast(`${HOTELS.find(h => h.id === id)?.name || '호텔'} 찜했어요.`);
+            toast(`${HOTELS.find(h => h.id === id)?.name || '호텔'} 북마크했어요.`);
         }
         cacheSet('favHotels', favHotels, 90 * 24 * 60 * 60 * 1000);
         renderHotels();
@@ -1381,7 +1389,7 @@ function renderSouvenirs() {
     <article class="card" style="padding:0;overflow:hidden">
       ${typeof SOUVENIR_IMAGES !== 'undefined' && SOUVENIR_IMAGES[s.name] ? `<img src="${SOUVENIR_IMAGES[s.name]}" alt="${s.name}" style="width:100%;height:150px;object-fit:cover" loading="lazy" onerror="this.remove()">` : ''}
       <div style="padding:16px">
-      <div class="row"><h3 style="flex:1">${s.name}</h3><button class="icon-btn" data-fav-souvenir="${s.name}" aria-label="찜하기" style="font-size:20px;color:${favSouvenirs.includes(s.name) ? '#f472b6' : 'var(--muted)'}">${favSouvenirs.includes(s.name) ? '♥' : '♡'}</button></div>
+      <div class="row"><h3 style="flex:1">${s.name}</h3><button class="icon-btn" data-fav-souvenir="${s.name}" aria-label="북마크하기" style="font-size:20px;color:${favSouvenirs.includes(s.name) ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(favSouvenirs.includes(s.name))}</button></div>
       <p>${s.desc}</p>
       <div class="tags"><span class="tag">${s.price}</span><span class="tag">${s.where}</span></div>
       </div>
@@ -1389,7 +1397,7 @@ function renderSouvenirs() {
     const fav = document.getElementById('souvenirFav');
     if (fav)
         fav.innerHTML = favSouvenirs.length
-            ? `<div class="info-card" style="margin-bottom:14px"><h3>쇼핑 리스트 (${favSouvenirs.length}개)</h3>${favSouvenirs.map(n => `<div style="padding:4px 0">♥ ${escapeHtml(n)}</div>`).join('')}</div>`
+            ? `<div class="info-card" style="margin-bottom:14px"><h3>쇼핑 리스트 (${favSouvenirs.length}개)</h3>${favSouvenirs.map(n => `<div style="padding:4px 0;display:flex;align-items:center;gap:6px;color:${BOOKMARK_COLOR}">${bookmarkIcon(true, 14)}<span style="color:var(--text)">${escapeHtml(n)}</span></div>`).join('')}</div>`
             : '';
 }
 document.getElementById('souvenirList')?.addEventListener('click', (e) => {
@@ -1584,7 +1592,7 @@ function initSubwayNext() {
     renderSubwayNext();
     setInterval(renderSubwayNext, 30000);
 }
-// ---- 공유 링크 (숙소·찜 합치기) ----
+// ---- 공유 링크 (숙소·북마크 합치기) ----
 function shareLink(params) {
     const u = new URL(location.href);
     u.search = '';
@@ -1647,7 +1655,7 @@ function importFromUrl() {
         changed = true;
     }
     if (changed) {
-        toast('공유받은 숙소·찜을 내 목록에 합쳤어요.');
+        toast('공유받은 숙소·북마크을 내 목록에 합쳤어요.');
         history.replaceState(null, '', location.pathname);
     }
 }
@@ -1660,7 +1668,7 @@ document.getElementById('shareLodgingBtn')?.addEventListener('click', () => {
 });
 document.getElementById('shareFavBtn')?.addEventListener('click', () => {
     if (!favRestaurants.length && !favPlaces.length && !favSouvenirs.length) {
-        toast('찜한 항목이 없어요.');
+        toast('북마크한 항목이 없어요.');
         return;
     }
     copyShare(shareLink({
@@ -1691,7 +1699,7 @@ document.querySelector('[data-tab="souvenir"]')?.addEventListener('click', () =>
 });
 document.getElementById('shareSouvenirBtn')?.addEventListener('click', () => {
     if (!favSouvenirs.length) {
-        toast('찜한 기념품이 없어요.');
+        toast('북마크한 기념품이 없어요.');
         return;
     }
     copyShare(shareLink({ favSouvenirs: encodeURIComponent(favSouvenirs.join('|')) }));
@@ -2008,7 +2016,7 @@ function init() {
     initSubwayNext();
     loadHotels();
     initSupabase();
-    // 공유 링크로 들어온 숙소·찜 합치기
+    // 공유 링크로 들어온 숙소·북마크 합치기
     importFromUrl();
 }
 init();
@@ -2031,7 +2039,7 @@ function openFoodModal(r) {
         sheet.innerHTML = `
       <div class="row">
         <h3 style="flex:1">${r.name}</h3>
-        <button class="icon-btn" id="foodModalFav" aria-label="찜하기" aria-pressed="${isFav}" style="font-size:22px;color:${isFav ? '#f472b6' : 'var(--muted)'}">${isFav ? '♥' : '♡'}</button>
+        <button class="icon-btn" id="foodModalFav" aria-label="북마크하기" aria-pressed="${isFav}" style="font-size:22px;color:${isFav ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(isFav)}</button>
         <button class="icon-btn" id="foodModalClose" aria-label="닫기">✕</button>
       </div>
       <img src="${r.image || GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}" alt="${r.name}" style="width:100%;height:200px;object-fit:cover;border-radius:12px;margin:10px 0" onerror="this.onerror=null;this.src='${GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}'">
