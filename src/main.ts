@@ -299,6 +299,30 @@ function initTransport(): void {
     search();
   });
   [fromSel, toSel, modeSel].forEach(el => el.addEventListener('change', () => { search(); drawTransportRoute(); }));
+  // 자주 쓰는 구간 바로가기 칩
+  const quick = document.getElementById('quickRoutes');
+  if (quick) {
+    const pairs: [string, string][] = [['후쿠오카공항', '하카타역'], ['하카타역', '텐진역'], ['텐진역', '다자이후역'], ['하카타역', '다자이후역'], ['하카타역', '유후인역'], ['하카타역', '벳푸역']];
+    quick.innerHTML = pairs.map(([a, b], i) => `<button class="chip" data-quick="${i}">${a.replace('역', '')} → ${b.replace('역', '')}</button>`).join('');
+    quick.querySelectorAll<HTMLElement>('[data-quick]').forEach(btn => btn.onclick = () => {
+      const [a, b] = pairs[Number(btn.dataset.quick)];
+      const ai = spots.findIndex(x => x.name === a), bi = spots.findIndex(x => x.name === b);
+      if (ai < 0 || bi < 0) return;
+      fromSel.value = String(ai); toSel.value = String(bi); modeSel.value = 'transit';
+      search(); drawTransportRoute();
+    });
+  }
+  // 모바일 지도 접기/펼치기 (데스크톱은 항상 표시)
+  const mapToggle = document.getElementById('mapToggle');
+  const mapWrap = document.getElementById('transportMapWrap');
+  if (mapToggle && mapWrap) {
+    mapToggle.onclick = () => {
+      const open = mapWrap.classList.toggle('open');
+      mapToggle.textContent = open ? '지도 접기' : '지도 보기';
+      mapToggle.setAttribute('aria-expanded', String(open));
+      if (open) setTimeout(() => { initTransportMap(); transportMap?.invalidateSize(); drawTransportRoute(); }, 50);
+    };
+  }
   search();
 }
 // ---- 주요 노선 안내 (요금·환승) ----
@@ -345,7 +369,10 @@ function initTabs(): void {
     if (tab === 'places' && map) setTimeout(() => map.invalidateSize(), 50);
     if (tab === 'food') setTimeout(() => { initFoodMap(); foodMap?.invalidateSize(); }, 50);
     if (tab === 'conv') setTimeout(() => { initConvMap(); convMap?.invalidateSize(); }, 50);
-    if (tab === 'transport') setTimeout(() => { initTransportMap(); transportMap?.invalidateSize(); drawTransportRoute(); }, 50);
+    if (tab === 'transport') setTimeout(() => {
+      const wrap = document.getElementById('transportMapWrap');
+      if (wrap && getComputedStyle(wrap).display !== 'none') { initTransportMap(); transportMap?.invalidateSize(); drawTransportRoute(); }
+    }, 50);
     window.scrollTo({ top: 0 });
   }
   buttons.forEach(b => b.addEventListener('click', () => show(b.dataset.tab!)));
@@ -1004,9 +1031,32 @@ async function loadTrainStatus(): Promise<void> {
     const checked = d?.fetchedAt
       ? new Date(d.fetchedAt).toLocaleTimeString('ko-KR', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit' })
       : null;
+    // 상세 카드 (펼쳤을 때만 보임)
     el.innerHTML = '<div class="info-grid">' +
       OP_SOURCES.map(o => opCard(o.name, o.url, d?.[o.key])).join('') +
       '</div>' + (checked ? `<div style="color:var(--muted);font-size:12px;margin-top:6px">마지막 확인 ${checked} (일본 시간)</div>` : '');
+    // 한 줄 요약: 이상이면 배너, 정상이면 점 3개, 확인 못함은 회색
+    const summary = document.getElementById('statusSummary');
+    if (!summary) return;
+    const alerts = OP_SOURCES.filter(o => d?.[o.key]?.state === 'alert');
+    const dots = OP_SOURCES.map(o => {
+      const st = d?.[o.key]?.state;
+      const cls = st === 'normal' ? 'ok' : st === 'alert' ? 'alert' : 'unknown';
+      const label = st === 'normal' ? '정상' : st === 'alert' ? '이상' : '확인 못함';
+      return `<span class="status-item"><span class="dot ${cls}"></span>${o.name.replace('후쿠오카 ', '').replace(' 전철', '')} ${label}</span>`;
+    }).join('');
+    summary.innerHTML =
+      (alerts.length ? `<div class="alert-banner">⚠ ${alerts.map(o => `<b>${o.name}</b> ${escapeHtml(d[o.key].note || '지연·운휴 공지가 있어요')}`).join('<br>')}</div>` : '') +
+      `<div class="status-line"><b>지금 운행</b>${dots}<span style="flex:1"></span>` +
+      `<button class="chip" id="statusRefresh" style="font-size:12px;padding:4px 10px">새로고침</button>` +
+      `<button class="chip" id="statusToggle" aria-expanded="false" style="font-size:12px;padding:4px 10px">자세히</button></div>`;
+    document.getElementById('statusRefresh')!.onclick = loadTrainStatus;
+    const toggle = document.getElementById('statusToggle')!;
+    toggle.onclick = () => {
+      el.hidden = !el.hidden;
+      toggle.textContent = el.hidden ? '자세히' : '접기';
+      toggle.setAttribute('aria-expanded', String(!el.hidden));
+    };
   };
   if (!RATINGS_WORKER) { render(null); return; }
   try {
@@ -1065,15 +1115,19 @@ function renderSubwayNext(): void {
   }
   const dayType = subwayDayType(effDate, effDow);
   const dayLabel = { weekday: '평일', friday: '금요일', saturday: '토요일', holiday: '일요일·공휴일' }[dayType];
-  el.innerHTML = st.dirs.map(dir => {
+  const nowMins = now.mins < 180 ? now.mins + 1440 : now.mins;
+  el.innerHTML = `<div style="font-weight:700;margin-bottom:4px">${escapeHtml(st.name)}역 · ${escapeHtml(st.line)}</div>` + st.dirs.map(dir => {
     const times = decodeTimes(dir[dayType]);
-    const nowMins = now.mins < 180 ? now.mins + 1440 : now.mins;
     const next = times.filter(t => t >= nowMins).slice(0, 3);
-    const body = next.length
-      ? next.map(t => `<b>${fmtMins(t)}</b> <span style="color:var(--muted)">(${t - nowMins}분 후)</span>`).join(' · ')
-      : '오늘 운행이 끝났어요. 첫차 ' + fmtMins(times[0]);
-    return `<div style="padding:6px 0"><b>${escapeHtml(st.line)} ${escapeHtml(dir.label)}</b><br>${body}</div>`;
+    if (!next.length) return `<div style="padding:8px 0"><span style="color:var(--muted)">${escapeHtml(dir.label)}</span><br>오늘 운행이 끝났어요. 첫차 <b>${fmtMins(times[0])}</b></div>`;
+    const [first, ...rest] = next;
+    const restHtml = rest.length ? `<div style="color:var(--muted);font-size:13px">다음 ${rest.map(t => `${fmtMins(t)} (${t - nowMins}분 후)`).join(' · ')}</div>` : '';
+    return `<div style="padding:8px 0"><span style="color:var(--muted);font-size:13px">${escapeHtml(dir.label)}</span>
+      <div class="big-next">${first - nowMins}분 뒤 <small>${fmtMins(first)} 출발</small></div>${restHtml}</div>`;
   }).join('') + `<div style="color:var(--muted);font-size:12px">${dayLabel} 시간표 · 현재 ${fmtMins(now.mins)} (일본 시간)</div>`;
+  // 역 칩 선택 상태 동기화
+  document.querySelectorAll<HTMLElement>('#subwayChips [data-station]').forEach(c =>
+    c.classList.toggle('on', Number(c.dataset.station) === Number(sel.value)));
 }
 function initSubwayNext(): void {
   const sel = document.getElementById('subwayStation') as HTMLSelectElement | null;
@@ -1081,6 +1135,18 @@ function initSubwayNext(): void {
   sel.innerHTML = SUBWAY_TIMETABLE.map((s, i) => `<option value="${i}">${escapeHtml(s.name)}역 (${escapeHtml(s.line)})</option>`).join('');
   sel.value = String(Math.max(0, SUBWAY_TIMETABLE.findIndex(s => s.name === '하카타')));
   sel.addEventListener('change', renderSubwayNext);
+  const chips = document.getElementById('subwayChips');
+  if (chips) {
+    const main = ['후쿠오카공항', '하카타', '텐진', '나카스카와바타', '오호리공원', '텐진미나미'];
+    chips.innerHTML = main.map(name => {
+      const i = SUBWAY_TIMETABLE.findIndex(s => s.name === name);
+      return i >= 0 ? `<button class="chip" data-station="${i}">${name}</button>` : '';
+    }).join('');
+    chips.querySelectorAll<HTMLElement>('[data-station]').forEach(c => c.onclick = () => {
+      sel.value = c.dataset.station!;
+      renderSubwayNext();
+    });
+  }
   renderSubwayNext();
   setInterval(renderSubwayNext, 30000);
 }
@@ -1177,9 +1243,13 @@ async function loadRealRoute(fromName: string, toName: string): Promise<void> {
     const r = await fetch(`${RATINGS_WORKER}?type=route&from=${encodeURIComponent(fromName)}&to=${encodeURIComponent(toName)}`);
     const d = await r.json();
     if (!d.routes?.length) { el.innerHTML = ''; return; }
-    el.innerHTML = `<div class="info-card" style="margin-top:10px"><h3>실제 노선 (Yahoo!路線情報)</h3>` +
-      d.routes.map((x: any, i: number) => `<div style="padding:6px 0">루트 ${i + 1}: <b>${escapeHtml(x.depart)} → ${escapeHtml(x.arrive)}</b> · ${Number(x.mins)}분 · ¥${escapeHtml(x.fare)} · 환승 ${Number(x.transfers)}회${d.line ? ' · ' + escapeHtml(d.line) : ''}</div>`).join('') +
-      '</div>';
+    const routeLine = (x: any) => `<b>${escapeHtml(x.depart)} → ${escapeHtml(x.arrive)}</b> · ${Number(x.mins)}분 · ¥${escapeHtml(x.fare)} · 환승 ${Number(x.transfers)}회${d.line ? ' · ' + escapeHtml(d.line) : ''}`;
+    const [first, ...rest] = d.routes;
+    el.innerHTML = `<div style="background:#0d1626;border:1px solid var(--accent);border-radius:10px;padding:14px;margin-top:10px">
+        <div style="color:var(--muted);font-size:12px">실제 노선 (Yahoo!路線情報) · 가장 빠른 경로</div>
+        <div style="font-size:19px;margin-top:4px">${routeLine(first)}</div>
+        ${rest.length ? `<details style="margin-top:8px"><summary style="cursor:pointer;color:var(--accent2);font-size:13px">다른 경로 ${rest.length}개 보기</summary>${rest.map((x: any) => `<div style="padding:6px 0;font-size:14px">${routeLine(x)}</div>`).join('')}</details>` : ''}
+      </div>`;
   } catch { el.innerHTML = ''; }
 }
 

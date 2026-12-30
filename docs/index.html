@@ -132,6 +132,31 @@
     #foodList .card .desc,#foodList .card .wait,#foodList .card figure,#foodList .card a.map{display:none!important}
     #foodList .card .meta .tag{font-size:11px;padding:2px 6px}
   }
+
+  /* 교통 탭 모바일 개편 */
+  .status-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:14px}
+  .status-line .dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:0 0 auto}
+  .dot.ok{background:var(--good)} .dot.alert{background:#f87171} .dot.unknown{background:#64748b}
+  .status-item{display:inline-flex;align-items:center;gap:6px}
+  .alert-banner{background:rgba(248,113,113,.14);border:1px solid #f87171;border-radius:14px;padding:14px;font-size:15px;line-height:1.6;margin-bottom:10px}
+  .quick-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+  .quick-chips::-webkit-scrollbar{display:none}
+  .quick-chips .chip{flex:0 0 auto}
+  .big-next{font-size:34px;font-weight:800;line-height:1.2}
+  .big-next small{font-size:16px;color:var(--muted);font-weight:600}
+  details.acc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 16px;margin-bottom:10px}
+  details.acc summary{cursor:pointer;padding:12px 0;font-weight:700;font-size:15px;list-style:none}
+  details.acc summary::-webkit-details-marker{display:none}
+  details.acc summary::after{content:'▾';float:right;color:var(--muted)}
+  details.acc[open] summary::after{content:'▴'}
+  details.acc .acc-body{padding:0 0 14px;font-size:13px;line-height:1.7;color:#c4d0e4}
+  #mapToggle{display:none}
+  @media(max-width:768px){
+    #mapToggle{display:block;width:100%;margin-bottom:12px}
+    #transportMapWrap{display:none}
+    #transportMapWrap.open{display:block}
+    #transportMap{height:260px!important}
+  }
 </style>
 <link rel="icon" type="image/png" href="./images/favicon.png">
 <meta name="theme-color" content="#0068b7">
@@ -191,16 +216,19 @@
 </div>
 <div id="tab-transport" hidden>
 
-
+<section class="info" style="padding-top:18px">
+  <div id="statusSummary"><div class="status-line">운행 상태를 확인하는 중이에요…</div></div>
+  <div id="trainStatus" hidden style="margin-top:10px"></div>
+</section>
 
 <section class="info">
   <h2 style="font-size:18px">교통편 검색</h2>
-  <div id="transportMap" style="height:340px;border-radius:14px;border:1px solid var(--line);margin-bottom:14px;z-index:0"></div>
+  <div class="quick-chips" id="quickRoutes" aria-label="자주 쓰는 구간"></div>
   <div class="info-card">
     <div class="row" style="flex-wrap:wrap">
-      <select id="fromSel" aria-label="출발지" style="flex:1;min-width:160px"></select>
+      <select id="fromSel" aria-label="출발지" style="flex:1;min-width:140px"></select>
       <button class="icon-btn" id="swapBtn" aria-label="출발·도착 바꾸기" style="font-size:18px">⇄</button>
-      <select id="toSel" aria-label="도착지" style="flex:1;min-width:160px"></select>
+      <select id="toSel" aria-label="도착지" style="flex:1;min-width:140px"></select>
       <select id="modeSel" aria-label="이동 수단">
         <option value="transit">대중교통</option>
         <option value="walking">도보</option>
@@ -211,36 +239,33 @@
   <div id="realRoute"></div>
   <div id="routeResult" style="margin-top:12px"></div>
   </div>
-</section>
-
-<section class="info">
-  <h2 style="font-size:18px">운행 상태 <button class="chip" id="statusRefresh" style="font-size:12px;padding:4px 10px;vertical-align:middle">새로고침</button></h2>
-  <div id="trainStatus"><div class="info-card">운행 상태를 확인하는 중이에요…</div></div>
-  <div class="info-card" style="margin-top:10px"><h3>🚌 니시테츠 버스 실시간 위치</h3>버스 현재 위치와 도착 예정은 공식 버스나비에서 확인할 수 있어요. <a class="map" href="http://jik.nishitetsu.jp/menu?lang=ko" target="_blank" rel="noopener">니시테츠 버스나비 (한국어) ↗</a></div>
+  <button class="chip" id="mapToggle" aria-expanded="false" style="margin-top:12px">지도 보기</button>
+  <div id="transportMapWrap"><div id="transportMap" style="height:340px;border-radius:14px;border:1px solid var(--line);margin-top:12px;z-index:0"></div></div>
 </section>
 
 <section class="info">
   <h2 style="font-size:18px">지하철 다음 열차</h2>
+  <div class="quick-chips" id="subwayChips" aria-label="주요 역"></div>
   <div class="info-card">
-    <div class="row" style="flex-wrap:wrap">
-      <select id="subwayStation" aria-label="지하철 역" style="flex:1;min-width:180px"></select>
-    </div>
-    <div id="subwayNext" style="margin-top:10px"></div>
+    <div id="subwayNext"></div>
+    <details style="margin-top:10px">
+      <summary style="cursor:pointer;color:var(--muted);font-size:13px">다른 역 선택</summary>
+      <select id="subwayStation" aria-label="지하철 역" style="width:100%;margin-top:8px"></select>
+    </details>
     <div style="color:var(--muted);font-size:12px;margin-top:8px">시간표 기준 안내예요. 지연·운휴는 반영되지 않으니 위 운행 상태를 함께 확인하세요. 출처: 후쿠오카시 교통국 지하철 시간표 오픈데이터 (CC BY 4.0)를 가공</div>
   </div>
 </section>
 
 <section class="info">
   <h2 style="font-size:18px">교통 · 실용 정보</h2>
-  <div class="info-grid">
-    <div class="info-card"><h3>공항 ↔ 하카타</h3>지하철 공항선 후쿠오카공항역 → 하카타역 약 5분, ¥260. 국내선 터미널과 연결돼 있어 국제선에서는 무료 셔틀버스로 국내선으로 이동 후 탑승해요. 국제선 터미널에서 하카타행 직행 버스도 있어요.</div>
-    <div class="info-card"><h3>지하철 3개 노선</h3>공항선(공항~하카타~텐진~메이노하마), 하코자키선, 나나쿠마선(하카타~텐진남). 1일 승차권 ¥640이면 하루 3회 이상 탈 때 이득이에요. IC카드(SUGOCA 등)와 신용카드 터치 결제도 돼요.</div>
-    <div class="info-card"><h3>다자이후 가는 법</h3>텐진역에서 니시테츠 전철로 니시테츠후쓰카이치역 환승 후 다자이후역까지 약 40분. 다자이후·야나가와 관광열차 '타비토'도 운행해요.</div>
-    <div class="info-card"><h3>유후인 · 벳푸 가는 법</h3>하카타역에서 JR 특급 유후인노모리(약 2시간 15분, 전석 지정석) 또는 고속버스(약 2시간). 성수기에는 예약이 빨리 차니 JR 큐슈 온라인 예약이 안전해요.</div>
-    <div class="info-card"><h3>숙소 권역 고르기</h3>하카타역 주변은 공항·기차 이동이 편하고, 텐진은 쇼핑·맛집이 많아요. 나카스·캐널시티 주변은 야타이와 밤 산책에 좋아요.</div>
-    <div class="info-card"><h3>코인로커 · 짐 보관</h3>하카타역·텐진역·후쿠오카공항에 코인로커가 많아요. 소형 ¥400~500, 대형 ¥700~900 수준이고 IC카드 결제가 되는 곳이 늘고 있어요. 캐리어는 하카타역 지하·아뮤플라자 쪽이 여유 있어요. 만석이면 역 주변 짐 보관 서비스(ecbo cloak 등)를 검색해보세요.</div>
-    <div class="info-card"><h3>여행 팁</h3>현금은 야타이·소규모 식당용으로 조금 준비하세요. 인기 라멘·모츠나베는 오픈 직후나 늦은 오후가 덜 붐벼요. 면세는 여권 지참, 같은 가게 합산 ¥5,000 이상부터예요.</div>
-  </div>
+  <details class="acc"><summary>🚌 니시테츠 버스 실시간 위치</summary><div class="acc-body">버스 현재 위치와 도착 예정은 공식 버스나비에서 확인할 수 있어요. <a class="map" href="http://jik.nishitetsu.jp/menu?lang=ko" target="_blank" rel="noopener">니시테츠 버스나비 (한국어) ↗</a></div></details>
+  <details class="acc"><summary>공항 ↔ 하카타</summary><div class="acc-body">지하철 공항선 후쿠오카공항역 → 하카타역 약 5분, ¥260. 국내선 터미널과 연결돼 있어 국제선에서는 무료 셔틀버스로 국내선으로 이동 후 탑승해요. 국제선 터미널에서 하카타행 직행 버스도 있어요.</div></details>
+  <details class="acc"><summary>지하철 3개 노선 · 1일 승차권</summary><div class="acc-body">공항선(공항~하카타~텐진~메이노하마), 하코자키선, 나나쿠마선(하카타~텐진남). 1일 승차권 ¥640이면 하루 3회 이상 탈 때 이득이에요. IC카드(SUGOCA 등)와 신용카드 터치 결제도 돼요.</div></details>
+  <details class="acc"><summary>다자이후 가는 법</summary><div class="acc-body">텐진역에서 니시테츠 전철로 니시테츠후쓰카이치역 환승 후 다자이후역까지 약 40분. 다자이후·야나가와 관광열차 '타비토'도 운행해요.</div></details>
+  <details class="acc"><summary>유후인 · 벳푸 가는 법</summary><div class="acc-body">하카타역에서 JR 특급 유후인노모리(약 2시간 15분, 전석 지정석) 또는 고속버스(약 2시간). 성수기에는 예약이 빨리 차니 JR 큐슈 온라인 예약이 안전해요.</div></details>
+  <details class="acc"><summary>숙소 권역 고르기</summary><div class="acc-body">하카타역 주변은 공항·기차 이동이 편하고, 텐진은 쇼핑·맛집이 많아요. 나카스·캐널시티 주변은 야타이와 밤 산책에 좋아요.</div></details>
+  <details class="acc"><summary>코인로커 · 짐 보관</summary><div class="acc-body">하카타역·텐진역·후쿠오카공항에 코인로커가 많아요. 소형 ¥400~500, 대형 ¥700~900 수준이고 IC카드 결제가 되는 곳이 늘고 있어요. 캐리어는 하카타역 지하·아뮤플라자 쪽이 여유 있어요. 만석이면 역 주변 짐 보관 서비스(ecbo cloak 등)를 검색해보세요.</div></details>
+  <details class="acc"><summary>여행 팁</summary><div class="acc-body">현금은 야타이·소규모 식당용으로 조금 준비하세요. 인기 라멘·모츠나베는 오픈 직후나 늦은 오후가 덜 붐벼요. 면세는 여권 지참, 같은 가게 합산 ¥5,000 이상부터예요.</div></details>
 </section>
 
 </div>
@@ -347,8 +372,8 @@
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
 <!-- 버전 올릴 때 main.js와 data.js 쿼리를 같이 올릴 것 -->
-<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-88"}}</script>
-<script type="module" src="./main.js?v=20261230-88"></script>
+<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-89"}}</script>
+<script type="module" src="./main.js?v=20261230-89"></script>
 <div id="toast" role="status"></div>
 <div id="foodModal"><div class="sheet" id="foodModalSheet"></div></div>
 </body>
