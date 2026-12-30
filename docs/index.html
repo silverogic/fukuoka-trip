@@ -207,6 +207,22 @@
     #planBar{display:flex;position:fixed;left:12px;right:12px;bottom:86px;z-index:39;align-items:center;gap:10px;background:rgba(15,23,42,.95);border:1px solid var(--accent);border-radius:999px;padding:10px 16px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);cursor:pointer;color:var(--text);width:calc(100% - 24px);text-align:left}
     #planBar b{color:#7dd3fc}
   }
+
+  /* 모바일 UI 개선 (2026-12-30): 메타 한 줄 텍스트·헤더 중앙 정렬 */
+  .meta-line{font-size:12.5px;color:var(--muted);line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  header{align-items:center}
+  header .head-main{display:flex;flex-direction:column;justify-content:center;min-height:44px}
+  header h1{line-height:1.15}
+  #authTop{padding-top:0;align-self:center}
+  @media(max-width:768px){header .head-main{min-height:28px}}
+
+  @media(max-width:768px){
+    #mainNav{padding:6px!important;bottom:10px}
+    #mainNav .chip{padding:7px 13px!important;min-height:38px}
+    body{padding-bottom:138px}
+    #planBar{bottom:74px;padding:9px 16px}
+    #toast{bottom:150px}
+  }
 </style>
 <link rel="icon" type="image/png" href="./images/favicon.png">
 <meta name="theme-color" content="#0068b7">
@@ -329,7 +345,7 @@
   <button class="chip map-toggle-btn" id="foodMapToggle" aria-expanded="false">지도 보기</button>
   <div class="map-wrap" id="foodMapWrap"><div id="foodMap" style="height:340px;border-radius:14px;border:1px solid var(--line);margin-bottom:14px;z-index:0"></div></div>
   <input id="foodSearch" type="search" placeholder="맛집·카페 이름·지역·메뉴 검색 (예: 야키니쿠, 카페, 텐진)" aria-label="맛집·카페 검색" style="width:100%;padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:#0d1626;color:var(--text);margin-bottom:10px">
-  <div class="filters" id="foodFilters"></div>
+  <div class="quick-chips" id="foodFilters" aria-label="장르 필터"></div>
   <div class="row" style="align-items:flex-start;margin-bottom:14px">
     <details id="foodFilterDetails" style="flex:1">
       <summary>정렬 · 필터</summary>
@@ -365,7 +381,7 @@
   <button class="chip map-toggle-btn" id="hotelMapToggle" aria-expanded="false">지도 보기</button>
   <div class="map-wrap" id="hotelMapWrap"><div id="hotelMap" style="height:340px;border-radius:14px;border:1px solid var(--line);margin-bottom:14px;z-index:0"></div></div>
   <input id="hotelSearch" type="search" placeholder="호텔 이름·지역 검색 (예: 하카타, 대욕장)" aria-label="호텔 검색" style="width:100%;padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:#0d1626;color:var(--text);margin-bottom:10px">
-  <div class="filters" id="hotelFilters"></div>
+  <div class="quick-chips" id="hotelFilters" aria-label="호텔 지역·유형 필터"></div>
   <div class="grid" id="hotelCards"></div>
   <div class="info-card" style="margin-top:14px">
     <h3>주변 호텔 찾기</h3>
@@ -436,8 +452,8 @@
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
 <!-- 버전 올릴 때 main.js와 data.js 쿼리를 같이 올릴 것 -->
-<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-115"}}</script>
-<script type="module" src="./main.js?v=20261230-115"></script>
+<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-116"}}</script>
+<script type="module" src="./main.js?v=20261230-116"></script>
 <div id="toast" role="status"></div>
 <div id="foodModal"><div class="sheet" id="foodModalSheet"></div></div>
 <div id="authModal" role="dialog" aria-modal="true" aria-label="로그인"><div class="sheet" id="authModalSheet"></div></div>

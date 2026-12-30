@@ -157,6 +157,18 @@ function fmtTime(mins: number): string {
   const h = Math.floor(mins/60), m = mins%60;
   return h ? (m ? `${h}시간 ${m}분` : `${h}시간`) : `${m}분`;
 }
+
+// 카드 메타 한 줄 텍스트 (태그 상자 대신 점 구분)
+function metaLine(parts: (string | false | undefined)[]): string {
+  const items = parts.filter(Boolean) as string[];
+  return items.length ? `<div class="meta-line">${items.join(' · ')}</div>` : '';
+}
+// 가로 스크롤 칩에서 선택 칩이 보이게 (페이지 세로 스크롤은 건드리지 않음)
+function scrollSelectedChip(container: HTMLElement | null): void {
+  const on = container?.querySelector<HTMLElement>('.chip.on');
+  if (!container || !on) return;
+  container.scrollLeft = on.offsetLeft - (container.clientWidth - on.offsetWidth) / 2;
+}
 function renderFilters(){
   const filtersEl = document.getElementById('filters')!;
   filtersEl.innerHTML = CATS.map(c =>
@@ -189,11 +201,7 @@ function renderCatalog(){
     <article class="card" data-place-card="${p.id}">
       <div class="place-img" style="position:relative;height:140px;border-radius:14px 14px 0 0;overflow:hidden;background:linear-gradient(135deg,#0068b7,#38bdf8);display:flex;align-items:center;justify-content:center;font-size:36px" aria-hidden="true">📍${PLACE_IMAGES[p.id] ? `<img src="${PLACE_IMAGES[p.id]}" alt="${escapeHtml(p.name)} 실제 사진" loading="lazy" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:140px;object-fit:cover;display:block">` : ''}</div>
       <div class="row"><h3 style="flex:1">${p.name}</h3><button class="icon-btn" data-fav-place="${p.id}" aria-label="북마크하기" style="font-size:20px;color:${favPlaces.includes(p.id) ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(favPlaces.includes(p.id))}</button></div>
-      <div class="meta">
-        <span class="tag">${p.cat}</span><span class="tag">${p.area}</span>
-        <span class="tag">약 ${fmtTime(p.mins)}</span>
-        <span class="tag">${p.cost ? '¥'+p.cost.toLocaleString()+'~' : '무료'}</span>${lodgingDist(p.lat, p.lng)}
-      </div>
+      ${metaLine([p.cat, p.area, '약 ' + fmtTime(p.mins), p.cost ? '¥' + p.cost.toLocaleString() + '~' : '무료', lodgingDist(p.lat, p.lng)])}
       <p class="desc">${p.desc}</p>
       <div class="row">
         <select id="day-${p.id}" aria-label="날짜 선택">
@@ -721,6 +729,7 @@ function renderFood(): void {
     renderFood();
     renderFoodMarkers();
   };
+  scrollSelectedChip(filters);
   const sortEl = document.getElementById('foodSort');
   const effectiveSort = foodSortTouched ? activeFoodSort : (lodging ? 'near' : 'default');
   if (sortEl) {
@@ -803,7 +812,7 @@ function renderFood(): void {
         <img src="${r.image || GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}" alt="${r.name}" loading="lazy" onerror="this.onerror=null;this.src='${GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}'" style="width:100%;height:150px;object-fit:cover;display:block">
         <div style="padding:14px;display:flex;flex-direction:column;gap:7px">
         <div class="row"><h3 style="flex:1">${r.name}</h3><button class="icon-btn" data-fav="${r.name}" aria-label="북마크하기" style="font-size:20px;color:${favRestaurants.includes(r.name) ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(favRestaurants.includes(r.name))}</button></div>
-        <div class="meta"><span class="tag">${r.genre}</span><span class="tag">${r.area}</span><span class="tag">${r.price}</span><span class="tag">${r.hours}</span>${r.coords ? lodgingDist(r.coords[0], r.coords[1]) : ''}</div>
+        ${metaLine([r.genre, r.area, r.price, r.coords ? lodgingDist(r.coords[0], r.coords[1]) : ''])}
         <div data-our-review="${escapeHtml(r.name)}" style="font-size:13px;color:var(--muted)">${ourReviewHtml(r.name)}</div>
         <p class="desc">${r.desc}</p>
         ${r.wait ? `<div class="wait">⏱ ${r.wait}</div>` : ''}
@@ -1034,8 +1043,7 @@ function distKm(lat: number, lng: number): number {
 function lodgingDist(lat: number, lng: number): string {
   if (!lodging) return '';
   const km = distKm(lat, lng);
-  const walk = Math.round(km * 13);
-  return `<span class="tag" style="color:var(--good);border-color:var(--good)">숙소에서 ${km < 1 ? Math.round(km * 1000) + 'm' : km.toFixed(1) + 'km'} · 도보 약 ${walk}분</span>`;
+  return `<span style="color:var(--good)">숙소 ${km < 1 ? Math.round(km * 1000) + 'm' : km.toFixed(1) + 'km'}</span>`;
 }
 function setLodging(l: Lodging): void {
   lodging = l;
@@ -1147,7 +1155,7 @@ async function loadHotels(): Promise<void> {
         const isMine = lodging && lodging.name === h.name;
         return `<article class="card">
           <h3>${escapeHtml(h.name)}${h.nameEn && h.nameEn !== h.name ? ` <span style="color:var(--muted);font-size:13px">(${escapeHtml(h.nameEn)})</span>` : ''}</h3>
-          <div class="meta"><span class="tag" style="color:var(--sky);border-color:var(--sky)">주변 호텔</span>${h.stars ? `<span class="tag">★${escapeHtml(h.stars)}</span>` : ''}${isMine ? '<span class="tag" style="color:var(--good);border-color:var(--good)">내 숙소로 설정됨</span>' : lodgingDist(h.lat, h.lng)}</div>
+          ${metaLine(['주변 호텔', h.stars ? '★' + escapeHtml(h.stars) : '', isMine ? '<span style="color:var(--good)">내 숙소로 설정됨</span>' : lodgingDist(h.lat, h.lng)])}
           <div class="row" style="flex-wrap:wrap;gap:8px">
             <button class="add" data-set-nearby="${escapeHtml(h.name)}" data-lat="${h.lat}" data-lng="${h.lng}" style="flex:0 0 auto;padding:8px 14px">${isMine ? '내 숙소로 설정됨' : '내 숙소로 설정'}</button>
             <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(h.name)}">지도·예약 ↗</a>
@@ -1247,7 +1255,7 @@ function renderHotels(): void {
     filtersEl.innerHTML = HOTEL_AREAS.map(a =>
       `<button class="chip ${a === activeHotelArea ? 'on' : ''}" data-hotel-area="${a}">${a}</button>`).join('')
       + `<button class="chip ${activeHotelArea === '북마크' ? 'on' : ''}" data-hotel-area="북마크">북마크만 보기</button>`;
-    filtersEl.innerHTML += '<div style="flex-basis:100%;height:0"></div>' + HOTEL_TYPES.map(t =>
+    filtersEl.innerHTML += '<span aria-hidden="true" style="flex:0 0 auto;align-self:center;color:var(--line)">|</span>' + HOTEL_TYPES.map(t =>
       `<button class="chip ${t === activeHotelType ? 'on' : ''}" data-hotel-type="${t}">${t}</button>`).join('');
     filtersEl.querySelectorAll<HTMLElement>('[data-hotel-area]').forEach(b => b.onclick = () => {
       activeHotelArea = b.dataset.hotelArea!; renderHotels(); renderHotelMarkers();
@@ -1255,6 +1263,7 @@ function renderHotels(): void {
     filtersEl.querySelectorAll<HTMLElement>('[data-hotel-type]').forEach(b => b.onclick = () => {
       activeHotelType = b.dataset.hotelType!; renderHotels(); renderHotelMarkers();
     });
+    scrollSelectedChip(filtersEl);
   }
   const fav = document.getElementById('hotelFav');
   if (fav) fav.innerHTML = favHotels.length
@@ -1282,7 +1291,7 @@ function renderHotels(): void {
       <div style="position:relative;height:150px;background:linear-gradient(135deg,#0068b7,#38bdf8);display:flex;align-items:center;justify-content:center;font-size:40px" aria-hidden="true">🏨${h.image ? `<img src="${h.image}" alt="${escapeHtml(h.name)} 실제 사진" loading="lazy" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:150px;object-fit:cover;display:block">` : ''}</div>
       <div style="padding:14px;display:flex;flex-direction:column;gap:7px">
       <div class="row"><h3 style="flex:1">${h.name}</h3><button class="icon-btn" data-fav-hotel="${h.id}" aria-label="북마크하기" style="font-size:20px;color:${isFav ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(isFav)}</button></div>
-      <div class="meta"><span class="tag" style="color:var(--sky);border-color:var(--sky)">${h.type}</span><span class="tag">${h.area}</span><span class="tag">${h.tier}</span>${isMine ? '<span class="tag" style="color:var(--good);border-color:var(--good)">내 숙소로 설정됨</span>' : lodgingDist(h.lat, h.lng)}</div>
+      ${metaLine([h.type, h.area, h.tier, isMine ? '<span style="color:var(--good)">내 숙소로 설정됨</span>' : lodgingDist(h.lat, h.lng)])}
       <p>${h.desc}</p>
       <div class="row" style="flex-wrap:wrap;gap:8px">
         <button class="add" data-set-lodging="${h.id}" style="flex:0 0 auto;padding:8px 14px">${isMine ? '내 숙소로 설정됨' : '내 숙소로 설정'}</button>
@@ -1841,7 +1850,7 @@ function openFoodModal(r: Restaurant): void {
         <button class="icon-btn" id="foodModalClose" aria-label="닫기">✕</button>
       </div>
       <img src="${r.image || GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}" alt="${r.name}" style="width:100%;height:200px;object-fit:cover;border-radius:12px;margin:10px 0" onerror="this.onerror=null;this.src='${GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}'">
-      <div class="meta"><span class="tag">${r.genre}</span><span class="tag">${r.area}</span><span class="tag">${r.price}</span><span class="tag">${r.hours}</span>${r.coords ? lodgingDist(r.coords[0], r.coords[1]) : ''}</div>
+      ${metaLine([r.genre, r.area, r.price, r.hours, r.coords ? lodgingDist(r.coords[0], r.coords[1]) : ''])}
       <div data-our-review="${escapeHtml(r.name)}" style="font-size:14px;color:var(--muted);margin-top:8px">${ourReviewHtml(r.name)}</div>
       <p class="desc">${r.desc}</p>
       ${r.wait ? `<div class="wait">⏱ ${r.wait}</div>` : ''}
