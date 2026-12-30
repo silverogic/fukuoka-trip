@@ -167,13 +167,28 @@
   #authTop button:hover{background:rgba(255,255,255,.22)}
   #authModal{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:300;display:none;align-items:center;justify-content:center;padding:18px}
   #authModal.open{display:flex}
-  #authModal .sheet{background:var(--card,#0d1626);width:100%;max-width:420px;max-height:88vh;overflow:auto;border-radius:16px;padding:20px;border:1px solid var(--line)}
+  #authModal .sheet{background:var(--card,#0d1626);width:100%;max-width:420px;max-height:92dvh;overflow:auto;border-radius:16px;padding:20px;border:1px solid var(--line)}
   #authModal input{width:100%;padding:11px;border-radius:8px;border:1px solid var(--line);background:#0d1626;color:var(--text);margin-bottom:10px}
+  .auth-tabs{display:flex;background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+  .auth-tabs button{flex:1;border:0;background:transparent;color:var(--muted);padding:11px;border-radius:9px;font-size:15px;font-weight:700;cursor:pointer;min-height:44px}
+  .auth-tabs button.on{background:#0068b7;color:#fff}
+  .auth-label{display:block;font-size:13px;font-weight:700;margin:0 0 6px}
+  .auth-pw-wrap{position:relative}
+  .auth-pw-wrap input{padding-right:64px}
+  .auth-pw-wrap button{position:absolute;right:6px;top:6px;border:0;background:rgba(255,255,255,.1);color:var(--text);border-radius:7px;padding:6px 10px;font-size:12px;cursor:pointer;min-height:32px}
+  .auth-submit{width:100%;padding:13px;font-size:16px;font-weight:800;border-radius:10px;margin-top:4px}
+  .auth-submit:disabled{opacity:.55;cursor:wait}
+  .auth-msg{font-size:13px;line-height:1.6;border-radius:9px;padding:10px 12px;margin:0 0 12px}
+  .auth-msg.error{background:rgba(239,68,68,.14);border:1px solid rgba(239,68,68,.45);color:#fecaca}
+  .auth-msg.info{background:rgba(56,189,248,.13);border:1px solid rgba(56,189,248,.45);color:#bae6fd}
+  .auth-switch{text-align:center;color:var(--muted);font-size:13px;margin-top:16px}
+  .auth-switch button{border:0;background:none;color:#38bdf8;font-size:13px;font-weight:800;cursor:pointer;padding:6px 2px;text-decoration:underline}
   @media(max-width:640px){
     #authTop .auth-email{max-width:96px;font-size:12px}
     #authTop button{padding:6px 11px;font-size:12px}
     #authModal{align-items:flex-end;padding:0}
-    #authModal .sheet{border-radius:16px 16px 0 0;max-width:none}
+    #authModal .sheet{border-radius:16px 16px 0 0;max-width:none;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+    #authModal input{font-size:16px}
   }
 </style>
 <link rel="icon" type="image/png" href="./images/favicon.png">
@@ -394,8 +409,8 @@
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
 <!-- 버전 올릴 때 main.js와 data.js 쿼리를 같이 올릴 것 -->
-<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-92"}}</script>
-<script type="module" src="./main.js?v=20261230-92"></script>
+<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-93"}}</script>
+<script type="module" src="./main.js?v=20261230-93"></script>
 <div id="toast" role="status"></div>
 <div id="foodModal"><div class="sheet" id="foodModalSheet"></div></div>
 <div id="authModal" role="dialog" aria-modal="true" aria-label="로그인"><div class="sheet" id="authModalSheet"></div></div>
