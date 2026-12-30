@@ -218,6 +218,17 @@ console.log('== 호텔 · 내 숙소 ==');
   d.querySelector('#hotelCards [data-hotel-review-btn]')?.click(); await sleep(200);
   check('호텔 리뷰 모달 열림', d.getElementById('foodModal')?.classList.contains('open')
     && !!d.getElementById('reviewSection'));
+  check('관광 우리 리뷰 줄 30개', d.querySelectorAll('#catalog [data-place-review]').length === 30,
+    String(d.querySelectorAll('#catalog [data-place-review]').length));
+  check('관광 리뷰 버튼 30개', d.querySelectorAll('#catalog [data-place-review-btn]').length === 30);
+  check('관광 정렬 칩 3개', d.querySelectorAll('#placeSort [data-place-sort]').length === 3);
+  d.querySelector('[data-place-sort="rating"]')?.click(); await sleep(100);
+  check('관광 평점순 정렬 후 30개 유지', d.querySelectorAll('#catalog .card').length === 30);
+  d.querySelector('#catalog [data-place-review-btn]')?.click(); await sleep(200);
+  check('관광 리뷰 모달 열림', d.getElementById('foodModal')?.classList.contains('open')
+    && !!d.getElementById('reviewSection'));
+  check('작성자 마스킹 v***', w.eval("maskAuthor('volta2030@gmail.com')") === 'v***');
+  check('작성자 마스킹 빈 값', w.eval("maskAuthor('')") === '회원***');
 }
 
 console.log('== 교통 ==');

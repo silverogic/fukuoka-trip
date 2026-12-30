@@ -94,3 +94,16 @@ alter table public.reviews add constraint reviews_target_user_key
 
 grant select on public.reviews to anon, authenticated;
 grant insert, update, delete on public.reviews to authenticated;
+
+-- fukuoka-trip 관광 리뷰 + 작성자 마스킹 (2026-12-30)
+-- Supabase 대시보드 > SQL Editor에서 한 번 실행하세요. 실행 전에는 관광 리뷰만 "준비 중"으로 표시되고 맛집·호텔 리뷰는 그대로 동작해요.
+-- author_mask에는 이메일 전체가 아니라 첫 글자+*** (예: v***)만 저장해요.
+alter table public.reviews
+  add column if not exists author_mask text not null default '회원***';
+
+alter table public.reviews drop constraint if exists reviews_target_type_check;
+alter table public.reviews add constraint reviews_target_type_check
+  check (target_type in ('restaurant', 'hotel', 'place'));
+
+grant select on public.reviews to anon, authenticated;
+grant insert, update, delete on public.reviews to authenticated;

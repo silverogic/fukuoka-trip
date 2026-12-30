@@ -265,3 +265,10 @@ export async function copyShare(text) {
         prompt('공유 링크를 복사하세요', text);
     }
 }
+// 리뷰 작성자 마스킹: 이메일 골뱅이 앞 첫 글자만 남기고 뒤는 *** (예: v***)
+export function maskAuthor(email) {
+    const local = String(email || '').split('@')[0].trim();
+    if (!local)
+        return '회원***';
+    return local[0] + '***';
+}
