@@ -24,6 +24,58 @@ const SUPABASE_URL = 'https://gimkdvjkkergxojbnjcq.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_W-86CR3DNm7PppFGX4uang_QyJWFy-N'; // publishable(공개용) 키
 let sbClient = null;
 let sbUser = null;
+let authRestoring = true; // 세션 복원이 끝나기 전 로그인 버튼 깜빡임 방지
+// 로그인 유지: 체크하면 localStorage(재방문에도 유지), 해제하면 sessionStorage(브라우저 종료 시 로그아웃)
+const REMEMBER_LOGIN_KEY = 'fukuoka-remember-login';
+function rememberLogin() {
+    try {
+        return localStorage.getItem(REMEMBER_LOGIN_KEY) !== '0';
+    }
+    catch (e) {
+        return true;
+    }
+}
+function setRememberLogin(v) {
+    try {
+        localStorage.setItem(REMEMBER_LOGIN_KEY, v ? '1' : '0');
+    }
+    catch (e) { }
+}
+const authStorage = {
+    getItem(key) {
+        try {
+            return (rememberLogin() ? localStorage : sessionStorage).getItem(key);
+        }
+        catch (e) {
+            return null;
+        }
+    },
+    setItem(key, value) {
+        try {
+            const primary = rememberLogin() ? localStorage : sessionStorage;
+            const other = rememberLogin() ? sessionStorage : localStorage;
+            primary.setItem(key, value);
+            other.removeItem(key); // 반대쪽에 남은 옛 세션이 되살아나지 않게
+        }
+        catch (e) { }
+    },
+    removeItem(key) {
+        try {
+            localStorage.removeItem(key);
+            sessionStorage.removeItem(key);
+        }
+        catch (e) { }
+    },
+};
+function clearStoredAuthSession() {
+    try {
+        for (const store of [localStorage, sessionStorage]) {
+            Object.keys(store).filter(k => k.startsWith('sb-') && k.endsWith('-auth-token'))
+                .forEach(k => store.removeItem(k));
+        }
+    }
+    catch (e) { }
+}
 let reviewsReady = null; // null=확인 중, false=테이블 준비 전/연결 실패
 const reviewStats = new Map();
 let currentReviewRestaurant = null;
@@ -2169,6 +2221,11 @@ function openAuthModal(startMode = 'login') {
         <button type="button" id="authPwToggle" aria-label="비밀번호 보기">보기</button>
       </div>
       ${isLogin ? '' : '<div style="color:var(--muted);font-size:12px;margin:-4px 0 10px">비밀번호는 6자 이상이어야 해요.</div>'}
+      <label for="authRemember" style="display:flex;align-items:center;gap:8px;margin:4px 0 12px;font-size:14px;cursor:pointer;min-height:40px">
+        <input id="authRemember" type="checkbox" ${rememberLogin() ? 'checked' : ''} style="width:18px;height:18px;flex:0 0 auto">
+        <span>로그인 유지</span>
+        <span style="color:var(--muted);font-size:12px">해제하면 브라우저를 닫을 때 로그아웃돼요</span>
+      </label>
       <div id="authMsg" class="auth-msg" role="alert" aria-live="polite" hidden></div>
       <button type="submit" class="add auth-submit" id="authSubmit">${isLogin ? '로그인' : '회원가입'}</button>
     </form>
@@ -2274,6 +2331,7 @@ function openAuthModal(startMode = 'login') {
                 showMsg('연결 중이에요. 잠시 뒤 다시 시도해주세요.', 'info');
                 return;
             }
+            setRememberLogin(document.getElementById('authRemember')?.checked !== false);
             busy = true;
             const submit = document.getElementById('authSubmit');
             submit.disabled = true;
@@ -2335,6 +2393,10 @@ function renderAuthTop() {
     const top = document.getElementById('authTop');
     if (!top)
         return;
+    if (authRestoring && !sbUser) {
+        top.innerHTML = `<button disabled aria-busy="true" style="opacity:.65">확인 중…</button>`;
+        return;
+    }
     if (sbUser) {
         const email = sbUser.email || '회원';
         top.innerHTML = `<span class="auth-email" title="${escapeHtml(email)}">👋 ${escapeHtml(email)}</span><button id="authLogout">로그아웃</button>`;
@@ -2343,7 +2405,10 @@ function renderAuthTop() {
                 await sbClient?.auth.signOut();
             }
             catch (e) { }
+            clearStoredAuthSession();
             sbUser = null;
+            budgetSyncNote = '';
+            renderBudget();
             renderAuthTop();
             if (currentReviewRestaurant && document.getElementById('reviewSection')) {
                 renderReviewSection(currentReviewRestaurant);
@@ -2462,26 +2527,40 @@ async function initSupabase() {
     try {
         // @ts-ignore CDN ESM 동적 로드 (번들러 없음)
         const mod = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
-        sbClient = mod.createClient(SUPABASE_URL, SUPABASE_KEY);
-        const { data } = await sbClient.auth.getSession();
-        sbUser = data?.session?.user || null;
+        sbClient = mod.createClient(SUPABASE_URL, SUPABASE_KEY, {
+            auth: {
+                persistSession: true,
+                autoRefreshToken: true,
+                detectSessionInUrl: true,
+                storage: authStorage,
+            },
+        });
         sbClient.auth.onAuthStateChange((_event, session) => {
             const prevId = sbUser?.id;
             sbUser = session?.user || null;
+            authRestoring = false;
             renderAuthTop();
             if (sbUser && sbUser.id !== prevId)
                 syncBudgetFromServer();
+            // 토큰 만료·갱신 실패로 세션이 사라져도 조용히 로그아웃 상태로 전환
             if (!sbUser) {
                 budgetSyncNote = '';
                 renderBudget();
             }
         });
+        const { data, error } = await sbClient.auth.getSession();
+        if (error)
+            clearStoredAuthSession();
+        sbUser = error ? null : (data?.session?.user || null);
+        authRestoring = false;
         renderAuthTop();
         if (sbUser)
             syncBudgetFromServer();
         await loadReviewStats();
     }
     catch (e) {
+        authRestoring = false;
+        renderAuthTop();
         reviewsReady = false;
         refreshOurReviewLines();
     }
