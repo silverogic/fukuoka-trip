@@ -12,6 +12,13 @@ let transportMap = null;
 let transportLine = null;
 let transportMarkers = [];
 let activeCat = '전체';
+// ---- Supabase 자체 리뷰·회원 ----
+const SUPABASE_URL = 'https://gimkdvjkkergxojbnjcq.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_W-86CR3DNm7PppFGX4uang_QyJWFy-N'; // publishable(공개용) 키
+let sbClient = null;
+let sbUser = null;
+let reviewsReady = null; // null=확인 중, false=테이블 준비 전/연결 실패
+const reviewStats = new Map();
 let plan = Array.from({ length: DAYS }, () => []);
 function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, (ch) => (ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '"' ? '&quot;' : '&#39;'));
@@ -736,6 +743,13 @@ function renderFood() {
             toggleFav(btn.dataset.fav);
             return;
         }
+        const revBtn = e.target.closest('[data-review]');
+        if (revBtn) {
+            const r = RESTAURANTS.find(x => x.name === revBtn.dataset.review);
+            if (r)
+                openFoodModal(r);
+            return;
+        }
         if (window.innerWidth <= 640) {
             const card = e.target.closest('[data-food-card]');
             const r = card && RESTAURANTS.find(x => x.name === card.dataset.foodCard);
@@ -761,10 +775,12 @@ function renderFood() {
         <div class="row"><h3 style="flex:1">${r.name}</h3><button class="icon-btn fav-btn" data-fav="${r.name}" aria-label="찜하기" style="font-size:20px;color:${favRestaurants.includes(r.name) ? '#f472b6' : 'var(--muted)'}">${favRestaurants.includes(r.name) ? '♥' : '♡'}</button></div>
         <div class="meta"><span class="tag">${r.genre}</span><span class="tag">${r.area}</span><span class="tag">${r.price}</span><span class="tag">${r.hours}</span>${r.coords ? lodgingDist(r.coords[0], r.coords[1]) : ''}</div>
         ${ratingHtml(r)}
+        <div data-our-review="${escapeHtml(r.name)}" style="font-size:13px;color:var(--muted)">${ourReviewHtml(r.name)}</div>
         <p class="desc">${r.desc}</p>
         ${r.wait ? `<div class="wait">⏱ ${r.wait}</div>` : ''}
         ${r.menuImage ? `<figure style="margin:0"><img src="${r.menuImage}" alt="${r.name} 대표 메뉴" loading="lazy" onerror="this.closest('figure').remove()" style="width:100%;height:120px;object-fit:cover;border-radius:10px;display:block"><figcaption style="font-size:11px;color:var(--muted);margin-top:3px">대표 메뉴 실제 사진</figcaption></figure>` : ''}
         ${r.menu ? `<div style="font-size:13px;line-height:1.8">${r.menu.map(([m, p]) => `<div style="display:flex;justify-content:space-between"><span>${m}</span><b>${p}</b></div>`).join('')}</div>` : ''}
+        <button class="chip" data-review="${escapeHtml(r.name)}" style="align-self:flex-start">우리 리뷰 보기·쓰기</button>
         <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.query)}">지도·리뷰 ↗</a> <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/dir/?api=1${lodging ? `&origin=${lodging.lat},${lodging.lng}` : ''}&destination=${encodeURIComponent(r.query)}&travelmode=transit">${lodging ? '숙소에서 길찾기' : '길찾기'} ↗</a> <a class="map" target="_blank" rel="noreferrer" href="https://tabelog.com/fukuoka/rstLst/?vs=1&sk=${encodeURIComponent(r.query)}">타베로그 리뷰 ↗</a>
         </div>
       </article>`).join('')
@@ -1617,6 +1633,7 @@ function init() {
     initSubwayNext();
     loadLiveEvents();
     loadHotels();
+    initSupabase();
     // 공유 링크로 들어온 숙소·찜 합치기
     importFromUrl();
 }
@@ -1653,8 +1670,10 @@ function openFoodModal(r) {
         <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.query)}">지도·리뷰 ↗</a>
         <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/dir/?api=1${lodging ? `&origin=${lodging.lat},${lodging.lng}` : ''}&destination=${encodeURIComponent(r.query)}&travelmode=transit">${lodging ? '숙소에서 길찾기' : '길찾기'} ↗</a>
         <a class="map" target="_blank" rel="noreferrer" href="https://tabelog.com/fukuoka/rstLst/?vs=1&sk=${encodeURIComponent(r.query)}">타베로그 리뷰 ↗</a>
-      </div>`;
+      </div>
+      <div id="reviewSection" style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px"></div>`;
         document.getElementById('foodModalClose').onclick = closeModal;
+        renderReviewSection(r);
         document.getElementById('foodModalFav').onclick = () => {
             toggleFav(r.name);
             renderSheet();
@@ -1672,4 +1691,222 @@ function openFoodModal(r) {
     document.addEventListener('keydown', foodModalEscHandler);
     modal.onclick = (e) => { if (e.target === modal)
         closeModal(); };
+}
+// ---- Supabase 자체 리뷰·회원 ----
+function ourReviewHtml(name) {
+    const st = reviewStats.get(name);
+    if (st && st.count > 0) {
+        const stars = '★'.repeat(Math.round(st.avg)) + '☆'.repeat(5 - Math.round(st.avg));
+        return `<span style="color:#38bdf8">${stars}</span> <b style="color:var(--text)">${st.avg.toFixed(1)}</b> 우리 리뷰 ${st.count}개`;
+    }
+    if (reviewsReady === false)
+        return '우리 리뷰 준비 중이에요';
+    return '우리 리뷰 아직 없어요 · 첫 리뷰를 남겨보세요';
+}
+function refreshOurReviewLines() {
+    document.querySelectorAll('[data-our-review]').forEach(el => {
+        el.innerHTML = ourReviewHtml(el.dataset.ourReview);
+    });
+}
+async function loadReviewStats() {
+    if (!sbClient)
+        return;
+    try {
+        const { data, error } = await sbClient.from('reviews').select('restaurant_id,rating');
+        if (error)
+            throw error;
+        reviewsReady = true;
+        reviewStats.clear();
+        for (const row of data || []) {
+            const cur = reviewStats.get(row.restaurant_id) || { avg: 0, count: 0 };
+            cur.avg = (cur.avg * cur.count + row.rating) / (cur.count + 1);
+            cur.count += 1;
+            reviewStats.set(row.restaurant_id, cur);
+        }
+    }
+    catch (e) {
+        reviewsReady = false; // 테이블 생성 전 등 — 사이트는 그대로 동작
+    }
+    refreshOurReviewLines();
+}
+function renderAuthBar() {
+    const bar = document.getElementById('authBar');
+    if (!bar)
+        return;
+    if (sbUser) {
+        bar.innerHTML = `<div class="row" style="flex-wrap:wrap"><span style="flex:1;font-size:14px">👋 <b>${escapeHtml(sbUser.email || '회원')}</b> 님으로 로그인 중이에요. 맛집 카드에서 리뷰를 남길 수 있어요.</span><button class="chip" id="authLogout">로그아웃</button></div>`;
+        document.getElementById('authLogout').onclick = async () => {
+            try {
+                await sbClient?.auth.signOut();
+            }
+            catch (e) { }
+            sbUser = null;
+            renderAuthBar();
+            toast('로그아웃했어요');
+        };
+        return;
+    }
+    bar.innerHTML = `
+    <div style="font-size:14px;margin-bottom:8px"><b>우리 리뷰 회원</b> <span style="color:var(--muted)">로그인하면 맛집에 별점·한줄평을 남길 수 있어요.</span></div>
+    <div class="row" style="flex-wrap:wrap">
+      <input id="authEmail" type="email" autocomplete="email" placeholder="이메일" aria-label="이메일" style="flex:1;min-width:160px;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0d1626;color:var(--text)">
+      <input id="authPassword" type="password" autocomplete="current-password" placeholder="비밀번호 (6자 이상)" aria-label="비밀번호" style="flex:1;min-width:140px;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0d1626;color:var(--text)">
+      <button class="add" id="authLogin" style="flex:0 0 auto;padding:9px 16px">로그인</button>
+      <button class="chip" id="authSignup">회원가입</button>
+    </div>
+    <div id="authMsg" style="font-size:12px;color:var(--muted);margin-top:8px">가입 시 인증 메일이 발송될 수 있어요. 메일의 링크를 누른 뒤 로그인해주세요.</div>`;
+    const creds = () => ({
+        email: document.getElementById('authEmail').value.trim(),
+        password: document.getElementById('authPassword').value,
+    });
+    const msg = (t) => { const el = document.getElementById('authMsg'); if (el)
+        el.textContent = t; };
+    document.getElementById('authLogin').onclick = async () => {
+        if (!sbClient) {
+            msg('연결 중이에요. 잠시 뒤 다시 시도해주세요.');
+            return;
+        }
+        const { email, password } = creds();
+        if (!email || !password) {
+            msg('이메일과 비밀번호를 입력해주세요.');
+            return;
+        }
+        msg('로그인 중…');
+        const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+        if (error) {
+            msg('로그인 실패: ' + error.message);
+            return;
+        }
+        sbUser = data.user;
+        renderAuthBar();
+        toast('로그인했어요');
+    };
+    document.getElementById('authSignup').onclick = async () => {
+        if (!sbClient) {
+            msg('연결 중이에요. 잠시 뒤 다시 시도해주세요.');
+            return;
+        }
+        const { email, password } = creds();
+        if (!email || password.length < 6) {
+            msg('이메일과 6자 이상 비밀번호를 입력해주세요.');
+            return;
+        }
+        msg('가입 중…');
+        const { data, error } = await sbClient.auth.signUp({ email, password });
+        if (error) {
+            msg('가입 실패: ' + error.message);
+            return;
+        }
+        if (data.session) {
+            sbUser = data.user;
+            renderAuthBar();
+            toast('가입하고 로그인했어요');
+        }
+        else {
+            msg('인증 메일을 보냈어요. 메일함에서 링크를 눌러 인증한 뒤 로그인해주세요.');
+        }
+    };
+}
+async function renderReviewSection(r) {
+    const box = document.getElementById('reviewSection');
+    if (!box)
+        return;
+    box.innerHTML = '<h4 style="margin:0 0 8px">우리 리뷰</h4><div style="color:var(--muted);font-size:13px">불러오는 중…</div>';
+    if (!sbClient || reviewsReady === false) {
+        box.innerHTML = '<h4 style="margin:0 0 8px">우리 리뷰</h4><div style="color:var(--muted);font-size:13px">리뷰 기능을 준비 중이에요. 조금만 기다려주세요.</div>';
+        return;
+    }
+    let rows = [];
+    try {
+        const { data, error } = await sbClient.from('reviews')
+            .select('id,user_id,rating,comment,created_at')
+            .eq('restaurant_id', r.name)
+            .order('created_at', { ascending: false });
+        if (error)
+            throw error;
+        rows = data || [];
+    }
+    catch (e) {
+        reviewsReady = false;
+        refreshOurReviewLines();
+        box.innerHTML = '<h4 style="margin:0 0 8px">우리 리뷰</h4><div style="color:var(--muted);font-size:13px">리뷰 기능을 준비 중이에요. 조금만 기다려주세요.</div>';
+        return;
+    }
+    const mine = sbUser ? rows.find(x => x.user_id === sbUser.id) : null;
+    const listHtml = rows.length ? rows.map(x => `
+    <div style="border-top:1px solid var(--line);padding:9px 0;font-size:14px">
+      <span style="color:#38bdf8">${'★'.repeat(x.rating)}${'☆'.repeat(5 - x.rating)}</span>
+      <span style="color:var(--muted);font-size:12px">${new Date(x.created_at).toLocaleDateString('ko-KR')}${sbUser && x.user_id === sbUser.id ? ' · 내 리뷰' : ''}</span>
+      ${sbUser && x.user_id === sbUser.id ? `<button class="icon-btn" data-review-del="${x.id}" aria-label="내 리뷰 삭제" style="float:right">🗑</button>` : ''}
+      <div style="margin-top:3px">${escapeHtml(x.comment || '')}</div>
+    </div>`).join('')
+        : '<div style="color:var(--muted);font-size:13px">아직 리뷰가 없어요. 첫 리뷰를 남겨보세요.</div>';
+    const formHtml = sbUser ? `
+    <div style="margin-top:12px">
+      <div class="row" role="radiogroup" aria-label="별점" id="reviewStars">
+        ${[1, 2, 3, 4, 5].map(n => `<button class="icon-btn" data-star="${n}" aria-label="${n}점" style="font-size:26px;color:${n <= (mine?.rating || 5) ? '#38bdf8' : 'var(--muted)'}">★</button>`).join('')}
+      </div>
+      <div class="row" style="margin-top:6px">
+        <input id="reviewComment" type="text" maxlength="200" placeholder="한줄평 (예: 국물이 진하고 교자가 맛있어요)" aria-label="한줄평" value="${escapeHtml(mine?.comment || '')}" style="flex:1;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0d1626;color:var(--text)">
+        <button class="add" id="reviewSubmit" style="flex:0 0 auto;padding:9px 16px">${mine ? '리뷰 수정' : '리뷰 등록'}</button>
+      </div>
+      <div id="reviewMsg" style="font-size:12px;color:var(--muted);margin-top:6px"></div>
+    </div>`
+        : '<div style="color:var(--muted);font-size:13px;margin-top:10px">리뷰를 쓰려면 맛집 탭 상단에서 로그인해주세요.</div>';
+    box.innerHTML = `<h4 style="margin:0 0 4px">우리 리뷰 ${rows.length ? rows.length + '개' : ''}</h4>${listHtml}${formHtml}`;
+    box.querySelectorAll('[data-review-del]').forEach(btn => {
+        btn.onclick = async () => {
+            const { error } = await sbClient.from('reviews').delete().eq('id', btn.dataset.reviewDel);
+            if (error) {
+                toast('삭제 실패: ' + error.message);
+                return;
+            }
+            toast('리뷰를 삭제했어요');
+            await loadReviewStats();
+            renderReviewSection(r);
+        };
+    });
+    if (sbUser) {
+        let picked = mine?.rating || 5;
+        const starBtns = box.querySelectorAll('[data-star]');
+        starBtns.forEach(btn => {
+            btn.onclick = () => {
+                picked = Number(btn.dataset.star);
+                starBtns.forEach(b => { b.style.color = Number(b.dataset.star) <= picked ? '#38bdf8' : 'var(--muted)'; });
+            };
+        });
+        document.getElementById('reviewSubmit').onclick = async () => {
+            const comment = document.getElementById('reviewComment').value.trim();
+            const msgEl = document.getElementById('reviewMsg');
+            const { error } = await sbClient.from('reviews').upsert({ restaurant_id: r.name, user_id: sbUser.id, rating: picked, comment }, { onConflict: 'restaurant_id,user_id' });
+            if (error) {
+                if (msgEl)
+                    msgEl.textContent = '등록 실패: ' + error.message;
+                return;
+            }
+            toast('리뷰를 등록했어요');
+            await loadReviewStats();
+            renderReviewSection(r);
+        };
+    }
+}
+async function initSupabase() {
+    renderAuthBar();
+    try {
+        // @ts-ignore CDN ESM 동적 로드 (번들러 없음)
+        const mod = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+        sbClient = mod.createClient(SUPABASE_URL, SUPABASE_KEY);
+        const { data } = await sbClient.auth.getSession();
+        sbUser = data?.session?.user || null;
+        sbClient.auth.onAuthStateChange((_event, session) => {
+            sbUser = session?.user || null;
+            renderAuthBar();
+        });
+        renderAuthBar();
+        await loadReviewStats();
+    }
+    catch (e) {
+        reviewsReady = false;
+        refreshOurReviewLines();
+    }
 }
