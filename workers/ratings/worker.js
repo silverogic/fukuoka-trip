@@ -2,7 +2,7 @@
 // GET ?q=식당검색어          → 평점 (현재 소스 차단 시 null, 정적 값 폴백)
 // GET ?type=status           → JR큐슈·후쿠오카 지하철·니시테츠 운행 상태 (각각 normal/alert/unknown)
 // GET ?type=train            → JR 큐슈 운행 정보 페이지 상태 (구버전 호환)
-// GET ?type=route&from=&to=  → Yahoo!路線情報 경로 (최대 3건)
+// GET ?type=route&from=&to=  → Yahoo!路線情報 경로 (최대 3건, 구간별 승강장 포함)
 // GET ?type=overpass&lat=&lng=&kind=hotel|convenience → 주변 시설 (캐시)
 
 const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; fukuoka-trip/1.0)' };
@@ -105,8 +105,30 @@ export default {
         const re = /ルート \d+ ([0-9:]+) → ([0-9:]+) ([0-9]+)分 ([0-9,]+) 円 乗換： ([0-9]+) 回/g;
         let m;
         while ((m = re.exec(text)) && routes.length < 3) {
-          routes.push({ depart: m[1], arrive: m[2], mins: Number(m[3]), fare: m[4], transfers: Number(m[5]) });
+          routes.push({ depart: m[1], arrive: m[2], mins: Number(m[3]), fare: m[4], transfers: Number(m[5]), segments: [] });
         }
+        // 상세 구간에서 노선/행선지/출발·도착역과 승강장([発] N番線)을 뽑는다.
+        // 승강장 표기가 없는 구간은 null로 두고 프론트에서 숨긴다.
+        const chunks = text.split(/ルート \d+ (?:早 |楽 |安 )*[0-9:]+ 発→ [0-9:]+ 着/).slice(1);
+        chunks.slice(0, routes.length).forEach((chunk, i) => {
+          const segRe = /([0-9:]+) 発 (\S+) (?:時刻表 )?(?:出口 )?地図 (.+?) ([0-9]+) 駅/g;
+          let seg;
+          while ((seg = segRe.exec(chunk))) {
+            const info = seg[3];
+            const pf = info.match(/\[発\] ([\d・]+) 番線/);
+            const pt = info.match(/\[着\] ([\d・]+) 番線/);
+            const clean = info.replace(/\[発\][\s\S]*$/, '').replace(/当駅始発 ?/, '').trim();
+            const parts = clean.split(' ');
+            const dest = parts.length > 1 && /行$/.test(parts[parts.length - 1]) ? parts.pop() : '';
+            const after = chunk.slice(segRe.lastIndex);
+            const arr = after.match(/([0-9:]+) 着(?: [0-9:]+ 発)? (\S+?)(?= 時刻表| 地図| 徒歩| ルート|$)/);
+            routes[i].segments.push({
+              line: parts.join(' '), dest,
+              from: seg[2], depart: seg[1], platformFrom: pf ? pf[1] : null,
+              to: arr ? arr[2] : null, arrive: arr ? arr[1] : null, platformTo: pt ? pt[1] : null,
+            });
+          }
+        });
         const lineMatch = text.match(/([\u4e00-\u9fffァ-ヶー]+線) [^ ]+行/);
         return respond({ from, to, routes, line: lineMatch ? lineMatch[1] : null, source: 'yahoo-transit' }, 300);
       }

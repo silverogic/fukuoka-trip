@@ -1323,6 +1323,26 @@ function fmtMins(m: number): string {
   const h = Math.floor(m / 60) % 24, mm = m % 60;
   return `${String(h).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
+// 역·방향별 승강장 (2026-12-30 Yahoo!路線情報 실측, 시간표 기준이라 당일 변경될 수 있음)
+// 메이노하마는 JR 공용이라 정보가 없어 숨긴다. 나카스카와바타는 방면에 따라 승강장이 갈린다.
+const SUBWAY_PLATFORMS: Record<string, string> = {
+  '후쿠오카공항|메이노하마·텐진 방면': '1·2번 승강장',
+  '하카타|메이노하마·텐진 방면': '2번 승강장',
+  '하카타|후쿠오카공항 방면': '1번 승강장',
+  '텐진|메이노하마 방면': '2번 승강장',
+  '텐진|하카타·후쿠오카공항 방면': '1번 승강장',
+  '나카스카와바타|메이노하마·텐진 방면': '2·4번 승강장',
+  '나카스카와바타|하카타·공항 / 가이즈카 방면': '하카타·공항 3번 · 가이즈카 1번 승강장',
+  '오호리공원|메이노하마 방면': '2번 승강장',
+  '오호리공원|텐진·하카타 방면': '1번 승강장',
+  '니시진|메이노하마 방면': '2번 승강장',
+  '니시진|텐진·하카타 방면': '1번 승강장',
+  '하카타 (나나쿠마선)|텐진미나미·하시모토 방면': '3·4번 승강장',
+  '텐진미나미|하시모토 방면': '2번 승강장',
+  '텐진미나미|하카타 방면': '1번 승강장',
+  '야쿠인|하시모토 방면': '2번 승강장',
+  '야쿠인|하카타 방면': '1번 승강장',
+};
 function renderSubwayNext(): void {
   const sel = document.getElementById('subwayStation') as HTMLSelectElement | null;
   const el = document.getElementById('subwayNext');
@@ -1344,9 +1364,11 @@ function renderSubwayNext(): void {
     if (!next.length) return `<div style="padding:8px 0"><span style="color:var(--muted)">${escapeHtml(dir.label)}</span><br>오늘 운행이 끝났어요. 첫차 <b>${fmtMins(times[0])}</b></div>`;
     const [first, ...rest] = next;
     const restHtml = rest.length ? `<div style="color:var(--muted);font-size:13px">다음 ${rest.map(t => `${fmtMins(t)} (${t - nowMins}분 후)`).join(' · ')}</div>` : '';
-    return `<div style="padding:8px 0"><span style="color:var(--muted);font-size:13px">${escapeHtml(dir.label)}</span>
+    const platform = SUBWAY_PLATFORMS[`${st.name}|${dir.label}`];
+    const platformHtml = platform ? ` <span style="background:var(--accent);color:#fff;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:700;vertical-align:middle">${escapeHtml(platform)}</span>` : '';
+    return `<div style="padding:8px 0"><span style="color:var(--muted);font-size:13px">${escapeHtml(dir.label)}</span>${platformHtml}
       <div class="big-next">${first - nowMins}분 뒤 <small>${fmtMins(first)} 출발</small></div>${restHtml}</div>`;
-  }).join('') + `<div style="color:var(--muted);font-size:12px">${dayLabel} 시간표 · 현재 ${fmtMins(now.mins)} (일본 시간)</div>`;
+  }).join('') + `<div style="color:var(--muted);font-size:12px">${dayLabel} 시간표 기준, 승강장은 당일 변경될 수 있어요 · 현재 ${fmtMins(now.mins)} (일본 시간)</div>`;
   // 역 칩 선택 상태 동기화
   document.querySelectorAll<HTMLElement>('#subwayChips [data-station]').forEach(c =>
     c.classList.toggle('on', Number(c.dataset.station) === Number(sel.value)));
@@ -1466,11 +1488,20 @@ async function loadRealRoute(fromName: string, toName: string): Promise<void> {
     const d = await r.json();
     if (!d.routes?.length) { el.innerHTML = ''; return; }
     const routeLine = (x: any) => `<b>${escapeHtml(x.depart)} → ${escapeHtml(x.arrive)}</b> · ${Number(x.mins)}분 · ¥${escapeHtml(x.fare)} · 환승 ${Number(x.transfers)}회${d.line ? ' · ' + (lineBadges(d.line) || escapeHtml(d.line)) : ''}`;
+    const platformChip = (p: any) => p ? ` <span style="background:var(--accent);color:#fff;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700;white-space:nowrap">${escapeHtml(String(p).replace(/・/g, '·'))}번 승강장</span>` : '';
+    // 구간별 승강장 (구버전 Worker 응답에는 segments가 없어 요약만 표시된다)
+    const segmentsHtml = (x: any) => Array.isArray(x.segments) && x.segments.length
+      ? `<div style="margin-top:8px;display:grid;gap:6px">${x.segments.map((seg: any) => `
+          <div style="font-size:14px;line-height:1.5">${lineBadges(seg.line || '') || `<b>${escapeHtml(seg.line || '')}</b>`}${seg.dest ? ` <span style="color:var(--muted)">${escapeHtml(seg.dest)}</span>` : ''}<br>
+          ${escapeHtml(seg.depart || '')} <b>${escapeHtml(seg.from || '')}</b>${platformChip(seg.platformFrom)} → ${escapeHtml(seg.arrive || '')} <b>${escapeHtml(seg.to || '')}</b>${platformChip(seg.platformTo)}</div>`).join('')}
+        </div><div style="color:var(--muted);font-size:12px;margin-top:6px">승강장은 시간표 기준, 당일 변경될 수 있어요</div>`
+      : '';
     const [first, ...rest] = d.routes;
     el.innerHTML = `<div style="background:#0d1626;border:1px solid var(--accent);border-radius:10px;padding:14px;margin-top:10px">
         <div style="color:var(--muted);font-size:12px">실제 노선 (Yahoo!路線情報) · 가장 빠른 경로</div>
         <div style="font-size:19px;margin-top:4px">${routeLine(first)}</div>
-        ${rest.length ? `<details style="margin-top:8px"><summary style="cursor:pointer;color:var(--accent2);font-size:13px">다른 경로 ${rest.length}개 보기</summary>${rest.map((x: any) => `<div style="padding:6px 0;font-size:14px">${routeLine(x)}</div>`).join('')}</details>` : ''}
+        ${segmentsHtml(first)}
+        ${rest.length ? `<details style="margin-top:8px"><summary style="cursor:pointer;color:var(--accent2);font-size:13px">다른 경로 ${rest.length}개 보기</summary>${rest.map((x: any) => `<div style="padding:6px 0;font-size:14px">${routeLine(x)}${segmentsHtml(x)}</div>`).join('')}</details>` : ''}
       </div>`;
   } catch { el.innerHTML = ''; }
 }
