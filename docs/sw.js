@@ -1,10 +1,16 @@
-const CACHE = 'fukuoka-trip-v3';
-const ASSETS = ['./index.html', './main.js', './data.js', './manifest.json'];
+const CACHE = 'fukuoka-trip-v4';
+const TILE_CACHE = 'fukuoka-tiles-v1';
+const ASSETS = ['./index.html', './main.js', './data.js', './manifest.json', './images/favicon.png'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== TILE_CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
 });
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith('http')) return;
@@ -13,7 +19,7 @@ self.addEventListener('fetch', (e) => {
       const hit = await cache.match(e.request);
       if (hit) return hit;
       const res = await fetch(e.request);
-      cache.put(e.request, res.clone());
+      if (res.ok || res.type === 'opaque') cache.put(e.request, res.clone());
       return res;
     }));
     return;
@@ -21,8 +27,10 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     fetch(e.request)
       .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copy));
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copy));
+        }
         return res;
       })
       .catch(() => caches.match(e.request))
