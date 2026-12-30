@@ -63,6 +63,46 @@ export const PLACES: Place[] = ([
 
 ] as PlaceTuple[]).map(([id,name,cat,area,mins,cost,desc,query,lat,lng]): Place => ({id,name,cat,area,mins,cost,desc,query,lat,lng}));
 
+// 장소 실제 사진 (위키미디어·공식 사이트 등 공개 이미지 핫링크, 실패 시 폴백)
+export const PLACE_IMAGES: Record<string, string> = {
+  'dazaifu': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/20100719_Dazaifu_Tenmangu_Shrine_3328.jpg/960px-20100719_Dazaifu_Tenmangu_Shrine_3328.jpg',
+  'ohori': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3a/%E5%A4%A7%E6%BF%A0%E5%85%AC%E5%9C%92_%283359545709%29.jpg/960px-%E5%A4%A7%E6%BF%A0%E5%85%AC%E5%9C%92_%283359545709%29.jpg',
+  'fukuoka-tower': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Fukuoka_Tower_2010-01-18.jpg/960px-Fukuoka_Tower_2010-01-18.jpg',
+  'canal-city': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Canal_City_HAKATA_%2C_%E3%82%AD%E3%83%A3%E3%83%8A%E3%83%AB%E3%82%B7%E3%83%86%E3%82%A3%E5%8D%9A%E5%A4%9A_-_panoramio.jpg/960px-Canal_City_HAKATA_%2C_%E3%82%AD%E3%83%A3%E3%83%8A%E3%83%AB%E3%82%B7%E3%83%86%E3%82%A3%E5%8D%9A%E5%A4%9A_-_panoramio.jpg',
+  'kushida': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/Kushidajinjafukuoka01.jpg/960px-Kushidajinjafukuoka01.jpg',
+  'nakasu-yatai': 'https://tabihime.com/media/2026/07/nakasu-yatai-960x640.webp',
+  'ichiran': 'https://cdn.japan-travel-note.com/images/00280/01.jpg',
+  'shinshin': 'https://ramenblog.info/wp-content/uploads/2022/05/bb366cad8e9a7ea11832160f3daa4795-18.jpg',
+  'motsunabe': 'https://tblg.k-img.com/restaurant/images/Rvw/106473/320x320_square_106473582.jpg',
+  'mizutaki': 'https://ubusunasanami.com/wp-content/uploads/2025/05/%E6%B0%B4%E7%82%8A%E3%81%8D_01-1024x683.jpg',
+  'sushi': 'https://tenjinsite.jp/img_common/fukae/hyotan/01.jpg',
+  'tenjin-underground': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/Tenjin-underground-mall.jpg/960px-Tenjin-underground-mall.jpg',
+  'daimyo': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/07/Daimyoumachi01.jpg/960px-Daimyoumachi01.jpg',
+  'yanagibashi': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Yanagibashi_Rengo_Ichiba_by_LWY_in_Fukuoka.jpg/960px-Yanagibashi_Rengo_Ichiba_by_LWY_in_Fukuoka.jpg',
+  'hakata-station': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/JR_Hakata_City_2011_Jan.jpg/960px-JR_Hakata_City_2011_Jan.jpg',
+  'marine-world': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/57/Marine_World_Uminonakamichi_2.JPG/960px-Marine_World_Uminonakamichi_2.JPG',
+  'nanzoin': 'https://nanzoin.net/wp-content/themes/biz-ot-001/images/top/top.png',
+  'yufuin': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f5/Yufuin_Onsen_-Mus%C5%8Den_02.jpg/960px-Yufuin_Onsen_-Mus%C5%8Den_02.jpg',
+  'beppu': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Beppu_Chinoike-jigoku03n3200.jpg/960px-Beppu_Chinoike-jigoku03n3200.jpg',
+  'itoshima': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/Sakurai_Futamigaura.jpg/960px-Sakurai_Futamigaura.jpg',
+  'paypay-dome': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/06/Mizuho_PayPay_dome_Fukuoka_2025.jpg/960px-Mizuho_PayPay_dome_Fukuoka_2025.jpg',
+  'kego-park': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/Fukuoka_Kego_Park_2013.jpg/960px-Fukuoka_Kego_Park_2013.jpg',
+  'ramen-stadium': 'https://canalcity.co.jp/theme/canalcity/assets/img/ra-sta/top/shop/shop-item01.png',
+  'dessert': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/76/Sembikiya_The_Amaou_%28Ama-oh%29_Strawberry_%284291003170%29.jpg/960px-Sembikiya_The_Amaou_%28Ama-oh%29_Strawberry_%284291003170%29.jpg',
+  'karato': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/48/%E5%94%90%E6%88%B8%E5%B8%82%E5%A0%B4202309.jpg/960px-%E5%94%90%E6%88%B8%E5%B8%82%E5%A0%B4202309.jpg',
+  'akama': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Akama_jingu.JPG/960px-Akama_jingu.JPG',
+  'mojiko': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/140721_Mojiko_Retro_Kitakyushu_Japan01s3.jpg/960px-140721_Mojiko_Retro_Kitakyushu_Japan01s3.jpg',
+  'shimonoseki-ferry': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Hamayuu_in_Port_of_Shimonoseki.jpg/960px-Hamayuu_in_Port_of_Shimonoseki.jpg',
+  'kumamoto-castle': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Kumamoto_Castle_Keep_Tower_20221022-3.jpg/960px-Kumamoto_Castle_Keep_Tower_20221022-3.jpg',
+  'suizenji': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/Kumamoto_Suizenji-jojuen01n4272.jpg/960px-Kumamoto_Suizenji-jojuen01n4272.jpg',
+  'aso': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/20140516%E9%98%BF%E8%98%87%E5%B1%B1%E5%BA%83%E5%9F%9F.jpg/960px-20140516%E9%98%BF%E8%98%87%E5%B1%B1%E5%BA%83%E5%9F%9F.jpg',
+  'kurokawa': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/42/Kurokawa_Onsen_-%E6%B8%A9%E6%B3%89%E8%A1%97.jpg/960px-Kurokawa_Onsen_-%E6%B8%A9%E6%B3%89%E8%A1%97.jpg',
+  'shimotori': 'https://upload.wikimedia.org/wikipedia/commons/3/39/Shimotori_shop_street_Shintengai_1.jpg',
+  'kumamoto-ramen': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Kumamoro-ramen.jpg/960px-Kumamoro-ramen.jpg',
+  'yanagawa-onsen': 'https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Yanagawa-kawakudari.jpg/960px-Yanagawa-kawakudari.jpg',
+  'harazuru': 'https://upload.wikimedia.org/wikipedia/commons/4/4a/Harazuru_Onsen.JPG',
+};
+
 // ---- 맛집 웨이팅·예약 정보 ----
 export const FOOD_TIPS: Record<string, { wait: string; reserve?: string }> = {
   ichiran: { wait: '주말 점심 웨이팅 30분~1시간. 오픈 직후나 밤 10시 이후가 한산해요.' },

@@ -1,5 +1,5 @@
 import {
-  PLACES, FOOD_TIPS, DAY_COLORS, RATINGS_WORKER, CATS, DAYS, WMO,
+  PLACES, PLACE_IMAGES, FOOD_TIPS, DAY_COLORS, RATINGS_WORKER, CATS, DAYS, WMO,
   STATIONS, ROUTES, CHECK_ITEMS, PHRASES,
   RESTAURANTS, FOOD_GENRES, GENRE_IMAGES,
   SOUVENIRS, SOUVENIR_IMAGES, SOUVENIR_SPOTS,
@@ -160,6 +160,7 @@ function renderCatalog(){
     
     .map(p => `
     <article class="card" data-place-card="${p.id}">
+      <div class="place-img" style="position:relative;height:140px;border-radius:14px 14px 0 0;overflow:hidden;background:linear-gradient(135deg,#0068b7,#38bdf8);display:flex;align-items:center;justify-content:center;font-size:36px" aria-hidden="true">📍${PLACE_IMAGES[p.id] ? `<img src="${PLACE_IMAGES[p.id]}" alt="${escapeHtml(p.name)} 실제 사진" loading="lazy" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:140px;object-fit:cover;display:block">` : ''}</div>
       <div class="row"><h3 style="flex:1">${p.name}</h3><button class="icon-btn" data-fav-place="${p.id}" aria-label="북마크하기" style="font-size:20px;color:${typeof favPlaces !== 'undefined' && favPlaces.includes(p.id) ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(typeof favPlaces !== 'undefined' && favPlaces.includes(p.id))}</button></div>
       <div class="meta">
         <span class="tag">${p.cat}</span><span class="tag">${p.area}</span>

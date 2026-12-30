@@ -23,6 +23,7 @@
   .chip{border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:999px;padding:7px 13px;font-size:13px;cursor:pointer}
   .chip.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+  .place-img{margin:-14px -14px 0}@media(max-width:640px){.place-img{margin:-11px -11px 0}}
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:7px}
   .card h3{margin:0;font-size:16px}
   .meta{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px}
@@ -455,8 +456,8 @@
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
 <!-- 버전 올릴 때 main.js와 data.js 쿼리를 같이 올릴 것 -->
-<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-107"}}</script>
-<script type="module" src="./main.js?v=20261230-107"></script>
+<script type="importmap">{"imports":{"./data.js":"./data.js?v=20261230-108"}}</script>
+<script type="module" src="./main.js?v=20261230-108"></script>
 <div id="toast" role="status"></div>
 <div id="foodModal"><div class="sheet" id="foodModalSheet"></div></div>
 <div id="authModal" role="dialog" aria-modal="true" aria-label="로그인"><div class="sheet" id="authModalSheet"></div></div>
