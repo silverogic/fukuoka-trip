@@ -20,6 +20,10 @@ let sbUser = null;
 let reviewsReady = null; // null=확인 중, false=테이블 준비 전/연결 실패
 const reviewStats = new Map();
 let currentReviewRestaurant = null;
+let budgetSyncReady = null; // null=확인 중, false=테이블 준비 전
+let budgetSyncNote = '';
+let budgetEditIdx = null;
+let budgetSyncTimer = null;
 let plan = Array.from({ length: DAYS }, () => []);
 function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, (ch) => (ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '"' ? '&quot;' : '&#39;'));
@@ -1470,6 +1474,85 @@ let budgetCap = cacheGet('budgetCap') || 0;
 function krwText(yen) {
     return jpyRate ? ` · 약 ${Math.round(yen * jpyRate).toLocaleString()}원` : '';
 }
+function saveBudgetLocal() {
+    cacheSet('budgetItems', budgetItems, 90 * 24 * 60 * 60 * 1000);
+    cacheSet('budgetCap', budgetCap, 90 * 24 * 60 * 60 * 1000);
+}
+function budgetNoteText() {
+    if (!sbUser)
+        return '로그인하면 예산이 계정에 저장돼 다른 기기에서도 이어서 볼 수 있어요. 지금은 이 기기에만 저장돼요.';
+    if (budgetSyncReady === false)
+        return '계정 저장을 준비 중이에요. 지금 입력한 내용은 이 기기에 저장돼요.';
+    if (budgetSyncNote)
+        return budgetSyncNote;
+    return '로그인 계정에 저장 중이에요. 다른 기기에서 로그인하면 같은 예산이 보여요.';
+}
+async function pushBudgetToServer() {
+    if (!sbClient || !sbUser)
+        return;
+    try {
+        const { error } = await sbClient.from('budgets').upsert({ user_id: sbUser.id, total_budget: budgetCap, items: budgetItems, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+        if (error)
+            throw error;
+        budgetSyncReady = true;
+        budgetSyncNote = '계정에 저장했어요 · ' + new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+    }
+    catch (e) {
+        budgetSyncReady = false;
+    }
+    renderBudget();
+}
+function scheduleBudgetSync() {
+    saveBudgetLocal();
+    if (!sbUser)
+        return;
+    if (budgetSyncTimer)
+        clearTimeout(budgetSyncTimer);
+    budgetSyncTimer = setTimeout(() => { pushBudgetToServer(); }, 600);
+}
+async function syncBudgetFromServer() {
+    if (!sbClient || !sbUser)
+        return;
+    try {
+        const { data, error } = await sbClient.from('budgets')
+            .select('total_budget,items').eq('user_id', sbUser.id).maybeSingle();
+        if (error)
+            throw error;
+        budgetSyncReady = true;
+        const serverItems = Array.isArray(data?.items) ? data.items : [];
+        const serverCap = Number(data?.total_budget) || 0;
+        if (!data) {
+            // 서버에 아직 없음: 로컬 내용을 계정으로 올림 (유실 방지)
+            budgetSyncNote = (budgetItems.length || budgetCap) ? '이 기기의 예산을 계정에 저장했어요.' : '';
+            await pushBudgetToServer();
+            return;
+        }
+        if (serverItems.length || serverCap) {
+            // 둘 다 있으면 병합: 항목은 날짜+이름+금액 중복 제거, 총예산은 서버 값 우선(없으면 로컬)
+            const key = (i) => `${i.date || ''}|${i.name}|${i.amount}`;
+            const seen = new Set(serverItems.map(key));
+            const merged = [...serverItems, ...budgetItems.filter(i => !seen.has(key(i)))];
+            const added = merged.length - serverItems.length;
+            budgetItems = merged;
+            budgetCap = serverCap || budgetCap;
+            budgetSyncNote = added > 0
+                ? `계정 예산을 불러오고, 이 기기에만 있던 항목 ${added}개를 합쳤어요.`
+                : '계정에 저장된 예산을 불러왔어요.';
+            saveBudgetLocal();
+            if (added > 0 || (!serverCap && budgetCap))
+                await pushBudgetToServer();
+        }
+        else if (budgetItems.length || budgetCap) {
+            budgetSyncNote = '이 기기의 예산을 계정에 저장했어요.';
+            await pushBudgetToServer();
+            return;
+        }
+    }
+    catch (e) {
+        budgetSyncReady = false; // 테이블 생성 전 등 — 로컬 저장으로 계속 동작
+    }
+    renderBudget();
+}
 function renderBudget() {
     const list = document.getElementById('budgetList');
     const total = document.getElementById('budgetTotal');
@@ -1479,6 +1562,9 @@ function renderBudget() {
     const dateInput = document.getElementById('budgetDate');
     if (!list || !total || !summary)
         return;
+    const noteEl = document.getElementById('budgetSyncNote');
+    if (noteEl)
+        noteEl.textContent = budgetNoteText();
     if (capInput && document.activeElement !== capInput)
         capInput.value = budgetCap ? String(budgetCap) : '';
     if (capKrw)
@@ -1526,20 +1612,36 @@ function renderBudget() {
         <div class="row" style="border-bottom:1px solid var(--line);padding-bottom:6px">
           <b style="flex:1">${label}</b><span style="color:var(--accent2);font-weight:700">¥${daySum.toLocaleString()}${krwText(daySum)}</span>
         </div>
-        ${rows.map(({ item, idx }) => `<div class="row" style="padding:6px 0"><span style="flex:1">${escapeHtml(item.name)}</span><span>¥${item.amount.toLocaleString()}</span><button class="icon-btn" data-budget-del="${idx}" aria-label="삭제">✕</button></div>`).join('')}
+        ${rows.map(({ item, idx }) => `<div class="row" style="padding:6px 0"><span style="flex:1">${escapeHtml(item.name)}</span><span>¥${item.amount.toLocaleString()}</span><button class="icon-btn" data-budget-edit="${idx}" aria-label="수정">✏️</button><button class="icon-btn" data-budget-del="${idx}" aria-label="삭제">✕</button></div>`).join('')}
       </div>`;
         }).join('');
     }
     total.innerHTML = `전체 합계 ¥${sum.toLocaleString()}${krwText(sum)}`;
     list.querySelectorAll('[data-budget-del]').forEach(btn => btn.onclick = () => {
         budgetItems.splice(Number(btn.dataset.budgetDel), 1);
-        cacheSet('budgetItems', budgetItems, 90 * 24 * 60 * 60 * 1000);
+        budgetEditIdx = null;
+        scheduleBudgetSync();
         renderBudget();
+    });
+    list.querySelectorAll('[data-budget-edit]').forEach(btn => btn.onclick = () => {
+        const idx = Number(btn.dataset.budgetEdit);
+        const item = budgetItems[idx];
+        if (!item)
+            return;
+        budgetEditIdx = idx;
+        document.getElementById('budgetDate').value = item.date || '';
+        document.getElementById('budgetName').value = item.name;
+        document.getElementById('budgetAmount').value = String(item.amount);
+        const addBtn = document.getElementById('budgetAddBtn');
+        if (addBtn)
+            addBtn.textContent = '수정 저장';
+        document.getElementById('budgetName')?.focus();
+        toast('위 입력칸에서 고친 뒤 "수정 저장"을 눌러주세요.');
     });
 }
 document.getElementById('budgetCap')?.addEventListener('input', (e) => {
     budgetCap = Number(e.target.value) || 0;
-    cacheSet('budgetCap', budgetCap, 90 * 24 * 60 * 60 * 1000);
+    scheduleBudgetSync();
     renderBudget();
 });
 document.getElementById('budgetAddBtn')?.addEventListener('click', () => {
@@ -1550,8 +1652,18 @@ document.getElementById('budgetAddBtn')?.addEventListener('click', () => {
         toast('항목과 금액을 입력해주세요.');
         return;
     }
-    budgetItems.push({ name, amount, date: date || undefined });
-    cacheSet('budgetItems', budgetItems, 90 * 24 * 60 * 60 * 1000);
+    if (budgetEditIdx !== null && budgetItems[budgetEditIdx]) {
+        budgetItems[budgetEditIdx] = { name, amount, date: date || undefined };
+        budgetEditIdx = null;
+        const addBtn = document.getElementById('budgetAddBtn');
+        if (addBtn)
+            addBtn.textContent = '추가';
+        toast('항목을 수정했어요.');
+    }
+    else {
+        budgetItems.push({ name, amount, date: date || undefined });
+    }
+    scheduleBudgetSync();
     document.getElementById('budgetName').value = '';
     document.getElementById('budgetAmount').value = '';
     renderBudget();
@@ -1934,10 +2046,19 @@ async function initSupabase() {
         const { data } = await sbClient.auth.getSession();
         sbUser = data?.session?.user || null;
         sbClient.auth.onAuthStateChange((_event, session) => {
+            const prevId = sbUser?.id;
             sbUser = session?.user || null;
             renderAuthTop();
+            if (sbUser && sbUser.id !== prevId)
+                syncBudgetFromServer();
+            if (!sbUser) {
+                budgetSyncNote = '';
+                renderBudget();
+            }
         });
         renderAuthTop();
+        if (sbUser)
+            syncBudgetFromServer();
         await loadReviewStats();
     }
     catch (e) {
