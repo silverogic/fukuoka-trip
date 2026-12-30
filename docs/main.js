@@ -30,6 +30,11 @@ function savePlan() {
         localStorage.setItem('fukuoka-plan', JSON.stringify(state.plan));
     }
     catch (e) { }
+    scheduleUserSync();
+}
+function saveDaySouvenir() {
+    cacheSet('daySouvenir', state.daySouvenir, 90 * 24 * 60 * 60 * 1000);
+    scheduleUserSync();
 }
 function renderFilters() {
     const filtersEl = document.getElementById('filters');
@@ -135,7 +140,7 @@ function renderPlanner() {
             return;
         state.plan.splice(d, 1);
         state.daySouvenir.splice(d, 1);
-        cacheSet('daySouvenir', state.daySouvenir, 90 * 24 * 60 * 60 * 1000);
+        saveDaySouvenir();
         savePlan();
         renderCatalog();
         renderPlanner();
@@ -143,7 +148,7 @@ function renderPlanner() {
     });
     document.querySelectorAll('[data-day-souvenir]').forEach(sel => sel.onchange = () => {
         state.daySouvenir[Number(sel.dataset.daySouvenir)] = sel.value;
-        cacheSet('daySouvenir', state.daySouvenir, 90 * 24 * 60 * 60 * 1000);
+        saveDaySouvenir();
         toast('일정에 기념품을 연결했어요.');
     });
     document.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => {
@@ -200,7 +205,7 @@ document.getElementById('clearBtn').onclick = () => {
     if (confirm('일정을 모두 지울까요?')) {
         state.plan = Array.from({ length: DAYS }, () => []);
         state.daySouvenir = [];
-        cacheSet('daySouvenir', state.daySouvenir, 90 * 24 * 60 * 60 * 1000);
+        saveDaySouvenir();
         savePlan();
         renderCatalog();
         renderPlanner();
@@ -701,7 +706,7 @@ document.getElementById('jpyInput')?.addEventListener('input', (e) => {
     out.textContent = rate ? `¥${v.toLocaleString()} ≈ ${Math.round(v * rate).toLocaleString()}원` : '환율을 불러오는 중이에요.';
 });
 function renderChecklist() {
-    const saved = cacheGet('checklist') || [];
+    const saved = state.checklist;
     const el = document.getElementById('checklist');
     if (!el)
         return;
@@ -710,9 +715,9 @@ function renderChecklist() {
       <input type="checkbox" data-check="${i}" ${saved[i] ? 'checked' : ''}> ${item}
     </label>`).join('');
     el.querySelectorAll('[data-check]').forEach(cb => cb.addEventListener('change', () => {
-        const state = cacheGet('checklist') || [];
-        state[Number(cb.dataset.check)] = cb.checked;
-        cacheSet('checklist', state, 90 * 24 * 60 * 60 * 1000);
+        state.checklist[Number(cb.dataset.check)] = cb.checked;
+        cacheSet('checklist', state.checklist, 90 * 24 * 60 * 60 * 1000);
+        scheduleUserSync();
         renderChecklist();
     }));
 }
@@ -1110,6 +1115,7 @@ function lodgingDist(lat, lng) {
 function setLodging(l) {
     state.lodging = l;
     cacheSet('lodging', l, 90 * 24 * 60 * 60 * 1000);
+    scheduleUserSync();
     document.getElementById('lodgingStatus').innerHTML = `저장됨: <b style="color:var(--text)">${escapeHtml(l.name)}</b> — 맛집·관광 카드에 거리가 표시되고, 교통 출발지로 선택할 수 있어요.`;
     renderCatalog();
     renderFood();
@@ -1148,6 +1154,7 @@ document.getElementById('lodgingClearBtn')?.addEventListener('click', () => {
         localStorage.removeItem('fukuoka-cache:lodging');
     }
     catch { /* 무시 */ }
+    scheduleUserSync();
     const el = document.getElementById('lodgingStatus');
     if (el)
         el.textContent = '아직 설정된 숙소가 없어요.';
@@ -1200,6 +1207,7 @@ function toggleFav(name) {
         toast(`${name} 북마크했어요.`);
     }
     cacheSet('favRestaurants', state.favRestaurants, 90 * 24 * 60 * 60 * 1000);
+    scheduleUserSync();
     renderFood();
     renderFavList();
     renderFoodMarkers();
@@ -1301,6 +1309,7 @@ function toggleFavPlace(id) {
         toast(`${p?.name || '장소'} 북마크했어요.`);
     }
     cacheSet('favPlaces', state.favPlaces, 90 * 24 * 60 * 60 * 1000);
+    scheduleUserSync();
     renderCatalog();
     renderMarkers();
 }
@@ -1452,6 +1461,7 @@ document.getElementById('hotelCards')?.addEventListener('click', (e) => {
             toast(`${HOTELS.find(h => h.id === id)?.name || '호텔'} 북마크했어요.`);
         }
         cacheSet('favHotels', state.favHotels, 90 * 24 * 60 * 60 * 1000);
+        scheduleUserSync();
         renderHotels();
         renderHotelMarkers();
         return;
@@ -1502,6 +1512,7 @@ document.getElementById('souvenirList')?.addEventListener('click', (e) => {
     const name = btn.dataset.favSouvenir;
     state.favSouvenirs = state.favSouvenirs.includes(name) ? state.favSouvenirs.filter(n => n !== name) : [...state.favSouvenirs, name];
     cacheSet('favSouvenirs', state.favSouvenirs, 90 * 24 * 60 * 60 * 1000);
+    scheduleUserSync();
     renderSouvenirs();
     renderPlanner();
 });
@@ -1601,6 +1612,7 @@ function importFromUrl() {
         state.favRestaurants = normalizeFavNames([...state.favRestaurants, ...names]);
         if (state.favRestaurants.length !== before) {
             cacheSet('favRestaurants', state.favRestaurants, 90 * 24 * 60 * 60 * 1000);
+            scheduleUserSync();
             renderFood();
             renderFavList();
             renderFoodMarkers();
@@ -1613,6 +1625,7 @@ function importFromUrl() {
         const ids = decodeURIComponent(favP).split('|').filter(Boolean);
         state.favPlaces = [...new Set([...state.favPlaces, ...ids])];
         cacheSet('favPlaces', state.favPlaces, 90 * 24 * 60 * 60 * 1000);
+        scheduleUserSync();
         renderCatalog();
         renderMarkers();
         changed = true;
@@ -1622,6 +1635,7 @@ function importFromUrl() {
         const names = decodeURIComponent(favS).split('|').filter(Boolean);
         state.favSouvenirs = [...new Set([...state.favSouvenirs, ...names])];
         cacheSet('favSouvenirs', state.favSouvenirs, 90 * 24 * 60 * 60 * 1000);
+        scheduleUserSync();
         renderSouvenirs();
         renderPlanner();
         changed = true;
@@ -1787,6 +1801,233 @@ async function syncBudgetFromServer() {
     }
     renderBudget();
 }
+function currentUserData() {
+    return {
+        plan: state.plan.map(day => [...day]),
+        daySouvenir: [...state.daySouvenir],
+        favRestaurants: [...state.favRestaurants],
+        favPlaces: [...state.favPlaces],
+        favHotels: [...state.favHotels],
+        favSouvenirs: [...state.favSouvenirs],
+        lodging: state.lodging ? { ...state.lodging } : null,
+        checklist: [...state.checklist],
+    };
+}
+function sanitizeUserData(raw) {
+    const strArr = (v) => Array.isArray(v) ? [...new Set(v.filter((x) => typeof x === 'string'))] : [];
+    const seenPlan = new Set();
+    const plan = (Array.isArray(raw?.plan) ? raw.plan : []).slice(0, MAX_DAYS).map((day) => (Array.isArray(day) ? day : []).filter((id) => {
+        if (typeof id !== 'string' || seenPlan.has(id) || !PLACES.some(p => p.id === id))
+            return false;
+        seenPlan.add(id);
+        return true;
+    }));
+    const lodging = raw?.lodging && typeof raw.lodging.name === 'string'
+        && Number.isFinite(Number(raw.lodging.lat)) && Number.isFinite(Number(raw.lodging.lng))
+        ? { name: raw.lodging.name, lat: Number(raw.lodging.lat), lng: Number(raw.lodging.lng) } : null;
+    return {
+        plan,
+        daySouvenir: (Array.isArray(raw?.daySouvenir) ? raw.daySouvenir : []).slice(0, MAX_DAYS)
+            .map((n) => typeof n === 'string' && SOUVENIRS.some(sv => sv.name === n) ? n : ''),
+        favRestaurants: normalizeFavNames(strArr(raw?.favRestaurants)),
+        favPlaces: strArr(raw?.favPlaces).filter(id => PLACES.some(p => p.id === id)),
+        favHotels: strArr(raw?.favHotels).filter(id => HOTELS.some(h => h.id === id)),
+        favSouvenirs: strArr(raw?.favSouvenirs),
+        lodging,
+        checklist: (Array.isArray(raw?.checklist) ? raw.checklist : []).slice(0, CHECK_ITEMS.length).map(Boolean),
+    };
+}
+function userDataIsEmpty(d) {
+    return !d.plan.some(day => day.length) && !d.daySouvenir.some(Boolean)
+        && !d.favRestaurants.length && !d.favPlaces.length && !d.favHotels.length
+        && !d.favSouvenirs.length && !d.lodging && !d.checklist.some(Boolean);
+}
+function mergeUserData(server, local, localWinsSingles) {
+    const union = (a, b) => [...a, ...b.filter(x => !a.includes(x))];
+    const days = Math.max(server.plan.length, local.plan.length, DAYS);
+    const seen = new Set();
+    const plan = [];
+    let added = 0;
+    for (let d = 0; d < Math.min(days, MAX_DAYS); d++) {
+        const day = [];
+        for (const id of [...(server.plan[d] || []), ...(local.plan[d] || [])]) {
+            if (seen.has(id))
+                continue;
+            seen.add(id);
+            day.push(id);
+            if (!(server.plan[d] || []).includes(id) && !server.plan.flat().includes(id))
+                added++;
+        }
+        plan.push(day);
+    }
+    const favRestaurants = union(server.favRestaurants, local.favRestaurants);
+    const favPlaces = union(server.favPlaces, local.favPlaces);
+    const favHotels = union(server.favHotels, local.favHotels);
+    const favSouvenirs = union(server.favSouvenirs, local.favSouvenirs);
+    added += (favRestaurants.length - server.favRestaurants.length)
+        + (favPlaces.length - server.favPlaces.length)
+        + (favHotels.length - server.favHotels.length)
+        + (favSouvenirs.length - server.favSouvenirs.length);
+    const daySouvenir = Array.from({ length: plan.length }, (_, d) => localWinsSingles ? (local.daySouvenir[d] || server.daySouvenir[d] || '')
+        : (server.daySouvenir[d] || local.daySouvenir[d] || ''));
+    const checklist = Array.from({ length: CHECK_ITEMS.length }, (_, i) => !!(server.checklist[i] || local.checklist[i]));
+    const lodging = localWinsSingles ? (local.lodging || server.lodging) : (server.lodging || local.lodging);
+    return { merged: { plan, daySouvenir, favRestaurants, favPlaces, favHotels, favSouvenirs, lodging, checklist }, added };
+}
+function persistUserDataLocal() {
+    const ttl = 90 * 24 * 60 * 60 * 1000;
+    try {
+        localStorage.setItem('fukuoka-plan', JSON.stringify(state.plan));
+    }
+    catch (e) { }
+    cacheSet('daySouvenir', state.daySouvenir, ttl);
+    cacheSet('favRestaurants', state.favRestaurants, ttl);
+    cacheSet('favPlaces', state.favPlaces, ttl);
+    cacheSet('favHotels', state.favHotels, ttl);
+    cacheSet('favSouvenirs', state.favSouvenirs, ttl);
+    cacheSet('checklist', state.checklist, ttl);
+    if (state.lodging)
+        cacheSet('lodging', state.lodging, ttl);
+    else
+        try {
+            localStorage.removeItem('fukuoka-cache:lodging');
+        }
+        catch { /* 무시 */ }
+}
+function applyUserData(d) {
+    const lodgingChanged = JSON.stringify(state.lodging) !== JSON.stringify(d.lodging);
+    state.plan = d.plan.length ? d.plan : Array.from({ length: DAYS }, () => []);
+    state.daySouvenir = d.daySouvenir;
+    state.favRestaurants = d.favRestaurants;
+    state.favPlaces = d.favPlaces;
+    state.favHotels = d.favHotels;
+    state.favSouvenirs = d.favSouvenirs;
+    state.lodging = d.lodging;
+    state.checklist = d.checklist;
+    persistUserDataLocal();
+    const statusEl = document.getElementById('lodgingStatus');
+    if (statusEl)
+        statusEl.innerHTML = state.lodging
+            ? `저장됨: <b style="color:var(--text)">${escapeHtml(state.lodging.name)}</b> — 맛집·관광 카드에 거리가 표시되고, 교통 출발지로 선택할 수 있어요.`
+            : '아직 설정된 숙소가 없어요.';
+    renderCatalog();
+    renderPlanner();
+    renderMarkers();
+    renderFood();
+    renderFavList();
+    renderFoodMarkers();
+    renderHotels();
+    renderHotelMarkers();
+    renderSouvenirs();
+    renderChecklist();
+    drawLodgingMarkers();
+    if (lodgingChanged)
+        initTransport();
+}
+function userSyncNoteText() {
+    if (!state.sbUser)
+        return '로그인하면 일정·북마크·내 숙소·체크리스트가 계정에 저장돼 다른 기기에서도 이어서 볼 수 있어요. 지금은 이 기기에만 저장돼요.';
+    if (state.userSyncReady === false)
+        return '계정 저장을 준비 중이에요. 지금 입력한 내용은 이 기기에 저장돼요.';
+    if (state.userSyncNote)
+        return state.userSyncNote;
+    return '로그인 계정에 저장 중이에요. 다른 기기에서 로그인하면 같은 일정·북마크가 보여요.';
+}
+function renderUserSyncNotes() {
+    document.querySelectorAll('.user-sync-note').forEach(el => { el.textContent = userSyncNoteText(); });
+}
+async function pushUserDataToServer() {
+    if (!state.sbClient || !state.sbUser)
+        return;
+    const userId = state.sbUser.id;
+    const run = async () => {
+        if (!state.sbUser || state.sbUser.id !== userId)
+            return;
+        try {
+            const { error } = await state.sbClient.from('user_data').upsert({ user_id: userId, data: currentUserData(), updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+            if (error)
+                throw error;
+            state.userSyncReady = true;
+            state.userSyncNote = '계정에 저장했어요 · ' + new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+        }
+        catch (e) {
+            state.userSyncReady = false; // 테이블 생성 전 등 — 로컬 저장으로 계속 동작
+        }
+        renderUserSyncNotes();
+    };
+    // 연속 변경 시 마지막 상태가 이기도록 순서대로 실행
+    state.userSyncPushChain = (state.userSyncPushChain || Promise.resolve()).then(run, run);
+    await state.userSyncPushChain;
+}
+function scheduleUserSync() {
+    if (!state.sbUser)
+        return; // 로그아웃 상태는 기존 localStorage 동작 유지
+    if (state.userSyncLoading) {
+        state.userSyncDirty = true;
+        return;
+    }
+    if (state.userSyncTimer)
+        clearTimeout(state.userSyncTimer);
+    state.userSyncTimer = setTimeout(() => { pushUserDataToServer(); }, 600);
+}
+async function syncUserDataFromServer() {
+    if (!state.sbClient || !state.sbUser)
+        return;
+    const userId = state.sbUser.id;
+    if (state.userSyncUserId === userId && state.userSyncPromise)
+        return state.userSyncPromise;
+    if (state.userSyncUserId === userId && state.userSyncReady === true)
+        return;
+    state.userSyncUserId = userId;
+    if (state.userSyncTimer) {
+        clearTimeout(state.userSyncTimer);
+        state.userSyncTimer = null;
+    }
+    state.userSyncLoading = true;
+    state.userSyncDirty = false;
+    const run = (async () => {
+        try {
+            const { data, error } = await state.sbClient.from('user_data')
+                .select('data').eq('user_id', userId).maybeSingle();
+            if (error)
+                throw error;
+            if (!state.sbUser || state.sbUser.id !== userId)
+                return;
+            state.userSyncReady = true;
+            const local = sanitizeUserData(currentUserData());
+            const server = data ? sanitizeUserData(data.data) : null;
+            if (!server || userDataIsEmpty(server)) {
+                // 서버에 아직 없음(또는 비어 있음): 이 기기 내용을 계정으로 올림 (유실 방지)
+                state.userSyncNote = userDataIsEmpty(local) ? '' : '이 기기의 일정·북마크를 계정에 저장했어요.';
+                state.userSyncLoading = false;
+                renderUserSyncNotes();
+                await pushUserDataToServer();
+                return;
+            }
+            const { merged, added } = mergeUserData(server, local, state.userSyncDirty);
+            const changed = JSON.stringify(merged) !== JSON.stringify(server);
+            state.userSyncNote = added > 0
+                ? `계정 내용을 불러오고, 이 기기에만 있던 항목 ${added}개를 합쳤어요.`
+                : '계정에 저장된 일정·북마크를 불러왔어요.';
+            applyUserData(merged);
+            state.userSyncLoading = false;
+            renderUserSyncNotes();
+            if (changed || state.userSyncDirty)
+                await pushUserDataToServer();
+        }
+        catch (e) {
+            state.userSyncReady = false; // 테이블 생성 전 등 — 로컬 저장으로 계속 동작
+            renderUserSyncNotes();
+        }
+        finally {
+            state.userSyncLoading = false;
+            state.userSyncDirty = false;
+            state.userSyncPromise = null;
+        }
+    })();
+    state.userSyncPromise = run;
+    return run;
+}
 function renderBudget() {
     const list = document.getElementById('budgetList');
     const total = document.getElementById('budgetTotal');
@@ -1912,6 +2153,7 @@ function init() {
     state.favPlaces = (cacheGet('favPlaces') || []).filter(id => PLACES.some(p => p.id === id));
     state.favHotels = (cacheGet('favHotels') || []).filter(id => HOTELS.some(h => h.id === id));
     state.daySouvenir = cacheGet('daySouvenir') || [];
+    state.checklist = (cacheGet('checklist') || []).map(Boolean);
     loadPlan();
     // 첫 렌더
     renderFilters();
@@ -1929,6 +2171,7 @@ function init() {
     renderSouvenirs();
     renderHotels();
     renderBudget();
+    renderUserSyncNotes();
     drawLodgingMarkers();
     if (state.lodging) {
         const el = document.getElementById('lodgingStatus');
@@ -2053,6 +2296,7 @@ function openHotelModal(h) {
             else
                 state.favHotels.push(h.id);
             cacheSet('favHotels', state.favHotels, 90 * 24 * 60 * 60 * 1000);
+            scheduleUserSync();
             renderHotels();
             renderHotelMarkers();
             renderSheet();
@@ -2416,7 +2660,15 @@ function renderAuthTop() {
             clearStoredAuthSession();
             state.sbUser = null;
             state.budgetSyncNote = '';
+            state.userSyncNote = '';
+            state.userSyncReady = null;
+            state.userSyncUserId = null;
+            if (state.userSyncTimer) {
+                clearTimeout(state.userSyncTimer);
+                state.userSyncTimer = null;
+            }
             renderBudget();
+            renderUserSyncNotes();
             renderAuthTop();
             if (state.currentReviewTarget && document.getElementById('reviewSection')) {
                 renderReviewSection(state.currentReviewTarget);
@@ -2566,12 +2818,22 @@ async function initSupabase() {
             state.sbUser = session?.user || null;
             state.authRestoring = false;
             renderAuthTop();
-            if (state.sbUser && state.sbUser.id !== prevId)
+            if (state.sbUser && state.sbUser.id !== prevId) {
                 syncBudgetFromServer();
+                syncUserDataFromServer();
+            }
             // 토큰 만료·갱신 실패로 세션이 사라져도 조용히 로그아웃 상태로 전환
             if (!state.sbUser) {
                 state.budgetSyncNote = '';
+                state.userSyncNote = '';
+                state.userSyncReady = null;
+                state.userSyncUserId = null;
+                if (state.userSyncTimer) {
+                    clearTimeout(state.userSyncTimer);
+                    state.userSyncTimer = null;
+                }
                 renderBudget();
+                renderUserSyncNotes();
             }
         });
         const { data, error } = await state.sbClient.auth.getSession();
@@ -2580,8 +2842,10 @@ async function initSupabase() {
         state.sbUser = error ? null : (data?.session?.user || null);
         state.authRestoring = false;
         renderAuthTop();
-        if (state.sbUser)
+        if (state.sbUser) {
             syncBudgetFromServer();
+            syncUserDataFromServer();
+        }
         await loadReviewStats();
     }
     catch (e) {

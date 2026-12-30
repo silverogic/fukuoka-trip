@@ -107,3 +107,37 @@ alter table public.reviews add constraint reviews_target_type_check
 
 grant select on public.reviews to anon, authenticated;
 grant insert, update, delete on public.reviews to authenticated;
+
+-- fukuoka-trip 일정·북마크·내 숙소·체크리스트 계정 동기화 (2026-12-30)
+-- Supabase 대시보드 > SQL Editor에서 한 번 실행하세요. 실행 전에는 "계정 저장을 준비 중이에요" 안내와 함께 이 기기에만 저장돼요.
+-- data jsonb: { plan, daySouvenir, favRestaurants, favPlaces, favHotels, favSouvenirs, lodging, checklist }
+create table if not exists public.user_data (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  data jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.user_data enable row level security;
+
+drop policy if exists "users can read own data" on public.user_data;
+create policy "users can read own data"
+  on public.user_data for select
+  using (auth.uid() = user_id);
+
+drop policy if exists "users can insert own data" on public.user_data;
+create policy "users can insert own data"
+  on public.user_data for insert
+  with check (auth.uid() = user_id);
+
+drop policy if exists "users can update own data" on public.user_data;
+create policy "users can update own data"
+  on public.user_data for update
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "users can delete own data" on public.user_data;
+create policy "users can delete own data"
+  on public.user_data for delete
+  using (auth.uid() = user_id);
+
+grant select, insert, update, delete on public.user_data to authenticated;
