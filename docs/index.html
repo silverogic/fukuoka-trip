@@ -126,6 +126,10 @@
   #foodModal{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;display:none;align-items:flex-end}
   #foodModal.open{display:flex}
   #foodModal .sheet{background:var(--card,#0d1626);width:100%;max-height:88vh;overflow:auto;border-radius:16px 16px 0 0;padding:18px}
+  @media(min-width:768px){
+    #foodModal{align-items:center;justify-content:center;padding:24px}
+    #foodModal .sheet{max-width:560px;max-height:86vh;border-radius:16px;border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.55)}
+  }
   @media(max-width:640px){
     #foodList .card{display:flex!important;flex-direction:row;height:104px;cursor:pointer}
     #foodList .card>img{width:104px!important;height:104px!important;flex:0 0 104px}
@@ -205,6 +209,7 @@
     #toast{bottom:164px;max-width:calc(100vw - 32px);text-align:center}
     body{padding-bottom:150px}
     #planBar{display:flex;position:fixed;left:12px;right:12px;bottom:86px;z-index:39;align-items:center;gap:10px;background:rgba(15,23,42,.95);border:1px solid var(--accent);border-radius:999px;padding:10px 16px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.5);cursor:pointer;color:var(--text);width:calc(100% - 24px);text-align:left}
+    #planBar[hidden]{display:none!important}
     #planBar b{color:#7dd3fc}
   }
 
@@ -287,7 +292,7 @@
     <button class="chip map-toggle-btn" id="placesMapToggle" aria-expanded="false">지도 보기</button>
     <div class="map-wrap" id="placesMapWrap"><div id="map" style="height:380px;border-radius:14px;border:1px solid var(--line);margin-bottom:14px;z-index:0"></div></div>
     <div class="filters" id="filters"></div>
-    <div class="filters" id="placeSort" aria-label="관광 정렬"></div>
+    <div class="row" style="align-items:center;margin-bottom:10px"><div class="filters" id="placeSort" aria-label="관광 정렬" style="flex:1;margin-bottom:0"></div><span id="catalogCount" style="color:var(--muted);font-size:14px;white-space:nowrap"></span></div>
     <div class="grid" id="catalog"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
   </div>
 
@@ -416,7 +421,7 @@
   <div class="map-wrap" id="hotelMapWrap"><div id="hotelMap" style="height:340px;border-radius:14px;border:1px solid var(--line);margin-bottom:14px;z-index:0"></div></div>
   <input id="hotelSearch" type="search" placeholder="호텔 이름·지역 검색 (예: 하카타, 대욕장)" aria-label="호텔 검색" style="width:100%;padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:#0d1626;color:var(--text);margin-bottom:10px">
   <div class="quick-chips" id="hotelFilters" aria-label="호텔 지역·유형 필터"></div>
-  <div class="quick-chips" id="hotelSort" aria-label="호텔 정렬" style="margin-top:8px"></div>
+  <div class="row" style="align-items:center;margin-top:8px;margin-bottom:10px"><div class="quick-chips" id="hotelSort" aria-label="호텔 정렬" style="flex:1;padding-bottom:0"></div><span id="hotelCount" style="color:var(--muted);font-size:14px;white-space:nowrap"></span></div>
   <div class="grid" id="hotelCards"></div>
   <div class="info-card" style="margin-top:14px">
     <h3>주변 호텔 찾기</h3>
@@ -488,8 +493,8 @@
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
 <!-- 버전 올릴 때 main.js와 data.js 쿼리를 같이 올릴 것 -->
-<script type="importmap">{"imports":{"./data.js":"./data.js?v=f150752fea","./utils.js":"./utils.js?v=f150752fea","./state.js":"./state.js?v=f150752fea"}}</script>
-<script type="module" src="./main.js?v=f150752fea"></script>
+<script type="importmap">{"imports":{"./data.js":"./data.js?v=9fc6d4f07d","./utils.js":"./utils.js?v=9fc6d4f07d","./state.js":"./state.js?v=9fc6d4f07d"}}</script>
+<script type="module" src="./main.js?v=9fc6d4f07d"></script>
 <div id="toast" role="status"></div>
 <div id="foodModal"><div class="sheet" id="foodModalSheet"></div></div>
 <div id="authModal" role="dialog" aria-modal="true" aria-label="로그인"><div class="sheet" id="authModalSheet"></div></div>

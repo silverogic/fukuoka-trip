@@ -135,6 +135,30 @@ console.log('== 일정 (기본 2박 3일 · 일차 추가/제거) ==');
   check('일정 빌더는 일정 탭에만',
     !!d.querySelector('#tab-plan #planner') && !d.querySelector('#tab-places #planner'));
   check('날짜별 식당 선택 없음', d.querySelectorAll('[data-day-food]').length === 0);
+  check('빈 일정일 때 planBar 숨김', d.getElementById('planBar')?.hidden === true);
+  check('관광·호텔 결과 개수 표시',
+    d.getElementById('catalogCount')?.textContent === '30곳' &&
+    d.getElementById('hotelCount')?.textContent === '21곳');
+  d.querySelector('[data-add="ohori"]')?.click(); await sleep(50);
+  check('카드 일차 표시 및 planBar 노출',
+    (d.querySelector('[data-add="ohori"]')?.textContent || '').includes('1일차 담김') &&
+    d.getElementById('planBar')?.hidden === false);
+  check('일차별 소계 표시', (d.querySelector('#planner .day h4')?.textContent || '').includes('1곳'));
+  const moveSel = d.querySelector('[data-move-day="0:0"]');
+  if (moveSel) {
+    moveSel.value = '1';
+    moveSel.dispatchEvent(new d.defaultView.Event('change', { bubbles: true }));
+    await sleep(50);
+  }
+  check('일차 간 이동 (1일차 -> 2일차)',
+    (d.querySelector('[data-add="ohori"]')?.textContent || '').includes('2일차 담김'));
+  d.querySelector('[data-add="ohori"]')?.click(); await sleep(50);
+  check('카드 버튼 재클릭 제거 토글',
+    (d.querySelector('[data-add="ohori"]')?.textContent || '') === '일정에 추가' &&
+    d.getElementById('planBar')?.hidden === true);
+  d.querySelector('[data-toggle="value"]')?.click(); await sleep(50);
+  check('맛집 접힌 필터 적용 개수 표시',
+    (d.querySelector('#foodFilterDetails > summary')?.textContent || '').includes('1개 적용'));
 }
 
 console.log('== 탭 폴백 (제거된 탭 저장값) ==');

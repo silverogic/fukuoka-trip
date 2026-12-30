@@ -141,12 +141,14 @@ export function cacheSet(key: string, data: unknown, ttlMs: number): void {
   try { localStorage.setItem('fukuoka-cache:' + key, JSON.stringify({ at: Date.now(), ttl: ttlMs, data })); } catch {}
 }
 
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
 export function toast(msg: string): void {
   const el = document.getElementById('toast');
   if (!el) return;
   el.textContent = msg;
   el.classList.add('show');
-  setTimeout(() => el.classList.remove('show'), 2200);
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.classList.remove('show'); toastTimer = null; }, 2200);
 }
 
 export function priceMin(price: string): number { const m = price.replace(/,/g, '').match(/\d+/); return m ? Number(m[0]) : 99999; }

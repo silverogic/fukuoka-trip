@@ -68,13 +68,16 @@ function renderCatalog(){
       state.activePlaceSort = b.dataset.placeSort as typeof state.activePlaceSort; renderCatalog();
     });
   }
-  const inPlan = new Set(state.plan.flat());
+  const planDayOf = new Map<string, number>();
+  state.plan.forEach((ids, d) => ids.forEach(id => planDayOf.set(id, d)));
   const list = visiblePlaces().sort((a, b) => {
     if (state.activePlaceSort === 'default') return 0;
     const sa = state.placeReviewStats.get(a.id), sb = state.placeReviewStats.get(b.id);
     if (state.activePlaceSort === 'rating') return ((sb?.avg ?? 0) - (sa?.avg ?? 0)) || ((sb?.count ?? 0) - (sa?.count ?? 0));
     return ((sb?.count ?? 0) - (sa?.count ?? 0)) || ((sb?.avg ?? 0) - (sa?.avg ?? 0));
   });
+  const catalogCountEl = document.getElementById('catalogCount');
+  if (catalogCountEl) catalogCountEl.textContent = `${list.length}곳`;
   if (!list.length) {
     document.getElementById('catalog')!.innerHTML = `<div class="info-card" style="color:var(--muted)">조건에 맞는 관광지가 없어요. 검색어나 분류를 바꿔보세요.<br><button class="chip" id="catalogReset" type="button" style="margin-top:10px">필터 초기화</button></div>`;
     document.getElementById('catalogReset')!.onclick = () => {
@@ -87,23 +90,26 @@ function renderCatalog(){
     return;
   }
   document.getElementById('catalog')!.innerHTML = list
-    
-    .map(p => `
+    .map(p => {
+      const inDay = planDayOf.get(p.id);
+      const isFav = state.favPlaces.includes(p.id);
+      return `
     <article class="card" data-place-card="${p.id}">
       <div class="place-img" style="position:relative;height:140px;border-radius:14px 14px 0 0;overflow:hidden;background:linear-gradient(135deg,#0068b7,#38bdf8);display:flex;align-items:center;justify-content:center;font-size:36px" aria-hidden="true">📍${PLACE_IMAGES[p.id] ? `<img src="${PLACE_IMAGES[p.id]}" alt="${escapeHtml(p.name)} 실제 사진" loading="lazy" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:140px;object-fit:cover;display:block">` : ''}</div>
-      <div class="row"><h3 style="flex:1">${p.name}</h3><button class="icon-btn" data-fav-place="${p.id}" aria-label="북마크하기" style="font-size:20px;color:${state.favPlaces.includes(p.id) ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(state.favPlaces.includes(p.id))}</button></div>
+      <div class="row"><h3 style="flex:1">${p.name}</h3><button class="icon-btn" data-fav-place="${p.id}" aria-label="북마크하기" aria-pressed="${isFav}" style="font-size:20px;color:${isFav ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(isFav)}</button></div>
       ${metaLine([p.cat, p.area, '약 ' + fmtTime(p.mins), p.cost ? '¥' + p.cost.toLocaleString() + '~' : '무료', lodgingDist(p.lat, p.lng)])}
       <div data-place-review="${p.id}" style="font-size:13px;color:var(--muted)">${ourReviewHtml(p.id, 'place')}</div>
       <p class="desc">${p.desc}</p>
       <button class="chip" data-place-review-btn="${p.id}" style="align-self:flex-start">우리 리뷰 보기·쓰기</button>
       <div class="row">
         <select id="day-${p.id}" aria-label="날짜 선택">
-          ${state.plan.map((_,i)=>`<option value="${i}">${i+1}일차</option>`).join('')}
+          ${state.plan.map((_,i)=>`<option value="${i}" ${inDay === i ? 'selected' : ''}>${i+1}일차</option>`).join('')}
         </select>
-        <button class="add ${inPlan.has(p.id)?'added':''}" data-add="${p.id}">${inPlan.has(p.id)?'담김 ✓':'일정에 추가'}</button>
+        <button class="add ${inDay !== undefined?'added':''}" data-add="${p.id}">${inDay !== undefined?`${inDay + 1}일차 담김 ✓`:'일정에 추가'}</button>
       </div>
       <a class="map" target="_blank" rel="noreferrer" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.query)}">지도에서 보기 ↗</a>
-    </article>`).join('');
+    </article>`;
+    }).join('');
   document.querySelectorAll<HTMLElement>('[data-place-review-btn]').forEach(b => b.onclick = () => {
     const p = PLACES.find(x => x.id === b.dataset.placeReviewBtn);
     if (p) openPlaceModal(p);
@@ -111,13 +117,31 @@ function renderCatalog(){
   document.querySelectorAll<HTMLElement>('[data-add]').forEach(b => b.onclick = () => {
     const id = b.dataset.add!;
     const day = Number((document.getElementById('day-'+id) as HTMLSelectElement).value);
-    if(!state.plan.flat().includes(id)){ state.plan[day].push(id); toast(`${day+1}일차에 추가했어요.`); }
+    const curDay = state.plan.findIndex(ids => ids.includes(id));
+    if (curDay === -1) {
+      state.plan[day].push(id);
+      toast(`${day+1}일차에 추가했어요.`);
+    } else if (curDay === day) {
+      state.plan[curDay] = state.plan[curDay].filter(x => x !== id);
+      toast(`${curDay+1}일차에서 뺐어요.`);
+    } else {
+      state.plan[curDay] = state.plan[curDay].filter(x => x !== id);
+      state.plan[day].push(id);
+      toast(`${day+1}일차로 옮겼어요.`);
+    }
     savePlan(); renderCatalog(); renderPlanner();
   });
 }
 function renderPlanner(){
-  document.getElementById('planner')!.innerHTML = state.plan.map((ids, d) => `
-    <div class="day"><h4 style="display:flex;align-items:center;gap:6px"><span class="day-dot" style="background:${DAY_COLORS[d % DAY_COLORS.length]}"></span><span style="flex:1">${d+1}일차</span>${state.plan.length > 1 ? `<button class="icon-btn" data-remove-day="${d}" aria-label="${d+1}일차 제거" title="이 날 제거">🗑</button>` : ''}</h4>
+  document.getElementById('planner')!.innerHTML = state.plan.map((ids, d) => {
+    const dayPlaces = ids.map(id => PLACES.find(x => x.id === id)).filter(Boolean) as typeof PLACES;
+    const dayMins = dayPlaces.reduce((s, p) => s + p.mins, 0);
+    const dayCost = dayPlaces.reduce((s, p) => s + p.cost, 0);
+    const daySub = dayPlaces.length
+      ? `<small style="color:var(--muted);font-weight:500">${dayPlaces.length}곳 · 약 ${fmtTime(dayMins)}${dayCost ? ' · ¥' + dayCost.toLocaleString() + '~' : ''}</small>`
+      : '';
+    return `
+    <div class="day"><h4 style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="day-dot" style="background:${DAY_COLORS[d % DAY_COLORS.length]}"></span><span style="flex:1">${d+1}일차 ${daySub}</span>${state.plan.length > 1 ? `<button class="icon-btn" data-remove-day="${d}" aria-label="${d+1}일차 제거" title="이 날 제거">🗑</button>` : ''}</h4>
       <div class="plan-item"><span style="color:var(--muted)">🎁 기념품</span>
         <select data-day-souvenir="${d}" style="flex:1;background:#0d1626;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px">
           <option value="">북마크한 기념품 선택</option>
@@ -126,11 +150,13 @@ function renderPlanner(){
       ${ids.length ? ids.map((id, i) => {
         const p = PLACES.find(x=>x.id===id)!;
         return `<div class="plan-item"><span>${p.name} <small style="color:var(--muted)">${p.area} · ${fmtTime(p.mins)}</small></span>
+          ${state.plan.length > 1 ? `<select data-move-day="${d}:${i}" aria-label="일차 이동" style="padding:4px 6px;font-size:12px">${state.plan.map((_, td) => `<option value="${td}" ${td === d ? 'selected' : ''}>${td + 1}일차</option>`).join('')}</select>` : ''}
           <button class="icon-btn" data-move="${d}:${i}:-1" aria-label="위로">↑</button>
           <button class="icon-btn" data-move="${d}:${i}:1" aria-label="아래로">↓</button>
           <button class="icon-btn" data-remove="${d}:${i}" aria-label="삭제">✕</button></div>`;
       }).join('') : '<div class="empty">아직 비어 있어요. 관광 탭에서 골라 추가해보세요.</div>'}
-    </div>`).join('') + (state.plan.length < MAX_DAYS ? `<button class="chip" id="addDayBtn" type="button" style="width:100%;margin-top:12px;padding:12px">+ 하루 추가 (${state.plan.length - 1}박 ${state.plan.length}일 → ${state.plan.length}박 ${state.plan.length + 1}일)</button>` : `<div class="empty" style="margin-top:12px">최대 ${MAX_DAYS}일까지 만들 수 있어요.</div>`);
+    </div>`;
+  }).join('') + (state.plan.length < MAX_DAYS ? `<button class="chip" id="addDayBtn" type="button" style="width:100%;margin-top:12px;padding:12px">+ 하루 추가 (${state.plan.length - 1}박 ${state.plan.length}일 → ${state.plan.length}박 ${state.plan.length + 1}일)</button>` : `<div class="empty" style="margin-top:12px">최대 ${MAX_DAYS}일까지 만들 수 있어요.</div>`);
   const addDayBtn = document.getElementById('addDayBtn');
   if (addDayBtn) addDayBtn.onclick = () => { state.plan.push([]); savePlan(); renderCatalog(); renderPlanner(); toast(`${state.plan.length}일차를 추가했어요.`); };
   document.querySelectorAll<HTMLElement>('[data-remove-day]').forEach(b => b.onclick = () => {
@@ -145,6 +171,15 @@ function renderPlanner(){
     state.daySouvenir[Number(sel.dataset.daySouvenir)] = sel.value;
     saveDaySouvenir();
     toast('일정에 기념품을 연결했어요.');
+  });
+  document.querySelectorAll<HTMLSelectElement>('[data-move-day]').forEach(sel => sel.onchange = () => {
+    const [fromDay, idx] = sel.dataset.moveDay!.split(':').map(Number);
+    const toDay = Number(sel.value);
+    if (fromDay === toDay || toDay < 0 || toDay >= state.plan.length) return;
+    const [moved] = state.plan[fromDay].splice(idx, 1);
+    if (moved) state.plan[toDay].push(moved);
+    savePlan(); renderCatalog(); renderPlanner();
+    toast(`${toDay + 1}일차로 옮겼어요.`);
   });
   document.querySelectorAll<HTMLElement>('[data-remove]').forEach(b => b.onclick = () => {
     const [d,i] = b.dataset.remove!.split(':').map(Number);
@@ -168,9 +203,10 @@ function renderPlanner(){
     : '관광지를 추가하면 총 소요 시간과 예상 비용을 계산해줘요.';
   const planBar = document.getElementById('planBar');
   if (planBar) {
+    planBar.hidden = all.length === 0;
     planBar.innerHTML = all.length
       ? `<span style="flex:1">내 일정 <b>총 ${all.length}곳</b> · 예상 ¥${totalCost.toLocaleString()}~</span><span>보기 ›</span>`
-      : `<span style="flex:1">내 일정 <b>아직 비어 있어요</b></span><span>보기 ›</span>`;
+      : '';
     planBar.onclick = () => (window as any).showTab?.('plan');
   }
   if ((document.getElementById('routeLineToggle') as HTMLInputElement | null)?.checked) drawRouteLines();
@@ -537,6 +573,7 @@ function initTabs(): void {
     document.getElementById('tab-budget')!.hidden = tab !== 'budget';
     if (tab === 'souvenir') setTimeout(() => { if (mapWrapVisible('souvenirMapWrap')) { initSouvenirMap(); state.souvenirMap?.invalidateSize(); } }, 60);
     buttons.forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    scrollSelectedChip(document.getElementById('mainNav'));
     const activeBtn = [...buttons].find(b => b.dataset.tab === tab);
     try { activeBtn?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch (e) {}
     cacheSet('tab', tab, 30 * 24 * 60 * 60 * 1000);
@@ -678,10 +715,20 @@ function renderFood(): void {
       renderFood();
     };
   }
+  const filterSummary = document.querySelector('#foodFilterDetails > summary');
+  if (filterSummary) {
+    const activeFilters = [
+      state.foodFavOnly,
+      state.foodOpenOnly,
+      state.foodValueOnly,
+      state.foodSortTouched && state.activeFoodSort !== 'default',
+    ].filter(Boolean).length;
+    filterSummary.textContent = activeFilters ? `정렬 · 필터 (${activeFilters}개 적용)` : '정렬 · 필터';
+  }
   const searchEl = document.getElementById('foodSearch') as HTMLInputElement | null;
   if (searchEl && !searchEl.dataset.wired) {
     searchEl.dataset.wired = '1';
-    searchEl.addEventListener('input', () => { state.foodQuery = searchEl.value; renderFood(); });
+    searchEl.addEventListener('input', () => { state.foodQuery = searchEl.value; renderFood(); renderFoodMarkers(); });
   }
   const resetBtn = document.getElementById('foodReset');
   if (resetBtn && !resetBtn.dataset.wired) {
@@ -730,7 +777,7 @@ function renderFood(): void {
       <article class="card" data-food-card="${r.name}" style="padding:0;overflow:hidden">
         <img src="${r.image || GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}" alt="${r.name}" loading="lazy" onerror="this.onerror=null;this.src='${GENRE_IMAGES[r.genre] || GENRE_IMAGES['라멘']}'" style="width:100%;height:150px;object-fit:cover;display:block">
         <div style="padding:14px;display:flex;flex-direction:column;gap:7px">
-        <div class="row"><h3 style="flex:1">${r.name}</h3><button class="icon-btn" data-fav="${r.name}" aria-label="북마크하기" style="font-size:20px;color:${state.favRestaurants.includes(r.name) ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(state.favRestaurants.includes(r.name))}</button></div>
+        <div class="row"><h3 style="flex:1">${r.name}</h3><button class="icon-btn" data-fav="${r.name}" aria-label="북마크하기" aria-pressed="${state.favRestaurants.includes(r.name)}" style="font-size:20px;color:${state.favRestaurants.includes(r.name) ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(state.favRestaurants.includes(r.name))}</button></div>
         ${metaLine([r.genre, r.area, r.price, r.coords ? lodgingDist(r.coords[0], r.coords[1]) : ''])}
         <div data-our-review="${escapeHtml(r.name)}" style="font-size:13px;color:var(--muted)">${ourReviewHtml(r.name)}</div>
         <p class="desc">${r.desc}</p>
@@ -1207,6 +1254,8 @@ function renderHotels(): void {
       if (state.activeHotelSort === 'rating') return ((sb?.avg ?? 0) - (sa?.avg ?? 0)) || ((sb?.count ?? 0) - (sa?.count ?? 0));
       return ((sb?.count ?? 0) - (sa?.count ?? 0)) || ((sb?.avg ?? 0) - (sa?.avg ?? 0));
     });
+  const hotelCountEl = document.getElementById('hotelCount');
+  if (hotelCountEl) hotelCountEl.textContent = `${list.length}곳`;
   if (!list.length) {
     el.innerHTML = `<div class="info-card" style="color:var(--muted)">조건에 맞는 호텔이 없어요. 검색어나 지역을 바꿔보세요.<br><button class="chip" id="hotelReset" type="button" style="margin-top:10px">필터 초기화</button></div>`;
     const reset = document.getElementById('hotelReset');
@@ -1225,7 +1274,7 @@ function renderHotels(): void {
     <article class="card" data-hotel-card="${h.id}" style="padding:0;overflow:hidden">
       <div style="position:relative;height:150px;background:linear-gradient(135deg,#0068b7,#38bdf8);display:flex;align-items:center;justify-content:center;font-size:40px" aria-hidden="true">🏨${h.image ? `<img src="${h.image}" alt="${escapeHtml(h.name)} 실제 사진" loading="lazy" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:150px;object-fit:cover;display:block">` : ''}</div>
       <div style="padding:14px;display:flex;flex-direction:column;gap:7px">
-      <div class="row"><h3 style="flex:1">${h.name}</h3><button class="icon-btn" data-fav-hotel="${h.id}" aria-label="북마크하기" style="font-size:20px;color:${isFav ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(isFav)}</button></div>
+      <div class="row"><h3 style="flex:1">${h.name}</h3><button class="icon-btn" data-fav-hotel="${h.id}" aria-label="북마크하기" aria-pressed="${isFav}" style="font-size:20px;color:${isFav ? BOOKMARK_COLOR : 'var(--muted)'}">${bookmarkIcon(isFav)}</button></div>
       ${metaLine([h.type, h.area, h.tier, isMine ? '<span style="color:var(--good)">내 숙소로 설정됨</span>' : lodgingDist(h.lat, h.lng)])}
       <div data-hotel-review="${h.id}" style="font-size:13px;color:var(--muted)">${ourReviewHtml(h.id, 'hotel')}</div>
       <p>${h.desc}</p>
@@ -1971,9 +2020,13 @@ function openFoodModal(r: Restaurant): void {
       <div id="reviewSection" style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px"></div>`;
     document.getElementById('foodModalClose')!.onclick = closeModal;
     renderReviewSection({ type: 'restaurant', id: r.name, name: r.name });
-    document.getElementById('foodModalFav')!.onclick = () => {
+    const favBtn = document.getElementById('foodModalFav')!;
+    favBtn.onclick = () => {
       toggleFav(r.name);
-      renderSheet();
+      const nextFav = state.favRestaurants.includes(r.name);
+      favBtn.setAttribute('aria-pressed', String(nextFav));
+      favBtn.style.color = nextFav ? BOOKMARK_COLOR : 'var(--muted)';
+      favBtn.innerHTML = bookmarkIcon(nextFav);
     };
   };
   renderSheet();
@@ -2018,12 +2071,17 @@ function openHotelModal(h: Hotel): void {
       <div id="reviewSection" style="margin-top:16px;border-top:1px solid var(--line);padding-top:14px"></div>`;
     document.getElementById('hotelModalClose')!.onclick = closeModal;
     renderReviewSection({ type: 'hotel', id: h.id, name: h.name });
-    document.getElementById('hotelModalFav')!.onclick = () => {
+    const favBtn = document.getElementById('hotelModalFav')!;
+    favBtn.onclick = () => {
       if (state.favHotels.includes(h.id)) state.favHotels = state.favHotels.filter(x => x !== h.id);
       else state.favHotels.push(h.id);
       cacheSet('favHotels', state.favHotels, 90 * 24 * 60 * 60 * 1000);
-  scheduleUserSync();
-      renderHotels(); renderHotelMarkers(); renderSheet();
+      scheduleUserSync();
+      renderHotels(); renderHotelMarkers();
+      const nextFav = state.favHotels.includes(h.id);
+      favBtn.setAttribute('aria-pressed', String(nextFav));
+      favBtn.style.color = nextFav ? BOOKMARK_COLOR : 'var(--muted)';
+      favBtn.innerHTML = bookmarkIcon(nextFav);
     };
   };
   renderSheet();
