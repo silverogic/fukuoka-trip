@@ -469,9 +469,19 @@ function createMap(id, center, zoom) {
             return;
         }
         try {
-            const gl = L.maplibreGL({ style, attribution: '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">&copy; OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>' });
+            const gl = L.maplibreGL({ style, pane: 'tilePane', attribution: '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">&copy; OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>' });
             gl.addTo(m);
             const glMap = gl.getMaplibreMap && gl.getMaplibreMap();
+            const syncGl = () => { try {
+                glMap?.resize?.();
+                gl._update?.();
+            }
+            catch (e) { } };
+            m.on('resize moveend zoomend', syncGl);
+            setTimeout(() => { try {
+                m.invalidateSize(false);
+            }
+            catch (e) { } syncGl(); }, 80);
             if (glMap && glMap.on)
                 glMap.on('error', () => { try {
                     m.removeLayer(gl);
@@ -614,7 +624,7 @@ function initTransport() {
             setTimeout(() => {
                 initTransportMap();
                 state.transportMap?.invalidateSize();
-                state.transportMap?.fitBounds([[33.572, 130.315], [33.602, 130.460]]);
+                state.transportMap?.fitBounds([[33.550, 130.315], [33.635, 130.455]], { padding: [24, 24], maxZoom: 12 });
                 updateTrainMarkers();
             }, 50);
         };
@@ -966,7 +976,7 @@ function renderFoodMarkers() {
 function initTransportMap() {
     if (state.transportMap)
         return;
-    state.transportMap = createMap('transportMap', [33.75, 130.65], 8);
+    state.transportMap = createMap('transportMap', [33.590, 130.405], 12);
     if (!state.transportMap)
         return;
     const stationLines = {
@@ -1167,7 +1177,8 @@ function drawTransportRoute() {
     else {
         state.transportLine = L.polyline([[from.lat, from.lng], [to.lat, to.lng]], { color: '#6366f1', weight: 4, dashArray: '6 6' }).addTo(state.transportMap);
     }
-    state.transportMap.fitBounds(state.transportLine.getBounds(), { padding: [40, 40] });
+    state.transportMap.invalidateSize(false);
+    state.transportMap.fitBounds(state.transportLine.getBounds(), { padding: [44, 44], maxZoom: 13 });
 }
 // ---- 운행 중 열차 추정 위치 (시간표 기준, 실시간 위치 아님) ----
 // 실시간 열차 위치 공개 API가 없어, 지하철 시간표 오픈데이터로 현재 JST 시각에

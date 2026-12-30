@@ -405,9 +405,12 @@ function createMap(id: string, center: [number, number], zoom: number): any {
   loadOfmStyle().then(style => {
     if (!style) { fallback(); return; }
     try {
-      const gl = L.maplibreGL({ style, attribution: '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">&copy; OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>' });
+      const gl = L.maplibreGL({ style, pane: 'tilePane', attribution: '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">&copy; OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>' });
       gl.addTo(m);
       const glMap = gl.getMaplibreMap && gl.getMaplibreMap();
+      const syncGl = () => { try { glMap?.resize?.(); gl._update?.(); } catch (e) {} };
+      m.on('resize moveend zoomend', syncGl);
+      setTimeout(() => { try { m.invalidateSize(false); } catch (e) {} syncGl(); }, 80);
       if (glMap && glMap.on) glMap.on('error', () => { try { m.removeLayer(gl); } catch (e) {} fallback(); });
     } catch (e) { fallback(); }
   });
@@ -520,7 +523,7 @@ function initTransport(): void {
       setTimeout(() => {
         initTransportMap();
         state.transportMap?.invalidateSize();
-        state.transportMap?.fitBounds([[33.572, 130.315], [33.602, 130.460]]);
+        state.transportMap?.fitBounds([[33.550, 130.315], [33.635, 130.455]], { padding: [24, 24], maxZoom: 12 });
         updateTrainMarkers();
       }, 50);
     };
@@ -821,7 +824,7 @@ function renderFoodMarkers(): void {
 
 function initTransportMap(): void {
   if (state.transportMap) return;
-  state.transportMap = createMap('transportMap', [33.75, 130.65], 8);
+  state.transportMap = createMap('transportMap', [33.590, 130.405], 12);
   if (!state.transportMap) return;
   const stationLines: Record<string, string> = {
     '후쿠오카공항': '공항선', '하카타역': '공항선 나나쿠마선 산요 신칸센 가고시마 본선', '텐진역': '공항선',
@@ -1004,7 +1007,8 @@ function drawTransportRoute(): void {
   } else {
     state.transportLine = L.polyline([[from.lat, from.lng], [to.lat, to.lng]], { color: '#6366f1', weight: 4, dashArray: '6 6' }).addTo(state.transportMap);
   }
-  state.transportMap.fitBounds(state.transportLine.getBounds(), { padding: [40, 40] });
+  state.transportMap.invalidateSize(false);
+  state.transportMap.fitBounds(state.transportLine.getBounds(), { padding: [44, 44], maxZoom: 13 });
 }
 
 // ---- 운행 중 열차 추정 위치 (시간표 기준, 실시간 위치 아님) ----
