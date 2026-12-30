@@ -59,13 +59,15 @@ function bookmarkPinIcon(): any {
 }
 
 // ---- 노선 색 (공식 라인컬러) ----
-// 공항선 주황 / 하코자키선 파랑 / 나나쿠마선 초록 / 산요 신칸센 남색(JR 서일본 블루 계열, 하코자키선과 구분).
+// 공항선 주황 / 하코자키선 파랑 / 나나쿠마선 초록 / 산요 신칸센 남색(JR 서일본 블루 계열, 하코자키선과 구분) /
+// 가고시마 본선 빨강(JR큐슈 라인컬러, 모지코~하카타 구간 노선 기호 JA).
 // 색만으로 구분하지 않게 노선명 텍스트를 함께 쓴다.
 const SUBWAY_LINES = [
   { key: '공항선', jp: '空港線', symbol: 'K', color: '#f68b1e' },
   { key: '하코자키선', jp: '箱崎線', symbol: 'H', color: '#0075c2' },
   { key: '나나쿠마선', jp: '七隈線', symbol: 'N', color: '#009944' },
   { key: '산요 신칸센', jp: '山陽新幹線', symbol: '新', color: '#0b3d91' },
+  { key: '가고시마 본선', jp: '鹿児島本線', symbol: 'JA', color: '#e60012' },
 ] as const;
 function subwayLinesIn(text: string): typeof SUBWAY_LINES[number][] {
   // "공항·하코자키선"처럼 줄여 쓴 표기와 "신칸센" 단독 표기도 잡는다
@@ -75,7 +77,7 @@ function subwayLinesIn(text: string): typeof SUBWAY_LINES[number][] {
     (l.key === '산요 신칸센' && /신칸센|新幹線/.test(text)));
 }
 function lineBadge(l: typeof SUBWAY_LINES[number]): string {
-  return `<span style="display:inline-flex;align-items:center;gap:5px;background:${l.color};color:#fff;border-radius:999px;padding:2px 9px 2px 3px;font-size:12px;font-weight:700;vertical-align:middle"><span style="background:#fff;color:${l.color};border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:800">${l.symbol}</span>${l.key}</span>`;
+  return `<span style="display:inline-flex;align-items:center;gap:5px;background:${l.color};color:#fff;border-radius:999px;padding:2px 9px 2px 3px;font-size:12px;font-weight:700;vertical-align:middle"><span style="background:#fff;color:${l.color};border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;font-size:${l.symbol.length > 1 ? 8 : 11}px;font-weight:800">${l.symbol}</span>${l.key}</span>`;
 }
 function lineBadges(text: string): string {
   return subwayLinesIn(text).map(lineBadge).join(' ');
@@ -885,9 +887,12 @@ function initTransportMap(): void {
   transportMap = createMap('transportMap', [33.75, 130.65], 8);
   if (!transportMap) return;
   const stationLines: Record<string, string> = {
-    '후쿠오카공항': '공항선', '하카타역': '공항선 나나쿠마선 산요 신칸센', '텐진역': '공항선',
+    '후쿠오카공항': '공항선', '하카타역': '공항선 나나쿠마선 산요 신칸센 가고시마 본선', '텐진역': '공항선',
     '나카스카와바타역': '공항선 하코자키선',
-    '고쿠라역': '산요 신칸센', '신시모노세키역': '산요 신칸센',
+    '요시즈카역': '가고시마 본선', '가시이역': '가고시마 본선', '아카마역': '가고시마 본선',
+    '오리오역': '가고시마 본선', '구로사키역': '가고시마 본선',
+    '고쿠라역': '산요 신칸센 가고시마 본선', '모지역': '가고시마 본선', '모지코역': '가고시마 본선',
+    '신시모노세키역': '산요 신칸센',
   };
   // 산요 신칸센 노선 (하카타-고쿠라-신시모노세키, 직선 연결)
   const shinkansenStops = ['하카타역', '고쿠라역', '신시모노세키역']
@@ -897,6 +902,15 @@ function initTransportMap(): void {
     L.polyline(shinkansenStops.map(st => [st.lat, st.lng]), { color: '#0b3d91', weight: 5, opacity: 0.85 })
       .addTo(transportMap)
       .bindPopup(`<b>산요 신칸센</b><br>${lineBadges('산요 신칸센')}<br>하카타 · 고쿠라 · 신시모노세키`);
+  }
+  // 가고시마 본선 노선 (하카타-모지코 주요 역, 직선 연결)
+  const kagoshimaStops = ['하카타역', '요시즈카역', '가시이역', '아카마역', '오리오역', '구로사키역', '고쿠라역', '모지역', '모지코역']
+    .map(name => STATIONS.find(st => st.name === name))
+    .filter((st): st is Spot => !!st);
+  if (kagoshimaStops.length > 1) {
+    L.polyline(kagoshimaStops.map(st => [st.lat, st.lng]), { color: '#e60012', weight: 5, opacity: 0.85 })
+      .addTo(transportMap)
+      .bindPopup(`<b>가고시마 본선</b><br>${lineBadges('가고시마 본선')}<br>하카타 · 요시즈카 · 가시이 · 아카마 · 오리오 · 구로사키 · 고쿠라 · 모지 · 모지코`);
   }
   STATIONS.forEach(st => {
     const lines = stationLines[st.name];
