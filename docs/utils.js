@@ -141,15 +141,34 @@ export function cacheSet(key, data, ttlMs) {
     catch { }
 }
 let toastTimer = null;
-export function toast(msg) {
+// actionLabel/onAction을 주면 토스트에 버튼(예: 되돌리기)이 붙고, 그만큼 오래 떠 있는다.
+export function toast(msg, opts) {
     const el = document.getElementById('toast');
     if (!el)
         return;
-    el.textContent = msg;
+    el.textContent = '';
+    const span = document.createElement('span');
+    span.textContent = msg;
+    el.appendChild(span);
+    if (opts?.actionLabel && opts.onAction) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'toast-action';
+        btn.textContent = opts.actionLabel;
+        btn.onclick = () => {
+            if (toastTimer) {
+                clearTimeout(toastTimer);
+                toastTimer = null;
+            }
+            el.classList.remove('show');
+            opts.onAction();
+        };
+        el.appendChild(btn);
+    }
     el.classList.add('show');
     if (toastTimer)
         clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { el.classList.remove('show'); toastTimer = null; }, 2200);
+    toastTimer = setTimeout(() => { el.classList.remove('show'); toastTimer = null; }, opts?.duration ?? 2200);
 }
 export function priceMin(price) { const m = price.replace(/,/g, '').match(/\d+/); return m ? Number(m[0]) : 99999; }
 // 영업시간 문자열로 지금 영업 중인지 판정 (후쿠오카 현지 JST 기준, 자정 넘김·요일 표기 대응)

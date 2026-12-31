@@ -61,6 +61,8 @@
   #search{box-shadow:0 2px 10px rgba(0,0,0,.25)}
   #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#1e293b;color:#fff;border:1px solid var(--line);padding:11px 18px;border-radius:999px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:50}
   #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  #toast .toast-action{pointer-events:auto;margin-left:12px;background:none;border:none;color:var(--accent2);font-weight:700;font-size:14px;cursor:pointer;padding:6px 2px;min-height:36px}
+  .plan-leg{color:var(--muted);font-size:12px;padding:1px 0 5px 14px}
   @media(max-width:640px){header h1{font-size:18px} main{padding:12px} #map{height:300px!important} .grid{grid-template-columns:1fr 1fr} .card{padding:11px} .card h3{font-size:14px}}
   @media(max-width:420px){.grid{grid-template-columns:1fr}}
 
@@ -536,8 +538,8 @@
 <footer>공용 여행 정보 페이지입니다. 영업시간·요금은 변동될 수 있으니 방문 전 확인하세요.</footer>
 
 <!-- 버전 올릴 때 main.js와 data.js 쿼리를 같이 올릴 것 -->
-<script type="importmap">{"imports":{"./data.js":"./data.js?v=65ff8a2ff3","./utils.js":"./utils.js?v=65ff8a2ff3","./state.js":"./state.js?v=65ff8a2ff3"}}</script>
-<script type="module" src="./main.js?v=65ff8a2ff3"></script>
+<script type="importmap">{"imports":{"./data.js":"./data.js?v=cef725dfac","./utils.js":"./utils.js?v=cef725dfac","./state.js":"./state.js?v=cef725dfac"}}</script>
+<script type="module" src="./main.js?v=cef725dfac"></script>
 <div id="toast" role="status"></div>
 <div id="foodModal"><div class="sheet" id="foodModalSheet"></div></div>
 <div id="authModal" role="dialog" aria-modal="true" aria-label="로그인"><div class="sheet" id="authModalSheet"></div></div>

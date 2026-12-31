@@ -142,13 +142,29 @@ export function cacheSet(key: string, data: unknown, ttlMs: number): void {
 }
 
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
-export function toast(msg: string): void {
+// actionLabel/onAction을 주면 토스트에 버튼(예: 되돌리기)이 붙고, 그만큼 오래 떠 있는다.
+export function toast(msg: string, opts?: { actionLabel?: string; onAction?: () => void; duration?: number }): void {
   const el = document.getElementById('toast');
   if (!el) return;
-  el.textContent = msg;
+  el.textContent = '';
+  const span = document.createElement('span');
+  span.textContent = msg;
+  el.appendChild(span);
+  if (opts?.actionLabel && opts.onAction) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toast-action';
+    btn.textContent = opts.actionLabel;
+    btn.onclick = () => {
+      if (toastTimer) { clearTimeout(toastTimer); toastTimer = null; }
+      el.classList.remove('show');
+      opts.onAction!();
+    };
+    el.appendChild(btn);
+  }
   el.classList.add('show');
   if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.classList.remove('show'); toastTimer = null; }, 2200);
+  toastTimer = setTimeout(() => { el.classList.remove('show'); toastTimer = null; }, opts?.duration ?? 2200);
 }
 
 export function priceMin(price: string): number { const m = price.replace(/,/g, '').match(/\d+/); return m ? Number(m[0]) : 99999; }

@@ -56,6 +56,26 @@ function saveDaySouvenir() {
     cacheSet('daySouvenir', state.daySouvenir, 90 * 24 * 60 * 60 * 1000);
     scheduleUserSync();
 }
+// 삭제 되돌리기: 삭제 직전 스냅샷을 5초간 보관하고, 누르면 복원 후 다시 저장·동기화한다.
+// (삭제가 이미 계정에 전파됐어도 복원 저장이 그 위를 덮어 되돌려진다)
+function showUndoToast(msg, restore) {
+    toast(msg, {
+        actionLabel: '되돌리기',
+        duration: 5000,
+        onAction: () => { restore(); toast('되돌렸어요.'); },
+    });
+}
+// 일정 구간 이동 대략치: 직선거리 × 1.3 우회 ÷ 대중교통 평균 28km/h (교통 탭과 같은 계산)
+function planLeg(a, b) {
+    if (typeof a.lat !== 'number' || typeof a.lng !== 'number' || typeof b.lat !== 'number' || typeof b.lng !== 'number')
+        return null;
+    const km = haversineKm({ name: '', lat: a.lat, lng: a.lng, query: '' }, { name: '', lat: b.lat, lng: b.lng, query: '' });
+    return { km, mins: Math.max(3, Math.round((km * 1.3 / 28) * 60)) };
+}
+function planLegText(leg) {
+    const dist = leg.km < 1 ? `약 ${Math.round(leg.km * 1000)}m` : `약 ${leg.km.toFixed(1)}km`;
+    return `↓ ${dist} · 대중교통 약 ${fmtTime(leg.mins)} (대략치)`;
+}
 // 관광·맛집·호텔 공통 정렬 칩 (기본순/평점/리뷰 + 선택적 추가 항목)
 function renderSortChips(el, current, attr, onChange, extra = []) {
     if (!el)
@@ -183,9 +203,11 @@ function renderPlanner() {
     document.getElementById('planner').innerHTML = state.plan.map((ids, d) => {
         const dayEntries = ids.map(resolvePlanEntry).filter((x) => !!x);
         const dayMins = dayEntries.reduce((s, p) => s + p.mins, 0);
+        const dayLegs = dayEntries.slice(1).map((entry, i) => planLeg(dayEntries[i], entry));
+        const dayTravelMins = dayLegs.reduce((s, leg) => s + (leg?.mins ?? 0), 0);
         const dayCost = dayEntries.reduce((s, p) => s + p.cost, 0);
         const daySub = dayEntries.length
-            ? `<small style="color:var(--muted);font-weight:500">${dayEntries.length}곳 · 약 ${fmtTime(dayMins)}${dayCost ? ' · ¥' + dayCost.toLocaleString() + '~' : ''}</small>`
+            ? `<small style="color:var(--muted);font-weight:500">${dayEntries.length}곳 · 약 ${fmtTime(dayMins + dayTravelMins)}${dayTravelMins ? ` (이동 약 ${fmtTime(dayTravelMins)} 포함)` : ''}${dayCost ? ' · ¥' + dayCost.toLocaleString() + '~' : ''}</small>`
             : '';
         return `
     <div class="day"><h4 style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="day-dot" style="background:${DAY_COLORS[d % DAY_COLORS.length]}"></span><span style="flex:1">${d + 1}일차 ${daySub}</span>${state.plan.length > 1 ? `<button class="icon-btn" data-remove-day="${d}" aria-label="${d + 1}일차 제거" title="이 날 제거">🗑</button>` : ''}</h4>
@@ -195,6 +217,7 @@ function renderPlanner() {
           ${state.favSouvenirs.map(n => `<option value="${escapeHtml(n)}" ${state.daySouvenir[d] === n ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('')}
         </select></div>
       ${dayEntries.length ? dayEntries.map((entry, i) => `
+        ${i > 0 && dayLegs[i - 1] ? `<div class="plan-leg">${planLegText(dayLegs[i - 1])}</div>` : ''}
         <div class="plan-item"><span>${entry.kind === 'food' ? '🍽️ ' : ''}${escapeHtml(entry.name)} <small style="color:var(--muted)">${escapeHtml(entry.area)} · ${fmtTime(entry.mins)}</small></span>
           ${state.plan.length > 1 ? `<select data-move-day="${d}:${i}" aria-label="일차 이동" style="padding:4px 6px;font-size:12px">${state.plan.map((_, td) => `<option value="${td}" ${td === d ? 'selected' : ''}>${td + 1}일차</option>`).join('')}</select>` : ''}
           <button class="icon-btn" data-move="${d}:${i}:-1" aria-label="위로">↑</button>
@@ -241,11 +264,20 @@ function renderPlanner() {
     });
     document.querySelectorAll('[data-remove]').forEach(b => b.onclick = () => {
         const [d, i] = b.dataset.remove.split(':').map(Number);
+        const removed = resolvePlanEntry(state.plan[d][i] || '');
+        const snapshot = state.plan.map(day => [...day]);
         state.plan[d].splice(i, 1);
         savePlan();
         renderCatalog();
         renderFood();
         renderPlanner();
+        showUndoToast(`"${removed?.name || '일정'}"을(를) 일정에서 뺐어요.`, () => {
+            state.plan = snapshot;
+            savePlan();
+            renderCatalog();
+            renderFood();
+            renderPlanner();
+        });
     });
     document.querySelectorAll('[data-move]').forEach(b => b.onclick = () => {
         const [d, i, dir] = b.dataset.move.split(':').map(Number);
@@ -258,10 +290,22 @@ function renderPlanner() {
     });
     const all = state.plan.flat().map(resolvePlanEntry).filter((x) => !!x);
     const totalMins = all.reduce((s, p) => s + p.mins, 0);
+    // 이동 시간은 같은 일차 안 구간만 합산 (일차 사이 이동은 제외)
+    let totalTravelMins = 0, skippedLegs = 0;
+    state.plan.forEach(ids => {
+        const entries = ids.map(resolvePlanEntry).filter((x) => !!x);
+        entries.slice(1).forEach((entry, i) => {
+            const leg = planLeg(entries[i], entry);
+            if (leg)
+                totalTravelMins += leg.mins;
+            else
+                skippedLegs++;
+        });
+    });
     const totalCost = all.reduce((s, p) => s + p.cost, 0);
     const areas = [...new Set(all.map(p => p.area))];
     document.getElementById('summary').innerHTML = all.length
-        ? `총 <b>${all.length}곳</b> · 예상 소요 <b>${fmtTime(totalMins)}</b> (이동 시간 제외)<br>
+        ? `총 <b>${all.length}곳</b> · 예상 소요 <b>${fmtTime(totalMins + totalTravelMins)}</b> ${totalTravelMins ? `(이동 약 ${fmtTime(totalTravelMins)} 포함, 대략치${skippedLegs ? ' · 좌표 없는 구간 제외' : ''})` : '(이동 시간 제외)'}<br>
        예상 비용 <b>¥${totalCost.toLocaleString()}~</b> (1인, 교통·숙박 제외)<br>
        동선 권역: ${areas.join(' · ')}${areas.length > 2 ? '<br><span style="color:var(--warn)">권역이 넓어요. 같은 권역끼리 하루에 묶으면 이동이 줄어요.</span>' : ''}`
         : '관광지·맛집을 추가하면 총 소요 시간과 예상 비용을 계산해줘요.';
@@ -1614,7 +1658,9 @@ function normalizeFavNames(names) {
     return [...new Set(names.map(n => renamed[n] ?? n).filter(n => !removed.includes(n)))];
 }
 function toggleFav(name) {
-    if (state.favRestaurants.includes(name))
+    const removing = state.favRestaurants.includes(name);
+    const snapshot = [...state.favRestaurants];
+    if (removing)
         state.favRestaurants = state.favRestaurants.filter(n => n !== name);
     else {
         state.favRestaurants.push(name);
@@ -1626,6 +1672,26 @@ function toggleFav(name) {
     renderFavList();
     renderFoodMarkers();
     renderPlanner();
+    if (removing)
+        showUndoToast(`${name} 북마크를 해제했어요.`, () => {
+            state.favRestaurants = snapshot;
+            cacheSet('favRestaurants', state.favRestaurants, 90 * 24 * 60 * 60 * 1000);
+            scheduleUserSync();
+            renderFood();
+            renderFavList();
+            renderFoodMarkers();
+            renderPlanner();
+            syncModalFavBtn('foodModalFav', true);
+        });
+}
+// 모달이 열린 채 북마크를 되돌리면 모달 버튼 아이콘도 맞춰준다
+function syncModalFavBtn(id, isFav) {
+    const btn = document.getElementById(id);
+    if (!btn)
+        return;
+    btn.setAttribute('aria-pressed', String(isFav));
+    btn.style.color = isFav ? BOOKMARK_COLOR : 'var(--muted)';
+    btn.innerHTML = bookmarkIcon(isFav);
 }
 // ---- 호텔 목록 (OpenStreetMap Overpass, 실제 위치 기반) ----
 async function loadHotels() {
@@ -1715,17 +1781,27 @@ document.getElementById('foodList')?.addEventListener('mouseout', (e) => {
 });
 // ---- 장소 북마크하기 ----
 function toggleFavPlace(id) {
-    if (state.favPlaces.includes(id))
+    const removing = state.favPlaces.includes(id);
+    const snapshot = [...state.favPlaces];
+    const placeName = PLACES.find(x => x.id === id)?.name || '장소';
+    if (removing)
         state.favPlaces = state.favPlaces.filter(x => x !== id);
     else {
         state.favPlaces.push(id);
-        const p = PLACES.find(x => x.id === id);
-        toast(`${p?.name || '장소'} 북마크했어요.`);
+        toast(`${placeName} 북마크했어요.`);
     }
     cacheSet('favPlaces', state.favPlaces, 90 * 24 * 60 * 60 * 1000);
     scheduleUserSync();
     renderCatalog();
     renderMarkers();
+    if (removing)
+        showUndoToast(`${placeName} 북마크를 해제했어요.`, () => {
+            state.favPlaces = snapshot;
+            cacheSet('favPlaces', state.favPlaces, 90 * 24 * 60 * 60 * 1000);
+            scheduleUserSync();
+            renderCatalog();
+            renderMarkers();
+        });
 }
 document.getElementById('catalog')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-fav-place]');
@@ -1862,20 +1938,34 @@ function renderHotelMarkers() {
             .bindPopup(`<b>${escapeHtml(h.name)}</b><br>${h.type} · ${h.area} · ${h.tier}`);
     });
 }
+function toggleFavHotel(id) {
+    const removing = state.favHotels.includes(id);
+    const snapshot = [...state.favHotels];
+    const hotelName = HOTELS.find(h => h.id === id)?.name || '호텔';
+    if (removing)
+        state.favHotels = state.favHotels.filter(x => x !== id);
+    else {
+        state.favHotels.push(id);
+        toast(`${hotelName} 북마크했어요.`);
+    }
+    cacheSet('favHotels', state.favHotels, 90 * 24 * 60 * 60 * 1000);
+    scheduleUserSync();
+    renderHotels();
+    renderHotelMarkers();
+    if (removing)
+        showUndoToast(`${hotelName} 북마크를 해제했어요.`, () => {
+            state.favHotels = snapshot;
+            cacheSet('favHotels', state.favHotels, 90 * 24 * 60 * 60 * 1000);
+            scheduleUserSync();
+            renderHotels();
+            renderHotelMarkers();
+            syncModalFavBtn('hotelModalFav', true);
+        });
+}
 document.getElementById('hotelCards')?.addEventListener('click', (e) => {
     const favBtn = e.target.closest('[data-fav-hotel]');
     if (favBtn) {
-        const id = favBtn.dataset.favHotel;
-        if (state.favHotels.includes(id))
-            state.favHotels = state.favHotels.filter(x => x !== id);
-        else {
-            state.favHotels.push(id);
-            toast(`${HOTELS.find(h => h.id === id)?.name || '호텔'} 북마크했어요.`);
-        }
-        cacheSet('favHotels', state.favHotels, 90 * 24 * 60 * 60 * 1000);
-        scheduleUserSync();
-        renderHotels();
-        renderHotelMarkers();
+        toggleFavHotel(favBtn.dataset.favHotel);
         return;
     }
     const revBtn = e.target.closest('[data-hotel-review-btn]');
@@ -1922,11 +2012,21 @@ document.getElementById('souvenirList')?.addEventListener('click', (e) => {
     if (!btn)
         return;
     const name = btn.dataset.favSouvenir;
-    state.favSouvenirs = state.favSouvenirs.includes(name) ? state.favSouvenirs.filter(n => n !== name) : [...state.favSouvenirs, name];
+    const removing = state.favSouvenirs.includes(name);
+    const snapshot = [...state.favSouvenirs];
+    state.favSouvenirs = removing ? state.favSouvenirs.filter(n => n !== name) : [...state.favSouvenirs, name];
     cacheSet('favSouvenirs', state.favSouvenirs, 90 * 24 * 60 * 60 * 1000);
     scheduleUserSync();
     renderSouvenirs();
     renderPlanner();
+    if (removing)
+        showUndoToast(`${name} 북마크를 해제했어요.`, () => {
+            state.favSouvenirs = snapshot;
+            cacheSet('favSouvenirs', state.favSouvenirs, 90 * 24 * 60 * 60 * 1000);
+            scheduleUserSync();
+            renderSouvenirs();
+            renderPlanner();
+        });
 });
 // 역·방향별 승강장 (2026-12-30 Yahoo!路線情報 실측, 시간표 기준이라 당일 변경될 수 있음)
 // 메이노하마는 JR 공용이라 정보가 없어 숨긴다. 나카스카와바타는 방면에 따라 승강장이 갈린다.
@@ -2575,10 +2675,18 @@ function renderBudget() {
     }
     total.innerHTML = `전체 합계 ¥${sum.toLocaleString()}${krwText(sum)}`;
     list.querySelectorAll('[data-budget-del]').forEach(btn => btn.onclick = () => {
-        state.budgetItems.splice(Number(btn.dataset.budgetDel), 1);
+        const idx = Number(btn.dataset.budgetDel);
+        const removed = state.budgetItems[idx];
+        const snapshot = state.budgetItems.map(item => ({ ...item }));
+        state.budgetItems.splice(idx, 1);
         state.budgetEditIdx = null;
         scheduleBudgetSync();
         renderBudget();
+        showUndoToast(`"${removed?.name || '항목'}"을(를) 삭제했어요.`, () => {
+            state.budgetItems = snapshot;
+            scheduleBudgetSync();
+            renderBudget();
+        });
     });
     list.querySelectorAll('[data-budget-edit]').forEach(btn => btn.onclick = () => {
         const idx = Number(btn.dataset.budgetEdit);
@@ -2768,16 +2876,7 @@ function openHotelModal(h) {
         titleHtml: escapeHtml(h.name),
         fav: {
             isFav: () => state.favHotels.includes(h.id),
-            onToggle: () => {
-                if (state.favHotels.includes(h.id))
-                    state.favHotels = state.favHotels.filter(x => x !== h.id);
-                else
-                    state.favHotels.push(h.id);
-                cacheSet('favHotels', state.favHotels, 90 * 24 * 60 * 60 * 1000);
-                scheduleUserSync();
-                renderHotels();
-                renderHotelMarkers();
-            },
+            onToggle: () => toggleFavHotel(h.id),
         },
         reviewTarget: { type: 'hotel', id: h.id, name: h.name },
         bodyHtml: `

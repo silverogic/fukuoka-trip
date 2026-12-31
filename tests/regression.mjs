@@ -425,6 +425,52 @@ console.log('== 교통 ==');
   check('체크리스트 사용자 항목 삭제', !(d.getElementById('checklist')?.textContent || '').includes('유후인노모리 예약번호'));
 }
 
+console.log('== 일정 구간 이동 · 삭제 되돌리기 ==');
+{
+  const seed = {
+    'fukuoka-plan': JSON.stringify([['ohori', 'dazaifu'], [], []]),
+    'fukuoka-cache:favPlaces': JSON.stringify({ at: Date.now(), ttl: 86400000, data: ['ohori'] }),
+    'fukuoka-cache:budgetItems': JSON.stringify({ at: Date.now(), ttl: 86400000, data: [{ name: '라멘', amount: 1000, date: '2026-12-31' }] }),
+  };
+  const { w, d } = await boot({ seed });
+  const legs = d.querySelectorAll('#planner .plan-leg');
+  check('일정 구간 이동 줄 표시', legs.length === 1 && legs[0].textContent.includes('대중교통') && legs[0].textContent.includes('대략치'),
+    legs[0]?.textContent);
+  check('요약에 이동 시간 합산', (d.getElementById('summary')?.textContent || '').includes('이동 약') &&
+    (d.getElementById('summary')?.textContent || '').includes('포함'));
+  check('일차 소계에 이동 포함', (d.querySelector('#planner .day h4')?.textContent || '').includes('이동 약'));
+
+  // 일정 항목 삭제 -> 되돌리기 (로그인 동기화 전파까지 되돌려지는지)
+  w.eval(`
+    window.__upserts = [];
+    window.__state.sbUser = { id: 'user-undo', email: 'v@example.com' };
+    window.__state.sbClient = { from: () => ({
+      upsert: async (row) => { window.__upserts.push(row); return { error: null }; },
+    }) };
+  `);
+  d.querySelector('[data-remove="0:0"]')?.click(); await sleep(50);
+  check('일정 항목 삭제 반영', !w.__state.plan.flat().includes('ohori'));
+  check('되돌리기 버튼 표시', !!d.querySelector('#toast .toast-action'));
+  await sleep(900); // 삭제가 계정에 전파된 뒤
+  check('삭제 계정 전파', w.__upserts.length >= 1 && !w.__upserts.at(-1).data.plan.flat().includes('ohori'));
+  d.querySelector('#toast .toast-action')?.click(); await sleep(50);
+  check('일정 삭제 되돌리기', w.__state.plan[0][0] === 'ohori' && w.__state.plan[0][1] === 'dazaifu');
+  await sleep(900);
+  check('되돌리기 계정 재전파', w.__upserts.at(-1).data.plan.flat().includes('ohori'));
+
+  // 북마크 해제 -> 되돌리기
+  d.querySelector('[data-fav-place="ohori"]')?.click(); await sleep(50);
+  check('북마크 해제 반영', !w.__state.favPlaces.includes('ohori'));
+  d.querySelector('#toast .toast-action')?.click(); await sleep(50);
+  check('북마크 해제 되돌리기', w.__state.favPlaces.includes('ohori'));
+
+  // 예산 항목 삭제 -> 되돌리기
+  d.querySelector('[data-budget-del="0"]')?.click(); await sleep(50);
+  check('예산 항목 삭제 반영', w.__state.budgetItems.length === 0);
+  d.querySelector('#toast .toast-action')?.click(); await sleep(50);
+  check('예산 삭제 되돌리기', w.__state.budgetItems.length === 1 && w.__state.budgetItems[0].name === '라멘');
+}
+
 console.log('');
 if (failures.length) {
   console.log(`실패 ${failures.length}건 / 통과 ${passed}건: ${failures.join(', ')}`);
