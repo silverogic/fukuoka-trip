@@ -2498,6 +2498,18 @@ async function syncUserDataFromServer() {
     state.userSyncPromise = run;
     return run;
 }
+// 예산 날짜 기본값은 일본 시간 오늘. 앱을 열어 둔 채 날짜가 바뀌면
+// 자동 채운 기본 날짜만 새 날짜로 갱신하고, 직접 고른 날짜는 건드리지 않는다.
+function refreshBudgetDateDefault() {
+    const dateInput = document.getElementById('budgetDate');
+    if (!dateInput)
+        return;
+    const today = jstNow().dateStr;
+    if (!dateInput.value || dateInput.value === state.budgetDateDefault) {
+        dateInput.value = today;
+        state.budgetDateDefault = today;
+    }
+}
 function renderBudget() {
     const list = document.getElementById('budgetList');
     const total = document.getElementById('budgetTotal');
@@ -2514,8 +2526,8 @@ function renderBudget() {
         capInput.value = state.budgetCap ? String(state.budgetCap) : '';
     if (capKrw)
         capKrw.textContent = state.budgetCap ? krwText(state.budgetCap).replace(' · ', '') : '';
-    if (dateInput && !dateInput.value)
-        dateInput.value = new Date().toISOString().slice(0, 10);
+    if (dateInput)
+        refreshBudgetDateDefault();
     const sum = state.budgetItems.reduce((a, b) => a + b.amount, 0);
     if (state.budgetCap > 0) {
         const remain = state.budgetCap - sum;
@@ -2574,6 +2586,7 @@ function renderBudget() {
         if (!item)
             return;
         state.budgetEditIdx = idx;
+        state.budgetDateDefault = null; // 항목 날짜는 직접 고른 값처럼 유지
         document.getElementById('budgetDate').value = item.date || '';
         document.getElementById('budgetName').value = item.name;
         document.getElementById('budgetAmount').value = String(item.amount);
@@ -2584,6 +2597,14 @@ function renderBudget() {
         toast('위 입력칸에서 고친 뒤 "수정 저장"을 눌러주세요.');
     });
 }
+document.getElementById('budgetDate')?.addEventListener('change', () => {
+    state.budgetDateDefault = null; // 직접 고른 날짜는 날짜가 바뀌어도 유지
+});
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden)
+        refreshBudgetDateDefault();
+});
+setInterval(refreshBudgetDateDefault, 60000);
 document.getElementById('budgetCap')?.addEventListener('input', (e) => {
     state.budgetCap = Number(e.target.value) || 0;
     scheduleBudgetSync();

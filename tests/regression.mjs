@@ -31,9 +31,18 @@ function check(name, cond, detail = '') {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 앱을 jsdom에 부팅한다. seed: localStorage 초기값, url: 공유 링크 등
-async function boot({ url = 'https://silverogic.github.io/fukuoka-trip/', seed = {} } = {}) {
+async function boot({ url = 'https://silverogic.github.io/fukuoka-trip/', seed = {}, now = null } = {}) {
   const dom = new JSDOM(html, { url, runScripts: 'outside-only', pretendToBeVisual: true });
   const w = dom.window;
+  if (now !== null) {
+    // 고정 시각으로 부팅 (w.__mockNow를 바꾸면 시간 이동 흉내 가능)
+    w.__mockNow = now;
+    const RealDate = w.Date;
+    w.Date = class extends RealDate {
+      constructor(...args) { super(...(args.length ? args : [w.__mockNow])); }
+      static now() { return w.__mockNow; }
+    };
+  }
   const markers = [];
   const layer = () => ({
     addTo() { return this; }, bindPopup() { return this; }, remove() {},
@@ -73,7 +82,7 @@ async function boot({ url = 'https://silverogic.github.io/fukuoka-trip/', seed =
   w.scrollTo = () => {};
   for (const [k, v] of Object.entries(seed)) w.localStorage.setItem(k, v);
   let err = null;
-  try { w.eval([dataJs, utilsJs, stateJs, mainJs, ';window.__state=state;window.__syncUserData=syncUserDataFromServer;'].join('\n')); } catch (e) { err = e; }
+  try { w.eval([dataJs, utilsJs, stateJs, mainJs, ';window.__state=state;window.__syncUserData=syncUserDataFromServer;window.__refreshBudgetDate=refreshBudgetDateDefault;'].join('\n')); } catch (e) { err = e; }
   await sleep(400);
   return { w, d: w.document, err, markers };
 }
@@ -201,6 +210,38 @@ console.log('== 예산 (추가 · 수정 · 삭제) ==');
   check('예산 요약', d.getElementById('budgetSummary').textContent.includes('남은 예산'));
   d.querySelector('[data-budget-del]')?.click(); await sleep(50);
   check('지출 삭제', !d.getElementById('budgetList').textContent.includes('교자'));
+}
+
+console.log('== 예산 날짜 기본값 (일본 시간 · 오전 9시 경계) ==');
+{
+  // JST 2026-12-31 08:59 = UTC 2026-12-30 23:59 (UTC 기준이면 전날로 잡히던 시각)
+  const { d } = await boot({ now: Date.UTC(2026, 11, 30, 23, 59) });
+  check('오전 8시 59분 날짜 기본값은 일본 시간 오늘',
+    d.getElementById('budgetDate').value === '2026-12-31',
+    d.getElementById('budgetDate').value);
+}
+{
+  // JST 2026-12-31 09:00 = UTC 2026-12-31 00:00
+  const { d } = await boot({ now: Date.UTC(2026, 11, 31, 0, 0) });
+  check('오전 9시 날짜 기본값은 일본 시간 오늘',
+    d.getElementById('budgetDate').value === '2026-12-31',
+    d.getElementById('budgetDate').value);
+}
+{
+  // 앱을 열어 둔 채 날짜가 바뀌면 기본 날짜만 갱신, 직접 고른 날짜는 유지
+  const { w, d } = await boot({ now: Date.UTC(2026, 11, 31, 14, 59) }); // JST 12-31 23:59
+  check('자정 전 기본 날짜', d.getElementById('budgetDate').value === '2026-12-31',
+    d.getElementById('budgetDate').value);
+  w.__mockNow = Date.UTC(2026, 11, 31, 15, 1); // JST 2027-01-01 00:01
+  w.__refreshBudgetDate();
+  check('날짜 바뀌면 기본 날짜 갱신', d.getElementById('budgetDate').value === '2027-01-01',
+    d.getElementById('budgetDate').value);
+  const input = d.getElementById('budgetDate');
+  input.value = '2026-12-25';
+  input.dispatchEvent(new w.Event('change', { bubbles: true }));
+  w.__mockNow = Date.UTC(2027, 0, 1, 15, 1); // JST 2027-01-02 00:01
+  w.__refreshBudgetDate();
+  check('직접 고른 날짜는 유지', input.value === '2026-12-25', input.value);
 }
 
 console.log('== 로그인 · 자체 리뷰 ==');

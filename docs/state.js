@@ -41,6 +41,7 @@ export const state = {
     budgetSyncReady: null,
     budgetSyncNote: '',
     budgetEditIdx: null,
+    budgetDateDefault: null, // 자동 채운 기본 날짜 (직접 고른 날짜와 구분)
     budgetSyncTimer: null,
     // 일정·북마크·내 숙소·체크리스트 계정 동기화 (public.user_data)
     checklist: [],
